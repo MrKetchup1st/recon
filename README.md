@@ -1,17 +1,17 @@
 # RECON
 
-[![Play RECON](https://img.shields.io/badge/PLAY-RECON-ffb84d?style=for-the-badge)](https://mrketchup1st.github.io/recon/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-4fe3d0?style=flat-square)](LICENSE)
+[![Play RECON](https://img.shields.io/badge/PLAY-RECON-ffd24a?style=for-the-badge)](https://mrketchup1st.github.io/recon/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-58b43f?style=flat-square)](LICENSE)
 [![Tests](https://github.com/MrKetchup1st/recon/actions/workflows/test.yml/badge.svg)](https://github.com/MrKetchup1st/recon/actions/workflows/test.yml)
 
-**A roguelike deckbuilder of infiltration, intel, and impossible odds.**
+**A bright, blocky roguelike deckbuilder of infiltration, intel, and impossible odds.**
 
-RECON is a free, single-player browser roguelike deckbuilder. Pick a class, a weapon, and a doctrine; build a deck; and fight through three acts of turn-based card combat against the security forces of a hostile spire.
+RECON is a free, single-player browser roguelike deckbuilder with a pixel-RPG look. Pick a class, a weapon, and a doctrine; build a deck; and fight through three acts of turn-based card combat against the security forces of a hostile spire.
 
-It is an original game inspired by the class / weapon / affinity frame of [RENPŌ on Roblox](https://www.roblox.com/games/128197406771552/RENP).
+It is an original game inspired by the class / weapon / affinity frame of [RENPŌ on Roblox](https://www.roblox.com/games/128197406771552/RENP). Its pixel-adventure presentation draws on the look of classic blocky Roblox RPGs; all characters, sprites, terrain, UI, names, and code are original.
 
 <p align="center">
-  <img src="docs/screenshots/title.webp" alt="RECON title screen: a retro terminal with a radar sweep and the RECON logo" width="100%">
+  <img src="docs/screenshots/title.webp" alt="RECON title screen: a bright pixel forest, a large cream RECON logo with a sword, the icon menu palette, a Vanguard hero facing three blocky enemies, and a green checkered character HUD" width="100%">
 </p>
 
 <p align="center">
@@ -24,11 +24,15 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 
 <p align="center">
   <img src="docs/screenshots/loadout.webp" alt="Build your operative: choose Vanguard, Ghost, Cipher or Wraith, a weapon and a doctrine" width="49%">
-  <img src="docs/screenshots/combat.webp" alt="Turn-based card combat against a Checkpoint Trooper and a Sniffer Hound" width="49%">
+  <img src="docs/screenshots/combat.webp" alt="Turn-based card combat on a grassy pixel platform against a Checkpoint Trooper and a Scout Drone" width="49%">
 </p>
 <p align="center">
+  <img src="docs/screenshots/map.webp" alt="Choose your route across eight sectors on a bright pixel route board" width="49%">
   <img src="docs/screenshots/reward.webp" alt="An elite reward screen offering cards and gear" width="49%">
+</p>
+<p align="center">
   <img src="docs/screenshots/shop.webp" alt="The Black Market, selling cards, gear and card services for CRED" width="49%">
+  <img src="docs/screenshots/rest.webp" alt="A safehouse offering heal, upgrade and move-on choices" width="49%">
 </p>
 
 ## What's inside
@@ -40,6 +44,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **14 gear items** — passive run-long effects such as extra energy on turn one, Thorns, card rewards with an extra option, or a once-per-run Emergency Beacon.
 - **7 events** — branching choices with CRED, healing, upgrades, random cards, and gear.
 - **Three-act runs** — two route choices per sector, elite fights, safehouses, Black Markets, and a boss at the end of every act.
+- **Pixel-RPG presentation** — a bright blocky forest backdrop, original sprites for every operative and enemy, a top-left icon palette, chunky checkered HUD panels, and pixel fonts throughout.
 - **Meta progression** — INTEL is banked at the end of a run (win or lose) and spent to unlock classes. Unlocks persist locally.
 - **Auto-save** — the current run, owned deck, gear, credits, and unlocks are saved after each action, so you can close the tab and continue later.
 
@@ -56,21 +61,25 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **Strength** adds damage per attack hit. **Dexterity** adds Block. **Weak** reduces attack damage; **Frail** reduces Block gained; **Vulnerable** increases damage taken.
 - **Burn** and **Toxin** ignore Block. Burn ticks at the end of the afflicted unit's turn; Toxin ticks at the start of its turn.
 - **Thorns** deals damage back when you take attack damage that gets through Block.
-- Enemy intent is always visible. Hover or tap statuses, powers, intents, and gear for full descriptions.
+- Enemy intent is always visible in a speech bubble above each hostile. Hover or tap statuses, powers, intents, and gear for full descriptions.
+- Powers and statuses appear as badges near your operative.
 - Full rules, status explanations, and tips are in the in-game **Field Manual**.
 
 ### Controls
 
 | Action | Mouse / touch | Keyboard |
 | --- | --- | --- |
+| Start, continue or begin a new run | Title-screen **Play** / **New** tiles | — |
 | Select or play a card | Click a card in hand | `1`–`9`, `0` |
 | Choose a target | Click an enemy after selecting a targeting card | — |
 | End turn | Click **End Turn** | `E` |
 | Cancel targeting / close dialog | — | `Esc` |
-| Open deck | Click **Deck** | `D` |
-| Open menu | Click **Menu** | — |
+| Open deck | Click **Cards** in the action palette | `D` |
+| Open gear | Click **Gear** in the action palette | — |
+| Open the field manual | Click **Help** in the action palette | — |
+| Open the run menu | Click **Menu** in the action palette | — |
 
-On mobile, the route map and hand scroll horizontally. Sound effects are synthesized with the Web Audio API and can be muted from the top-right speaker button.
+The title screen's top-left palette is its main menu. On mobile, the route map and hand scroll horizontally, and the act / room readout moves into the character card. Sound effects are synthesized with the Web Audio API and can be muted from the Sound tile (title) or the top-right speaker button (in-run).
 
 ## Save data
 
@@ -110,17 +119,20 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 
 | Path | Purpose |
 | --- | --- |
-| `index.html` | Static shell; loads the game scripts and bundled fonts. |
+| `index.html` | Static shell; loads the game scripts, theme, and bundled fonts. |
 | `js/util.js` | Deterministic seeded RNG and shared helpers. |
 | `js/cards.js` | All card definitions and upgrade variants. |
 | `js/enemies.js` | Enemy stat blocks, move patterns, boss phases, and encounter tables. |
 | `js/content.js` | Classes, weapons, doctrines, gear, events, acts, and UI metadata. |
 | `js/engine.js` | Pure game engine: run creation, maps, combat, rewards, shop, events, meta. |
+| `js/sprites.js` | Original blocky sprite art generated as inline SVG for the four classes and every enemy. |
 | `js/audio.js` | Procedural Web Audio sound effects (no audio files). |
 | `js/ui.js` | Rendering, input handling, modals, feedback, and save/continue flow. |
 | `js/main.js` | Boot. |
-| `css/style.css` | The full interface and responsive layout. |
-| `assets/fonts/` | Bundled Chakra Petch and Share Tech Mono fonts plus their OFL licenses. |
+| `css/style.css` | Base page structure and component layout. |
+| `css/pixel.css` | Pixel-adventure theme: bright forest chrome, icon palette, character HUD, stage, cards, sprites, and responsive rules. |
+| `assets/pixel-forest.png` | Original code-generated pixel forest backdrop. |
+| `assets/fonts/` | Bundled Press Start 2P and Pixelify Sans fonts plus their OFL licenses. |
 | `tests/` | Node test suite and run simulator. |
 | `tools/serve.js` | Tiny zero-dependency local static server. |
 | `docs/screenshots/` | Images used in this README. |
@@ -128,9 +140,10 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 ## Inspiration, originality, and credits
 
 - **Inspiration:** RECON is inspired by RENPŌ's structure — choosing a class, weapon, and affinity; spending NRG on cards; stacking DEF; and fighting through roguelike acts. It is a fan-inspired original game and is **not affiliated with, endorsed by, or connected to** Igblu Studio or Roblox.
-- **Original content:** All cards, enemies, bosses, gear, events, names, UI, icons, sound effects, and code in this repository are original to this project. No assets from RENPŌ or Roblox are included.
-- **Fonts:** [Chakra Petch](https://fonts.google.com/specimen/Chakra+Petch) and [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono) are bundled under the [SIL Open Font License 1.1](assets/fonts/OFL-ChakraPetch.txt); see the license files in `assets/fonts/`.
-- **Engine/art:** The interface uses only CSS, inline SVG, and text glyphs. Sound effects are generated procedurally at runtime.
+- **Visual direction:** The bright, blocky pixel-RPG look is inspired by classic Roblox adventures such as Block Tales. No characters, sprites, logos, fonts, audio, or other assets from Block Tales, Roblox, or RENPŌ are included.
+- **Original content:** All cards, enemies, bosses, gear, events, names, UI, icons, sprites, terrain, sound effects, and code in this repository are original to this project.
+- **Fonts:** [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) and [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) are bundled under the [SIL Open Font License 1.1](assets/fonts/OFL-PressStart2P.txt). The license files are [OFL-PressStart2P.txt](assets/fonts/OFL-PressStart2P.txt) and [OFL-PixelifySans.txt](assets/fonts/OFL-PixelifySans.txt).
+- **Engine/art:** The interface uses CSS and inline SVG. Sprites are generated by `js/sprites.js`; the forest backdrop is an original code-generated image. Sound effects are generated procedurally at runtime.
 
 ## License
 

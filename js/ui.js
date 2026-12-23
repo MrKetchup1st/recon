@@ -8,8 +8,9 @@
   const SAVE_KEY = 'recon.save.v1';
   const SAVE_VERSION = 1;
   const ROMAN = ['0', 'I', 'II', 'III'];
-  const TYPE_COLORS = { attack: '#ff6b7a', skill: '#4fe3d0', power: '#b28dff', status: '#8a98ad' };
+  const TYPE_COLORS = { attack: '#ff5d68', skill: '#41bfff', power: '#9f6bff', status: '#9a9086' };
   const TYPE_LABELS = { attack: 'ATK', skill: 'SKILL', power: 'POWER', status: 'STATUS' };
+  const TYPE_ICONS = { attack: 'sword', skill: 'shield', power: 'star', status: 'info' };
   const TAG_LABELS = { normal: 'HOSTILE', elite: 'ELITE', boss: 'BOSS' };
   const ICON_STROKE = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
 
@@ -177,7 +178,7 @@
     if (!state.run) return '';
     const run = state.run;
     const cls = R.classes[run.classId];
-    return '<p class="fineprint" style="margin-top:16px">ACTIVE RUN — ' + esc(cls.name) + ' · ' + esc(currentAct(run).tag) + ' ' + esc(currentAct(run).name) + ' · ' + esc(roomLabel(run)) + '</p>';
+    return '<p class="title-active">RUN IN PROGRESS <span>·</span> ' + esc(cls.name) + ' <span>·</span> ' + esc(currentAct(run).tag) + ' ' + esc(currentAct(run).name) + ' <span>·</span> ' + esc(roomLabel(run)) + '</p>';
   }
 
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
@@ -204,7 +205,7 @@
     const titleAttr = opts.title ? ' title="' + esc(opts.title) + '"' : '';
     const content =
       '<span class="card-cost" aria-hidden="true">' + cost + '</span>' +
-      '<span class="card-type">' + typeLabel(def.type) + '</span>' +
+      '<span class="card-type">' + ico(TYPE_ICONS[def.type] || 'info', 'ico-xs') + typeLabel(def.type) + '</span>' +
       '<span class="card-name">' + name + '</span>' +
       '<span class="card-rule"></span>' +
       '<span class="card-desc">' + esc(def.desc) + '</span>' +
@@ -357,44 +358,249 @@
     return '<button type="button" class="icon-btn" data-action="openHelp" aria-label="How to play" title="Field manual">' + ico('help') + '</button>';
   }
 
-  function renderTitle() {
+  /* Pixel-RPG HUD pieces. */
+  function dockHTML(items, ariaLabel) {
+    return (
+      '<nav class="pix-dock" aria-label="' + esc(ariaLabel || 'Menu') + '">' +
+        items.map(function (it) {
+          const badge = it.badge != null ? '<span class="dock-badge">' + esc(it.badge) + '</span>' : '';
+          const action = it.action ? ' data-action="' + esc(it.action) + '"' : '';
+          return (
+            '<button type="button" class="dock-btn tone-' + esc(it.tone || 'blue') + (it.primary ? ' is-primary' : '') + '"' + action +
+              ' title="' + esc(it.title || it.label) + '">' +
+              '<span class="dock-label">' + esc(it.label) + '</span>' +
+              '<span class="dock-icon">' + ico(it.icon, 'ico-lg') + badge + '</span>' +
+            '</button>'
+          );
+        }).join('') +
+      '</nav>'
+    );
+  }
+
+  function titleDockItems() {
     const hasRun = !!state.run;
-    const primary = hasRun
-      ? '<button type="button" class="btn btn-primary btn-lg" data-action="continueRun">' + ico('play') + ' CONTINUE RUN</button>'
-      : '<button type="button" class="btn btn-primary btn-lg" data-action="startNewRun">' + ico('play') + ' START RUN</button>';
-    const secondary = hasRun
-      ? '<button type="button" class="btn btn-ghost btn-lg" data-action="requestNewRun">NEW RUN</button>'
-      : '';
-    const stats = [
+    return [
+      { label: 'Play', icon: 'play', action: hasRun ? 'continueRun' : 'startNewRun', tone: 'purple', primary: true, title: hasRun ? 'Continue saved run' : 'Start a new run' },
+      { label: 'Help', icon: 'help', action: 'openHelp', tone: 'gray', title: 'Field manual' },
+      { label: 'Sound', icon: state.settings.sound ? 'sound' : 'mute', action: 'toggleSound', tone: 'red', title: state.settings.sound ? 'Sound on' : 'Sound off' },
+      { label: 'New', icon: 'plus', action: hasRun ? 'requestNewRun' : 'startNewRun', tone: 'blue', title: 'Start a fresh run' }
+    ];
+  }
+
+  function runDockItems(run) {
+    return [
+      { label: 'Cards', icon: 'deck', action: 'openDeck', tone: 'purple', badge: run.deck.length, title: 'Open your deck (' + run.deck.length + ' cards)' },
+      { label: 'Gear', icon: 'gear', action: 'openGear', tone: 'red', title: 'View your gear' },
+      { label: 'Help', icon: 'help', action: 'openHelp', tone: 'gray', title: 'Field manual' },
+      { label: 'Menu', icon: 'menu', action: 'openMenu', tone: 'blue', title: 'Pause menu' }
+    ];
+  }
+
+  function titleSwordSVG() {
+    return (
+      '<svg class="title-sword" viewBox="0 0 190 430" aria-hidden="true" focusable="false">' +
+        '<polygon points="95,8 122,70 122,286 68,286 68,70" fill="#eaf6ff" stroke="#2d2431" stroke-width="12" stroke-linejoin="miter"/>' +
+        '<rect x="83" y="70" width="12" height="214" fill="#ffffff"/>' +
+        '<rect x="74" y="108" width="42" height="32" fill="#c1ddff"/>' +
+        '<rect x="101" y="140" width="10" height="142" fill="#b6d8f6"/>' +
+        '<rect x="48" y="284" width="94" height="28" rx="5" fill="#ffc83d" stroke="#2d2431" stroke-width="12"/>' +
+        '<rect x="58" y="290" width="74" height="8" fill="#fff0a6"/>' +
+        '<rect x="80" y="312" width="30" height="70" rx="4" fill="#7b4b2b" stroke="#2d2431" stroke-width="12"/>' +
+        '<rect x="88" y="322" width="8" height="44" fill="#a86c42"/>' +
+        '<rect x="68" y="382" width="54" height="26" rx="8" fill="#ffe082" stroke="#2d2431" stroke-width="12"/>' +
+        '<rect x="76" y="388" width="38" height="7" fill="#fff4c2"/>' +
+      '</svg>'
+    );
+  }
+
+  function titleRecordsHTML() {
+    const records = [
       ['RUNS', state.meta.runs],
       ['WINS', state.meta.wins],
       ['BEST ACT', state.meta.bestAct ? ROMAN[state.meta.bestAct] : '—'],
-      ['INTEL', state.meta.intel, 'intel']
-    ].map(function (s) {
-      return '<div class="title-stat"><dt>' + s[0] + '</dt><dd' + (s[2] ? ' class="intel"' : '') + '>' + s[1] + '</dd></div>';
-    }).join('');
+      ['INTEL', state.meta.intel]
+    ];
+    return (
+      '<div class="title-records" aria-label="Save records">' +
+        records.map(function (r) {
+          return '<span class="trec"><em>' + esc(r[0]) + '</em><b>' + esc(r[1]) + '</b></span>';
+        }).join('') +
+      '</div>'
+    );
+  }
 
+  function titleActorsHTML(classId) {
+    const foeIds = ['trooper', 'drone', 'hound'];
+    const foes = foeIds.map(function (id) {
+      const def = R.enemies[id];
+      return (
+        '<div class="title-foe foe-' + R.sprites.enemyArt(id) + '">' +
+          '<div class="title-foe-art">' + R.sprites.enemySVG(id) + '</div>' +
+          '<div class="title-foe-hp"><span class="mini-hp" aria-hidden="true"><span style="width:100%"></span></span><b>' + def.hp[1] + '</b></div>' +
+        '</div>'
+      );
+    }).join('');
+    return (
+      '<div class="title-actors" aria-hidden="true">' +
+        '<div class="title-hero">' + R.sprites.classSVG(classId) + '</div>' +
+        '<div class="title-foes">' + foes + '</div>' +
+      '</div>'
+    );
+  }
+
+  function runCardConfig(run) {
+    const c = run.combat;
+    return {
+      classId: run.classId,
+      hp: c ? c.player.hp : run.hp,
+      maxHp: run.maxHp,
+      nrg: c ? c.player.nrg : 3,
+      maxNrg: c ? c.player.maxNrg : 3
+    };
+  }
+
+  function runCardMeta(run) {
+    const act = currentAct(run);
+    if (run.combat) return act.tag + ' · ' + roomLabel(run) + ' · TURN ' + run.combat.turn;
+    return act.tag + ' · ' + act.name + ' · ' + roomLabel(run);
+  }
+
+  function titleCardConfig() {
+    if (state.run) return runCardConfig(state.run);
+    const weapon = R.weapons[state.loadout.weaponId];
+    const cls = R.classes[state.loadout.classId];
+    const maxHp = cls.hp + (weapon.maxHp || 0);
+    return { classId: state.loadout.classId, hp: maxHp, maxHp: maxHp, nrg: 3, maxNrg: 3 };
+  }
+
+  function playerCardHTML(cfg, opts) {
+    opts = opts || {};
+    const cls = R.classes[cfg.classId];
+    const pct = hpPct(cfg.hp, cfg.maxHp);
+    const totalPips = Math.max(cfg.maxNrg || 0, cfg.nrg || 0, 1);
+    let pips = '';
+    for (let i = 0; i < totalPips; i++) pips += '<span class="pc-pip' + (i < cfg.nrg ? ' filled' : '') + '"></span>';
+    return (
+      '<div class="player-hud' + (opts.title ? ' title-hud' : '') + '" id="player-panel">' +
+        '<div class="player-card pix-checker">' +
+          (opts.meta ? '<div class="pc-meta">' + esc(opts.meta) + '</div>' : '') +
+          '<div class="pc-name">' + esc(cls.name) + '</div>' +
+          '<div class="pc-row pc-hp-row">' +
+            '<span class="pc-label">HP</span>' +
+            '<span class="pc-bar' + (pct <= 35 ? ' low' : '') + '" role="img" aria-label="HP ' + cfg.hp + ' of ' + cfg.maxHp + '">' +
+              '<span class="pc-bar-fill" style="width:' + pct + '%"></span><b>' + cfg.hp + ' / ' + cfg.maxHp + '</b>' +
+            '</span>' +
+          '</div>' +
+          '<div class="pc-row">' +
+            '<span class="pc-label">NRG</span>' +
+            '<span class="pc-pips" aria-label="' + cfg.nrg + ' of ' + cfg.maxNrg + ' NRG">' + pips + '</span>' +
+            '<span class="pc-num">' + cfg.nrg + '/' + cfg.maxNrg + '</span>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function actPillHTML(run) {
+    const act = currentAct(run);
+    return (
+      '<div class="act-pill">' +
+        '<span class="act-pill-tag">' + esc(act.tag) + '</span>' +
+        '<span class="act-pill-name">' + esc(act.name) + '</span>' +
+        '<span class="act-pill-room">' + esc(roomLabel(run)) + (run.combat ? ' · TURN ' + run.combat.turn : '') + '</span>' +
+      '</div>'
+    );
+  }
+
+  function runPurseHTML(run) {
+    const soundLabel = state.settings.sound ? 'Sound on' : 'Sound off';
+    return (
+      '<div class="run-purse">' +
+        '<span class="purse-chip" title="Credits">' + ico('coin', 'ico-sm') + '<b>' + run.credits + '</b><em>CRED</em></span>' +
+        '<span class="purse-chip" title="Intel earned this run">' + ico('intel', 'ico-sm') + '<b>' + run.intelEarned + '</b><em>INTEL</em></span>' +
+        (run.combat
+          ? '<button type="button" class="pix-icon-btn" data-action="openLog" aria-label="Combat log" title="Combat log">' + ico('pulse') + '</button>'
+          : '') +
+        '<button type="button" class="pix-icon-btn" data-action="toggleSound" aria-label="' + soundLabel + '" title="' + soundLabel + '">' + ico(state.settings.sound ? 'sound' : 'mute') + '</button>' +
+      '</div>'
+    );
+  }
+
+  function runTickHTML(run) {
+    if (!run.combat || !run.combat.log.length) return '';
+    const lines = run.combat.log.filter(function (line) {
+      const text = String(line).trim();
+      return !/^—\s*Turn\s+\d+\s*—$/.test(text) && !/^—\s*.+\s+enters the room\s*—$/.test(text);
+    });
+    if (!lines.length) return '';
+    return '<div class="run-ticker" title="' + esc(lines.slice(-6).join('\n')) + '">' + esc(lines[lines.length - 1]) + '</div>';
+  }
+
+  function heroBadgesHTML(run) {
+    const p = run.combat.player;
+    let html = '';
+    if (p.block > 0) html += blockBadgeHTML(p.block, false);
+    html += statusPills(p);
+    html += p.powers.map(function (pw) {
+      const info = R.powerInfo[pw.id] || { name: pw.id, desc: '' };
+      const desc = (info.desc || '').replace(/N/g, String(pw.value));
+      return '<span class="power-chip" title="' + esc(info.name + ' — ' + desc) + '">' + esc(info.name) + ' <b>' + pw.value + '</b></span>';
+    }).join('');
+    return '<div class="hero-badges">' + html + '</div>';
+  }
+
+  function foeUnitHTML(run, e, labels, targeting) {
+    const def = R.enemies[e.defId];
+    const alive = e.alive;
+    const intent = alive ? E.getIntent(run, e) : null;
+    const targetable = targeting && alive;
+    const art = R.sprites.enemyArt(e.defId);
+    const classes = ['foe', 'tag-' + def.tag, 'art-' + art, 'foe-' + e.defId];
+    if (!alive) classes.push('dead');
+    if (targetable) classes.push('targetable');
+    if (e.phase2) classes.push('enraged');
+    const status = alive ? statusPills(e) : '';
+    const badges = (alive && e.block > 0 ? blockBadgeHTML(e.block, false) : '') + status;
+    return (
+      '<button type="button" class="' + classes.join(' ') + '" data-action="targetEnemy" data-uid="' + e.uid + '" data-unit="' + e.uid + '"' +
+        (alive ? '' : ' disabled') + ' aria-label="' + esc(labels[e.uid] + (targetable ? ', select as target' : '')) + '">' +
+        '<span class="foe-intent">' + (alive ? intentChipsHTML(intent) : '<span class="intent-none">KO</span>') + '</span>' +
+        '<span class="foe-art">' + R.sprites.enemySVG(e.defId) + '</span>' +
+        '<span class="foe-plate">' +
+          (def.tag !== 'normal' ? '<span class="foe-tag tag-' + esc(def.tag) + '">' + esc(TAG_LABELS[def.tag] || def.tag) + '</span>' : '') +
+          '<span class="foe-name">' + esc(labels[e.uid]) + '</span>' +
+          (e.phase2 ? '<span class="foe-rage">ENRAGED</span>' : '') +
+        '</span>' +
+        '<span class="foe-hp">' + hpBarHTML(e.hp, e.maxHp, labels[e.uid] + ' HP') + '</span>' +
+        (badges ? '<span class="foe-status">' + badges + '</span>' : '') +
+        (targetable ? '<span class="foe-target-flag" aria-hidden="true">TARGET</span>' : '') +
+      '</button>'
+    );
+  }
+
+  function renderTitle() {
+    const hasRun = !!state.run;
+    const classId = hasRun ? state.run.classId : state.loadout.classId;
     return (
       '<div class="screen title-screen">' +
-        '<div class="title-bg" aria-hidden="true">' + radarSVG() + '</div>' +
-        '<header class="title-top">' +
-          '<div class="brand-mark"><span class="brand-dot"></span> RECON // FIELD TERMINAL</div>' +
-          '<div class="title-top-actions">' + helpButton() + soundButton() + '</div>' +
-        '</header>' +
+        dockHTML(titleDockItems(), 'Main menu') +
+        titleRecordsHTML() +
         '<main class="title-main">' +
           '<div class="title-copy">' +
-            '<p class="eyebrow">ROGUELIKE DECKBUILDER · INSERTION PROTOCOL</p>' +
-            '<h1 class="logo" aria-label="RECON"><span class="logo-outline">RE</span><span class="logo-fill">CON</span></h1>' +
-            '<p class="tagline">You are the last quiet thing in a loud machine. Pick a loadout, build a deck, and break the spire in three acts.</p>' +
-            '<div class="title-actions">' + primary + secondary +
-              '<button type="button" class="btn btn-ghost btn-lg" data-action="openHelp">' + ico('help') + ' HOW TO PLAY</button>' +
+            '<p class="title-kicker">AN ORIGINAL ROGUELIKE DECKBUILDER</p>' +
+            '<div class="title-logo">' +
+              titleSwordSVG() +
+              '<h1 class="pix-logo" aria-label="RECON">RECON</h1>' +
             '</div>' +
+            '<p class="title-sub">SHADOWS OF THE SPIRE</p>' +
+            '<p class="title-tagline">Pick a loadout. Build a deck. Break the spire.</p>' +
             activeRunLine() +
-            '<dl class="title-stats">' + stats + '</dl>' +
           '</div>' +
+          titleActorsHTML(classId) +
         '</main>' +
-        '<footer class="title-foot">' +
-          '<span>BUILD 1.0 // LOCAL SAVE ENABLED</span>' +
+        playerCardHTML(titleCardConfig(), { title: true }) +
+        '<footer class="title-footer">' +
+          '<span>BUILD 1.0 // LOCAL SAVE</span>' +
           '<span>An original game inspired by RENPŌ. <a href="https://github.com/MrKetchup1st/recon" target="_blank" rel="noopener">SOURCE</a></span>' +
         '</footer>' +
       '</div>'
@@ -418,10 +624,10 @@
       const selected = lo.classId === id;
       const affordable = state.meta.intel >= c.unlockCost;
       return (
-        '<div class="option-card' + (selected ? ' selected' : '') + (unlocked ? '' : ' locked') + '">' +
+        '<div class="option-card class-card' + (selected ? ' selected' : '') + (unlocked ? '' : ' locked') + '">' +
           '<button type="button" class="option-main" data-action="pickClass" data-id="' + id + '" aria-pressed="' + (selected ? 'true' : 'false') + '"' + (unlocked ? '' : ' disabled') + '>' +
             '<span class="option-top">' +
-              '<span class="emblem" style="--cc:' + c.color + '">' + esc(c.glyph) + '</span>' +
+              '<span class="option-art" style="--cc:' + c.color + '">' + R.sprites.classSVG(id) + '</span>' +
               '<span class="option-titles"><span class="option-name">' + esc(c.name) + '</span><span class="option-role">' + esc(c.role) + ' · ' + c.hp + ' HP</span></span>' +
               (selected ? '<span class="option-check">EQUIPPED</span>' : '') +
             '</span>' +
@@ -505,8 +711,9 @@
               '</section>' +
             '</div>' +
             '<aside class="summary-panel panel" aria-label="Loadout summary">' +
-              '<div class="summary-head">' + classEmblem(cls) +
-                '<div><div class="summary-class">' + esc(cls.name) + '</div><div class="summary-role">' + esc(cls.role) + '</div></div>' +
+              '<div class="summary-head">' +
+                '<span class="summary-art" style="--cc:' + cls.color + '">' + R.sprites.classSVG(lo.classId) + '</span>' +
+                '<div class="summary-ident"><div class="summary-class">' + esc(cls.name) + '</div><div class="summary-role">' + esc(cls.role) + '</div></div>' +
               '</div>' +
               '<div class="summary-block">' +
                 '<span class="summary-label">Operative</span>' +
@@ -535,26 +742,12 @@
   /* HUD                                                                */
   /* ------------------------------------------------------------------ */
   function hudHTML(run) {
-    const act = currentAct(run);
-    const hp = run.combat ? run.combat.player.hp : run.hp;
     return (
-      '<header class="hud" role="banner">' +
-        '<div class="hud-left">' +
-          '<button type="button" class="hud-menu" data-action="openMenu" aria-label="Open run menu">' + ico('menu') + '<span>MENU</span></button>' +
-          '<div class="hud-act">' +
-            '<span class="act-tag">' + esc(act.tag) + '</span>' +
-            '<span class="act-name">' + esc(act.name) + '</span>' +
-            '<span class="room-tag">' + esc(roomLabel(run)) + '</span>' +
-          '</div>' +
-        '</div>' +
-        '<div class="hud-right">' +
-          '<div class="hud-stat" title="Hit points"><span class="hud-label">HP</span>' + hpBarMini(hp, run.maxHp) + '<span class="hud-val">' + hp + '/' + run.maxHp + '</span></div>' +
-          '<div class="hud-stat" title="Credits"><span class="hud-label">CRED</span><span class="hud-val">' + run.credits + '</span></div>' +
-          '<div class="hud-stat" title="Intel earned this run"><span class="hud-label">INTEL</span><span class="hud-val intel">' + run.intelEarned + '</span></div>' +
-          '<button type="button" class="btn btn-sm btn-ghost" data-action="openDeck" aria-label="Open deck">' + ico('deck', 'ico-sm') + ' DECK <span class="hud-deck-count">' + run.deck.length + '</span></button>' +
-          soundButton() +
-        '</div>' +
-      '</header>'
+      '<div class="run-hud">' +
+        dockHTML(runDockItems(run), 'Run menu') +
+        '<div class="run-center">' + actPillHTML(run) + runTickHTML(run) + '</div>' +
+        runPurseHTML(run) +
+      '</div>'
     );
   }
 
@@ -631,7 +824,7 @@
     return (
       '<div class="map-head">' +
         '<div>' +
-          '<p class="eyebrow">' + esc(act.tag) + ' // ' + esc(act.name) + '</p>' +
+          '<p class="eyebrow">ROUTE SELECT</p>' +
           '<h2>' + (stageIndex >= E.STAGES ? 'Enter the boss chamber' : 'Choose your route') + '</h2>' +
           '<p class="map-blurb">' + esc(act.blurb) + '</p>' +
         '</div>' +
@@ -677,7 +870,8 @@
       if (p.kind === 'heal') return '<span class="intent-chip heal">HEAL ' + p.value + '</span>';
       return '';
     }).join(' ');
-    return chips + (intent.name ? '<span class="intent-name">' + esc(intent.name) + '</span>' : '');
+    return '<span class="intent-chip-row">' + chips + '</span>' +
+      (intent.name ? '<span class="intent-name">' + esc(intent.name) + '</span>' : '');
   }
 
   function handOverlap(n) {
@@ -693,53 +887,19 @@
   function renderCombat(run) {
     const c = run.combat;
     const p = c.player;
-    const cls = R.classes[run.classId];
     const labels = enemyLabels(c);
     const selectedInst = state.selectedCardUid ? p.hand.find(function (x) { return x.uid === state.selectedCardUid; }) : null;
     const selectedDef = selectedInst ? E.getCardView(selectedInst) : null;
     const targeting = !!(selectedDef && selectedDef.target === 'enemy' && !state.busy);
 
     const enemiesHTML = c.enemies.map(function (e) {
-      const def = R.enemies[e.defId];
-      const intent = e.alive ? E.getIntent(run, e) : null;
-      const targetable = targeting && e.alive;
-      const classes = ['enemy', 'panel', 'tag-' + def.tag];
-      if (!e.alive) classes.push('dead');
-      if (targetable) classes.push('targetable');
-      if (e.phase2) classes.push('enraged');
-      return (
-        '<button type="button" class="' + classes.join(' ') + '" data-action="targetEnemy" data-uid="' + e.uid + '" data-unit="' + e.uid + '"' +
-          (e.alive ? '' : ' disabled') + ' aria-label="' + esc(labels[e.uid] + (targetable ? ', select as target' : '')) + '">' +
-          '<span class="enemy-top">' +
-            '<span class="enemy-name-col">' +
-              '<span class="enemy-heading-tags"><span class="enemy-tag">' + esc(TAG_LABELS[def.tag] || def.tag) + '</span>' +
-                (e.phase2 ? '<span class="enemy-rage">ENRAGED</span>' : '') +
-              '</span>' +
-              '<span class="enemy-name">' + esc(labels[e.uid]) + '</span>' +
-            '</span>' +
-            blockBadgeHTML(e.block, false) +
-          '</span>' +
-          '<span class="enemy-body">' +
-            '<span class="enemy-portrait" style="--pc:' + def.color + '"><span class="glyph">' + esc(def.glyph) + '\uFE0E</span></span>' +
-            '<span class="enemy-vitals">' +
-              hpBarHTML(e.hp, e.maxHp, labels[e.uid] + ' HP') +
-              '<span class="status-row">' + statusPills(e) + '</span>' +
-            '</span>' +
-          '</span>' +
-          '<span class="enemy-intent">' +
-            (e.alive
-              ? '<span class="intent-label">INTENT</span>' + intentChipsHTML(intent)
-              : '<span class="intent-label">STATUS</span><span class="intent-none">Neutralized</span>') +
-          '</span>' +
-        '</button>'
-      );
+      return foeUnitHTML(run, e, labels, targeting);
     }).join('');
 
-    const alive = c.enemies.filter(function (e) { return e.alive; });
     const anyPlayable = p.hand.some(function (inst) { return E.canPlayCard(run, inst.uid).ok; });
     let hint;
     if (state.busy) hint = 'Hostile action in progress…';
-    else if (targeting) hint = 'Select a target for <strong>' + esc(selectedDef.name) + '</strong> — click an enemy. <span class="fineprint">Esc cancels.</span>';
+    else if (targeting) hint = 'Select a target for <strong>' + esc(selectedDef.name) + '</strong> — choose an enemy. <span class="fineprint">Esc cancels.</span>';
     else if (!anyPlayable) hint = 'No playable cards. <strong>End your turn.</strong>';
     else hint = 'Click a card to play it. Targeting cards need an enemy. <span class="fineprint">Keys 1–9 select, E ends turn.</span>';
 
@@ -759,50 +919,25 @@
       });
     }).join('');
 
-    const pips = [];
-    const totalPips = Math.max(p.maxNrg, p.nrg);
-    for (let i = 0; i < totalPips; i++) pips.push('<span class="nrg-pip' + (i < p.nrg ? ' filled' : '') + '"></span>');
-
-    const powers = p.powers.map(function (pw) {
-      const info = R.powerInfo[pw.id] || { name: pw.id, desc: '' };
-      const desc = (info.desc || '').replace(/N/g, String(pw.value));
-      return '<span class="power-chip" title="' + esc(info.name + ' — ' + desc) + '">' + esc(info.name) + ' <b>' + pw.value + '</b></span>';
-    }).join('');
-
-    const logLines = c.log.slice(-2).join(' · ');
-    const hintOrLog = logLines || 'Awaiting orders.';
-
     return (
-      '<div class="enemy-row">' + enemiesHTML + '</div>' +
-      '<div class="sitrep">' +
-        '<span class="sitrep-label">SITREP</span>' +
-        '<span class="sitrep-text" title="' + esc(c.log.slice(-6).join('\n')) + '">' + esc(hintOrLog) + '</span>' +
-        '<button type="button" class="text-btn" data-action="openLog">FULL LOG</button>' +
-      '</div>' +
-      '<div class="player-panel panel" id="player-panel" data-unit="player">' +
-        '<div class="player-main">' +
-          '<span class="player-emblem" style="--cc:' + cls.color + '">' + esc(cls.glyph) + '</span>' +
-          '<div class="player-info">' +
-            '<div class="player-name">' + esc(cls.name) + '<span class="turn-tag">TURN ' + c.turn + '</span></div>' +
-            '<div class="player-hp">' + hpBarHTML(p.hp, run.maxHp, 'Your HP') + blockBadgeHTML(p.block, true) + '</div>' +
-            '<div class="status-row player-status-row">' + statusPills(p) + '</div>' +
-          '</div>' +
-          '<div class="player-nrg" title="' + p.nrg + ' NRG available">' +
-            '<span class="hud-label">NRG</span>' +
-            '<div class="nrg-pips">' + pips.join('') + '</div>' +
-            '<span class="nrg-val">' + p.nrg + '<span class="nrg-max">/' + p.maxNrg + '</span></span>' +
-          '</div>' +
-          '<div class="player-tools">' +
-            '<button type="button" class="btn btn-primary end-turn" data-action="endTurn"' + (state.busy ? ' disabled' : '') + '>END TURN <kbd>E</kbd></button>' +
-            '<div class="piles"><span>DRAW <b>' + p.drawPile.length + '</b></span><span>DISCARD <b>' + p.discard.length + '</b></span><span>EXHAUST <b>' + p.exhaust.length + '</b></span></div>' +
-          '</div>' +
+      '<div class="combat-stage">' +
+        '<div class="stage-floor" aria-hidden="true"></div>' +
+        '<div class="hero-unit" data-unit="player">' +
+          heroBadgesHTML(run) +
+          '<div class="hero-art">' + R.sprites.classSVG(run.classId) + '</div>' +
         '</div>' +
-        (powers ? '<div class="powers-row"><span class="powers-label">ACTIVE</span>' + powers + '</div>' : '') +
+        '<div class="foe-side" role="group" aria-label="Enemies">' + enemiesHTML + '</div>' +
       '</div>' +
       '<div class="hand-area">' +
         '<div class="hand-hint">' + hint + '</div>' +
         '<div class="hand" aria-label="Hand of cards">' + handHTML + '</div>' +
       '</div>' +
+      '<div class="combat-piles" aria-label="Card piles">' +
+        '<span class="pile-chip"><em>DRAW</em><b>' + p.drawPile.length + '</b></span>' +
+        '<span class="pile-chip"><em>DISCARD</em><b>' + p.discard.length + '</b></span>' +
+        '<span class="pile-chip"><em>EXHAUST</em><b>' + p.exhaust.length + '</b></span>' +
+      '</div>' +
+      '<button type="button" class="btn btn-primary end-turn end-turn-fab" data-action="endTurn"' + (state.busy ? ' disabled' : '') + '>END TURN <kbd>E</kbd></button>' +
       (state.busy
         ? '<div class="turn-veil"><div class="turn-veil-inner">HOSTILE ACTION<span>resolving hostile intents…</span></div></div>'
         : '')
@@ -877,7 +1012,7 @@
       : 'Confirm to collect your rewards.';
     return (
       '<section class="reward-head">' +
-        '<p class="eyebrow">' + esc(roomEyebrow(run)) + '</p>' +
+        '<p class="eyebrow">REWARD</p>' +
         '<h2>' + title + '</h2>' +
         '<div class="reward-gains">' +
           '<span class="gain-chip cred">+' + rew.credits + ' CRED</span>' +
@@ -955,11 +1090,10 @@
     return (
       '<div class="page-head">' +
         '<div>' +
-          '<p class="eyebrow">' + esc(act.tag) + ' // ' + esc(act.name) + ' // ' + esc(roomLabel(run)) + '</p>' +
+          '<p class="eyebrow">MARKET</p>' +
           '<h2>Black Market</h2>' +
           '<p class="page-blurb">Everything is negotiable. Nothing is refundable.' + discountNote + '</p>' +
         '</div>' +
-        '<div class="wallet"><span class="hud-label">CRED</span><span class="wallet-val">' + run.credits + '</span></div>' +
       '</div>' +
       '<div class="shop-grid">' +
         '<section class="shop-section">' +
@@ -989,7 +1123,7 @@
     return (
       '<div class="page-head">' +
         '<div>' +
-          '<p class="eyebrow">' + esc(act.tag) + ' // ' + esc(act.name) + ' // ' + esc(roomLabel(run)) + '</p>' +
+          '<p class="eyebrow">SAFE ROOM</p>' +
           '<h2>Safehouse</h2>' +
           '<p class="page-blurb">No hostile signatures. One quiet room, one choice, then back into the dark.</p>' +
         '</div>' +
@@ -1050,7 +1184,7 @@
     }).join('');
     return (
       '<section class="event-panel panel">' +
-        '<p class="eyebrow">' + esc(act.tag) + ' // ' + esc(act.name) + ' // ANOMALY</p>' +
+        '<p class="eyebrow">ANOMALY</p>' +
         '<h2>' + esc(ev.title) + '</h2>' +
         '<p class="event-body">' + esc(ev.body) + '</p>' +
         '<div class="event-choices">' + choices + '</div>' +
@@ -1173,6 +1307,23 @@
       gearSection + '<h3>Cards</h3><div class="card-grid">' + cards.map(function (inst) { return cardHTML(inst, {}); }).join('') + '</div>', 'modal-lg');
   }
 
+  function gearModal() {
+    const run = state.run;
+    if (!run) return '';
+    const gearCards = run.gear.length
+      ? '<div class="gear-grid">' + run.gear.map(function (gid) {
+          const gear = R.gearById[gid];
+          const spent = gear.id === 'beacon' && run.gearState && run.gearState.beacon;
+          return gearHTML(gear, { spent: spent });
+        }).join('') + '</div>'
+      : '<p class="fineprint">No gear acquired yet. Elite fights always offer a gear reward.</p>';
+    return modalWrap('Gear',
+      '<div class="modal-deck-label"><b>' + run.gear.length + '</b> passive item' + (run.gear.length === 1 ? '' : 's') + '</div>' +
+      gearCards +
+      '<p class="fineprint" style="margin-top:14px">Gear is passive and lasts the whole run.</p>',
+      'modal-lg');
+  }
+
   function pickModal() {
     const run = state.run;
     const modal = state.modal;
@@ -1224,7 +1375,7 @@
         return '<div class="rule"><h4>' + esc(r[0]) + '</h4><p>' + esc(r[1]) + '</p></div>';
       }).join('') + '</div>' +
       '<h3>Status effects</h3><div class="help-rules">' + statusRules + '</div>' +
-      '<p class="help-note">Powers are listed under ACTIVE on your panel while a combat is in progress. Hover or tap statuses, intents, gear and powers for details. RECON is an original game inspired by RENPŌ’s class / weapon / affinity structure; its cards, enemies, setting and code are its own.</p>',
+      '<p class="help-note">Powers appear as badges near your operative while a combat is in progress. Hover or tap statuses, intents, gear and powers for details. RECON is an original game inspired by RENPŌ’s class / weapon / affinity structure; its cards, enemies, setting and code are its own.</p>',
       'modal-lg');
   }
 
@@ -1271,6 +1422,7 @@
     if (!state.modal) return '';
     switch (state.modal.type) {
       case 'deck': return state.run ? deckModal() : '';
+      case 'gear': return state.run ? gearModal() : '';
       case 'pick': return pickModal();
       case 'help': return helpModal();
       case 'pause': return state.run ? pauseModal() : '';
@@ -1299,7 +1451,28 @@
       case 'actClear': phaseClass = 'actclear-screen'; inner = renderActClear(run); break;
       default: inner = '<p class="fineprint">The signal is unclear.</p>';
     }
-    return '<div class="screen run-screen">' + hudHTML(run) + '<main class="run-body ' + phaseClass + '">' + inner + '</main></div>';
+    return (
+      '<div class="screen run-screen phase-' + esc(run.phase) + '">' +
+        hudHTML(run) +
+        '<main class="run-body ' + phaseClass + '">' + inner + '</main>' +
+        playerCardHTML(runCardConfig(run), { meta: runCardMeta(run) }) +
+      '</div>'
+    );
+  }
+
+  function syncCombatBackdrop() {
+    const root = document.documentElement;
+    if (!root) return;
+    const active = state.screen === 'run' && state.run && state.run.phase === 'combat';
+    if (document.body) document.body.classList.toggle('combat-phase', !!active);
+    if (!active) {
+      root.style.removeProperty('--combat-ground-top');
+      return;
+    }
+    const floor = appEl ? appEl.querySelector('.stage-floor') : null;
+    if (!floor) return;
+    const top = Math.round(floor.getBoundingClientRect().top);
+    root.style.setProperty('--combat-ground-top', Math.max(0, top) + 'px');
   }
 
   function render() {
@@ -1323,6 +1496,7 @@
       lastViewKey = viewKey;
       try { global.scrollTo(0, 0); } catch (err) { /* ignore */ }
     }
+    syncCombatBackdrop();
     const modal = appEl.querySelector('.modal');
     if (modal) {
       try { modal.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
@@ -1379,15 +1553,20 @@
     const playerBefore = before.player.hp;
     if (c.player.hp !== playerBefore) {
       const diff = c.player.hp - playerBefore;
+      const hero = document.querySelector('.hero-unit');
       const panel = document.getElementById('player-panel');
-      floatAt(panel ? panel.querySelector('.player-hp') || panel : null, (diff > 0 ? '+' : '') + diff, diff < 0 ? 'dmg' : 'heal');
+      const target = hero
+        ? (hero.querySelector('.hero-art') || hero)
+        : (panel ? (panel.querySelector('.pc-bar') || panel) : null);
+      floatAt(target, (diff > 0 ? '+' : '') + diff, diff < 0 ? 'dmg' : 'heal');
     }
     before.enemies.forEach(function (b) {
       const e = c.enemies.find(function (x) { return x.uid === b.uid; });
       if (!e) return;
       if (e.hp !== b.hp) {
         const diff = e.hp - b.hp;
-        const anchor = document.querySelector('[data-unit="' + e.uid + '"] .enemy-vitals');
+        const unit = document.querySelector('[data-unit="' + e.uid + '"]');
+        const anchor = unit ? (unit.querySelector('.foe-art') || unit.querySelector('.foe-hp') || unit) : null;
         floatAt(anchor, (diff > 0 ? '+' : '') + diff, diff < 0 ? 'dmg' : 'heal');
       }
     });
@@ -1741,6 +1920,10 @@
         if (!state.run) return;
         openModal({ type: 'deck' });
         return;
+      case 'openGear':
+        if (!state.run) return;
+        openModal({ type: 'gear' });
+        return;
       case 'openLog':
         if (!state.run || !state.run.combat) return;
         openModal({ type: 'log' });
@@ -2039,7 +2222,12 @@
     if (resizeTimer) clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
       if (state.screen === 'run' && state.run && state.run.phase === 'combat' && !state.busy && !state.modal) render();
+      else syncCombatBackdrop();
     }, 140);
+  }
+
+  function onScroll() {
+    if (state.screen === 'run' && state.run && state.run.phase === 'combat') syncCombatBackdrop();
   }
 
   function init() {
@@ -2051,6 +2239,7 @@
     appEl.addEventListener('click', onClick);
     document.addEventListener('keydown', onKeyDown);
     global.addEventListener('resize', onResize);
+    global.addEventListener('scroll', onScroll, { passive: true });
     render();
   }
 

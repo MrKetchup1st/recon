@@ -2,7 +2,7 @@
   "name": "recon",
   "version": "1.0.0",
   "private": true,
-  "description": "RECON — a free browser roguelike deckbuilder inspired by RENPŌ.",
+  "description": "RECON — a free pixel-art browser roguelike deckbuilder inspired by RENPŌ.",
   "license": "MIT",
   "scripts": {
     "start": "node tools/serve.js",
