@@ -608,7 +608,7 @@ kbd {
   filter: drop-shadow(0 10px 0 rgba(45, 36, 49, 0.28));
   animation: actor-bob 2.9s ease-in-out infinite;
 }
-.title-hero svg { display: block; width: auto; height: 100%; max-width: 100%; }
+.title-hero svg { display: block; width: auto; height: 100%; max-width: 100%; transform-origin: 50% 100%; animation: actor-idle 3.2s ease-in-out infinite; }
 .title-foes { display: flex; align-items: flex-end; gap: clamp(8px, 1.5vw, 24px); margin-right: 4%; }
 .title-foe {
   display: flex;
@@ -621,7 +621,11 @@ kbd {
 .title-foe-art { display: flex; align-items: flex-end; justify-content: center; height: clamp(96px, 15vh, 144px); animation: actor-bob 3.3s ease-in-out infinite; }
 .title-foe.foe-drone .title-foe-art { height: clamp(66px, 10vh, 88px); animation-delay: -0.7s; }
 .title-foe.foe-hound .title-foe-art { height: clamp(60px, 9vh, 82px); animation-delay: -1.2s; }
-.title-foe-art svg { display: block; width: auto; height: 100%; max-width: 100%; }
+.title-foe-art svg { display: block; width: auto; height: 100%; max-width: 100%; transform-origin: 50% 100%; animation: actor-idle 3.5s ease-in-out infinite; }
+.title-foe.foe-drone .title-foe-art svg { animation: actor-idle-drone 2.3s ease-in-out infinite; }
+.title-foe.foe-hound .title-foe-art svg { animation: actor-idle-hound 2s ease-in-out infinite; }
+.title-foes .title-foe:nth-child(2) .title-foe-art svg { animation-delay: -1.2s; }
+.title-foes .title-foe:nth-child(3) .title-foe-art svg { animation-delay: -2.1s; }
 .title-foe-hp { display: flex; align-items: center; justify-content: center; gap: 5px; }
 .title-foe-hp b {
   color: #fffdf0;
@@ -847,6 +851,31 @@ kbd {
 @keyframes actor-bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-5px); }
+}
+@keyframes actor-idle {
+  0%, 100% { transform: translateY(0) rotate(-0.8deg); }
+  50% { transform: translateY(-1.5px) rotate(0.8deg); }
+}
+@keyframes actor-idle-drone {
+  0%, 100% { transform: translateY(1px) rotate(-1.8deg); }
+  50% { transform: translateY(-2px) rotate(1.8deg); }
+}
+@keyframes actor-idle-hound {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  35% { transform: translateY(1px) scaleY(0.98); }
+  65% { transform: translateY(-1px) scaleY(1.02); }
+}
+@keyframes actor-idle-crawl {
+  0%, 100% { transform: translateX(-2px) rotate(-0.6deg); }
+  50% { transform: translateX(2px) rotate(0.6deg); }
+}
+@keyframes actor-idle-mech {
+  0%, 100% { transform: translateY(0) rotate(-0.5deg); }
+  50% { transform: translateY(1px) rotate(0.5deg); }
+}
+@keyframes actor-idle-boss {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-1.5px) scale(1.012); }
 }
 
 /* ---------- Subpage header / loadout ---------- */
@@ -1326,7 +1355,11 @@ kbd {
   filter: drop-shadow(0 8px 0 rgba(45, 36, 49, 0.28));
   animation: actor-bob 3s ease-in-out infinite;
 }
-.hero-art svg { display: block; width: auto; height: 100%; max-width: 100%; }
+.hero-art svg { display: block; width: auto; height: 100%; max-width: 100%; transform-origin: 50% 100%; animation: actor-idle 3.4s ease-in-out infinite; }
+.hero-art svg.sprite-vanguard, .title-hero svg.sprite-vanguard { animation-duration: 3.4s; }
+.hero-art svg.sprite-ghost, .title-hero svg.sprite-ghost { animation-duration: 2.9s; }
+.hero-art svg.sprite-cipher, .title-hero svg.sprite-cipher { animation-duration: 3.8s; }
+.hero-art svg.sprite-wraith, .title-hero svg.sprite-wraith { animation-duration: 4.2s; }
 .hero-unit.is-attacking, .foe-side.is-attacking { z-index: 5; }
 .foe.is-attacking { z-index: 6; }
 .hero-art.lunging, .foe-art.lunging {
@@ -1337,7 +1370,12 @@ kbd {
   animation: unit-hit 0.24s ease !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  /* The lunge and its damage numbers are core combat feedback; keep them visible when the OS asks for reduced motion. */
+  /* Combat movement, damage numbers and character idle animations are core feedback; keep them visible when the OS asks for reduced motion. */
+  .hero-art, .foe-art, .title-hero, .title-foe-art,
+  .hero-art svg, .foe-art svg, .title-hero svg, .title-foe-art svg {
+    animation-duration: 3.4s !important;
+    animation-iteration-count: infinite !important;
+  }
   .hero-art.lunging, .foe-art.lunging { transition-duration: var(--attack-ms, 170ms) !important; }
   .float-number { animation-duration: 0.95s !important; }
 }
@@ -1393,7 +1431,16 @@ kbd {
 .foe.art-mech .foe-art { height: clamp(118px, 17vh, 168px); animation-delay: -0.4s; }
 .foe.tag-elite .foe-art { height: clamp(108px, 15.5vh, 150px); }
 .foe.tag-boss .foe-art { height: clamp(152px, 24vh, 232px); animation-duration: 4.1s; }
-.foe-art svg { display: block; width: auto; height: 100%; max-width: 100%; }
+.foe-art svg { display: block; width: auto; height: 100%; max-width: 100%; transform-origin: 50% 100%; animation: actor-idle 3.6s ease-in-out infinite; }
+.foe.art-drone .foe-art svg { animation: actor-idle-drone 2.3s ease-in-out infinite; }
+.foe.art-hound .foe-art svg { animation: actor-idle-hound 2s ease-in-out infinite; }
+.foe.art-crawler .foe-art svg { animation: actor-idle-crawl 2.8s ease-in-out infinite; }
+.foe.art-mech .foe-art svg { animation: actor-idle-mech 4.2s ease-in-out infinite; }
+.foe.tag-boss .foe-art svg { animation: actor-idle-boss 4.6s ease-in-out infinite; }
+.foe.art-overseer .foe-art svg { animation: actor-idle-drone 3.1s ease-in-out infinite; }
+.foe-side .foe:nth-child(2n) .foe-art svg { animation-delay: -1.8s; }
+.foe-side .foe:nth-child(3n) .foe-art svg { animation-delay: -2.7s; }
+.foe.dead .foe-art svg { animation: none !important; }
 .foe.targetable .foe-art { filter: drop-shadow(0 0 8px rgba(255, 240, 130, 0.95)) drop-shadow(0 7px 0 rgba(45, 36, 49, 0.28)); animation: target-bob 0.7s ease-in-out infinite; }
 .foe:not(.targetable):hover .foe-art { transform: translateY(-1px); }
 .foe.dead { opacity: 0.58; filter: grayscale(0.65); }

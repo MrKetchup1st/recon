@@ -14,6 +14,7 @@
   const TAG_LABELS = { normal: 'HOSTILE', elite: 'ELITE', boss: 'BOSS' };
   const ICON_STROKE = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
   const ATTACK_LUNGE_MS = 170;
+  const ATTACK_WINDUP_MS = 1000;
   const ATTACK_RETURN_MS = 150;
   const ATTACK_HIT_GAP_MS = 85;
   const ATTACK_IMPACT_HOLD_MS = 90;
@@ -1867,6 +1868,7 @@
       sfx('enemy');
       try {
         await waitMs(ATTACK_LUNGE_MS);
+        await waitMs(ATTACK_WINDUP_MS);
         await showAttackEvents(group.events);
         await waitMs(ATTACK_IMPACT_HOLD_MS);
       } finally {
@@ -2048,6 +2050,7 @@
       lunge = beginLunge('player', 'player', targetEls);
       sfx('attack');
       if (lunge.moved) await waitMs(ATTACK_LUNGE_MS);
+      if (lunge.targetEl) await waitMs(ATTACK_WINDUP_MS);
       result = E.playCard(run, uid, targetUid, fxEvents);
       if (!result.ok) {
         showToast(result.error || 'That card did not resolve.', true);

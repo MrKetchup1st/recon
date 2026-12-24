@@ -45,7 +45,8 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **7 events** — branching choices with CRED, healing, upgrades, random cards, and gear.
 - **Three-act runs** — two route choices per sector, elite fights, safehouses, Black Markets, and a boss at the end of every act.
 - **Pixel-RPG presentation** — a bright blocky forest backdrop, side-on Roblox-style avatars for every operative, original side-view sprites for every enemy, a top-left icon palette, chunky checkered HUD panels, and pixel fonts throughout.
-- **Animated attacks** — every operative and enemy lunges toward its target and stops in front of it; damage numbers and HP / Block changes land on the hit.
+- **Animated attacks** — every operative and enemy lunges toward its target, stops in front of it, waits one second, then damage numbers and HP / Block changes land on the hit.
+- **Idle animations** — operatives and enemies sway, breathe, hover, pant and settle while they wait; each enemy archetype has its own idle motion.
 - **Meta progression** — INTEL is banked at the end of a run (win or lose) and spent to unlock classes. Unlocks persist locally.
 - **Auto-save** — the current run, owned deck, gear, credits, and unlocks are saved after each action, so you can close the tab and continue later.
 
