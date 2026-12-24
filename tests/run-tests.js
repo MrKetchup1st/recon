@@ -1045,6 +1045,48 @@ test('defeat banks INTEL and counts a run without a win', function () {
 });
 
 /* ------------------------------------------------------------------ */
+/* Presentation event capture                                           */
+/* ------------------------------------------------------------------ */
+test('player attack cards emit per-hit events for the UI', function () {
+  const run = freshCombat({ classId: 'vanguard', cards: ['burst_fire'], enemies: ['trooper'], seed: 1234 });
+  cleanupCombat(run);
+  setHandAndEnergy(run, ['burst_fire'], 3);
+  const target = run.combat.enemies[0];
+  const fx = [];
+  const res = E.playCard(run, 'h0', target.uid, fx);
+  assert.ok(res.ok);
+  assert.equal(fx.length, 2);
+  assert.equal(fx[0].attackerKind, 'player');
+  assert.equal(fx[0].targetKind, 'enemy');
+  assert.equal(fx[0].targetUid, target.uid);
+  assert.equal(fx[0].groupId, fx[1].groupId);
+  assert.equal(fx[0].hpLoss, 3);
+  assert.equal(fx[1].hpLoss, 3);
+  assert.equal(fx[1].hpBefore, fx[0].hpAfter);
+  assert.equal(fx[0].hpBefore - fx[1].hpAfter, 6);
+});
+
+test('enemy attacks emit per-hit events in action groups', function () {
+  const run = freshCombat({ classId: 'vanguard', cards: ['strike'], enemies: ['drone'], seed: 1234 });
+  cleanupCombat(run);
+  const enemy = run.combat.enemies[0];
+  enemy.pattern = ['burst'];
+  enemy.moveIndex = 0;
+  const hpBefore = run.combat.player.hp;
+  const fx = [];
+  E.endTurn(run, fx);
+  assert.equal(fx.length, 2);
+  assert.equal(fx[0].attackerKind, 'enemy');
+  assert.equal(fx[0].attackerUid, enemy.uid);
+  assert.equal(fx[0].targetKind, 'player');
+  assert.equal(fx[0].groupId, fx[1].groupId);
+  assert.equal(fx[0].hpLoss, 3);
+  assert.equal(fx[1].hpLoss, 3);
+  assert.equal(fx[0].blocked, 0);
+  assert.equal(hpBefore - run.combat.player.hp, 6);
+});
+
+/* ------------------------------------------------------------------ */
 /* Exhaustive execution coverage                                       */
 /* ------------------------------------------------------------------ */
 test('every card level executes without throwing', function () {

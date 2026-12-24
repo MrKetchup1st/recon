@@ -73,6 +73,22 @@
     if (run.combat.log.length > 80) run.combat.log.splice(0, run.combat.log.length - 80);
   }
 
+  /* Optional presentation capture. Callers can pass an array to playCard/endTurn
+   * to receive direct attack events; nothing is persisted or used by the rules. */
+  let fxCapture = null;
+
+  function fxBeginGroup() {
+    if (!fxCapture) return;
+    fxCapture.seq += 1;
+    fxCapture.group = fxCapture.seq;
+  }
+
+  function fxEmit(event) {
+    if (!fxCapture || !fxCapture.group) return;
+    event.groupId = fxCapture.group;
+    fxCapture.events.push(event);
+  }
+
   function newCardInst(run, cardId, upgraded) {
     return { uid: 'c' + run.nextUid++, id: cardId, upgraded: !!upgraded };
   }
@@ -569,7 +585,10 @@
     opts = opts || {};
     const c = run.combat;
     const p = c.player;
-    let dmg = Math.max(0, Math.floor(amount));
+    const incoming = Math.max(0, Math.floor(amount));
+    const hpBefore = p.hp;
+    const blockBefore = p.block;
+    let dmg = incoming;
     let blocked = 0;
     if (!opts.ignoreBlock) {
       blocked = Math.min(p.block, dmg);
@@ -581,6 +600,21 @@
       p.hp = Math.max(0, p.hp - hpLoss);
       run.stats.damageTaken += hpLoss;
       tryBeacon(run);
+    }
+    if (opts.attack && opts.attackerUid) {
+      fxEmit({
+        attackerKind: 'enemy',
+        attackerUid: opts.attackerUid,
+        targetKind: 'player',
+        incoming: incoming,
+        blocked: blocked,
+        hpLoss: hpLoss,
+        hpBefore: hpBefore,
+        hpAfter: p.hp,
+        blockBefore: blockBefore,
+        blockAfter: p.block,
+        maxHp: run.maxHp
+      });
     }
     return { blocked: blocked, hpLoss: hpLoss };
   }
@@ -621,6 +655,9 @@
     }
     if (statusOf(enemy, 'vulnerable') > 0) amount = Math.floor(amount * 1.5);
     amount = Math.max(0, amount);
+    const incoming = amount;
+    const hpBefore = enemy.hp;
+    const blockBefore = enemy.block;
     let blocked = 0;
     if (!opts.ignoreBlock) {
       blocked = Math.min(enemy.block, amount);
@@ -634,6 +671,22 @@
       killEnemy(run, enemy);
     } else {
       checkPhase2(run, enemy);
+    }
+    if (opts.isAttack) {
+      fxEmit({
+        attackerKind: 'player',
+        targetKind: 'enemy',
+        targetUid: enemy.uid,
+        incoming: incoming,
+        blocked: blocked,
+        hpLoss: hpLoss,
+        hpBefore: hpBefore,
+        hpAfter: enemy.hp,
+        blockBefore: blockBefore,
+        blockAfter: enemy.block,
+        maxHp: enemy.maxHp,
+        aliveAfter: enemy.alive
+      });
     }
     return hpLoss;
   }
@@ -831,7 +884,7 @@
     return { ok: true };
   };
 
-  E.playCard = function (run, handUid, targetUid) {
+  E.playCard = function (run, handUid, targetUid, fxEvents) {
     if (run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
     const c = run.combat;
     const p = c.player;
@@ -856,8 +909,11 @@
     c.cardsPlayedThisTurn += 1;
     addLog(run, 'You play ' + def.name + (inst.upgraded ? '+' : '') + '.');
 
+    const prevFxCapture = fxCapture;
+    if (Array.isArray(fxEvents)) fxCapture = { events: fxEvents, seq: 0, group: 0 };
     attachRun(run);
     try {
+      if (fxCapture && def.type === 'attack') fxBeginGroup();
       if (def.type === 'attack') {
         if (!c.flags.firstAttackUsed) {
           c.flags.firstAttackUsed = true;
@@ -892,6 +948,7 @@
       settleCombat(run);
     } finally {
       detachRun(run);
+      fxCapture = prevFxCapture;
     }
     return { ok: true };
   };
@@ -908,6 +965,7 @@
     const move = def.moves[moveId];
     if (!move) throw new Error('Missing enemy move: ' + enemy.defId + '.' + moveId);
     addLog(run, enemy.name + ' uses ' + move.name + '.');
+    if (fxCapture) fxBeginGroup();
 
     for (const eff of move.effects) {
       if (!enemy.alive || p.hp <= 0) break;
@@ -916,7 +974,7 @@
         const dmg = enemyAttackDamage(run, enemy, eff.value);
         for (let h = 0; h < hits; h++) {
           if (!enemy.alive || p.hp <= 0) break;
-          const res = hurtPlayer(run, dmg, { attack: true });
+          const res = hurtPlayer(run, dmg, { attack: true, attackerUid: enemy.uid });
           addLog(run, enemy.name + ' hits you for ' + dmg + (res.blocked ? ' (' + res.blocked + ' blocked)' : '') + '.');
           if (res.hpLoss > 0 && statusOf(p, 'thorns') > 0) {
             const th = statusOf(p, 'thorns');
@@ -950,10 +1008,12 @@
     }
   }
 
-  E.endTurn = function (run) {
+  E.endTurn = function (run, fxEvents) {
     if (run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
     const c = run.combat;
     const p = c.player;
+    const prevFxCapture = fxCapture;
+    if (Array.isArray(fxEvents)) fxCapture = { events: fxEvents, seq: 0, group: 0 };
     attachRun(run);
     try {
       triggerEndPowers(run);
@@ -1019,6 +1079,7 @@
       if (run.phase === 'combat' && p.hp > 0) startPlayerTurn(run, false);
     } finally {
       detachRun(run);
+      fxCapture = prevFxCapture;
     }
     return { ok: true };
   };

@@ -1327,6 +1327,20 @@ kbd {
   animation: actor-bob 3s ease-in-out infinite;
 }
 .hero-art svg { display: block; width: auto; height: 100%; max-width: 100%; }
+.hero-unit.is-attacking, .foe-side.is-attacking { z-index: 5; }
+.foe.is-attacking { z-index: 6; }
+.hero-art.lunging, .foe-art.lunging {
+  animation: none !important;
+  will-change: transform;
+}
+.hero-art.hit, .foe-art.hit {
+  animation: unit-hit 0.24s ease !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The lunge and its damage numbers are core combat feedback; keep them visible when the OS asks for reduced motion. */
+  .hero-art.lunging, .foe-art.lunging { transition-duration: var(--attack-ms, 170ms) !important; }
+  .float-number { animation-duration: 0.95s !important; }
+}
 
 .foe-side {
   position: relative;
@@ -2176,6 +2190,11 @@ kbd {
 @keyframes target-bob {
   0%, 100% { transform: translateY(0) scale(1); }
   50% { transform: translateY(-6px) scale(1.02); }
+}
+@keyframes unit-hit {
+  0%, 100% { transform: translateX(0); }
+  30% { transform: translateX(-4px); }
+  65% { transform: translateX(4px); }
 }
 @keyframes target-flag-bob {
   0%, 100% { transform: translate(-50%, 0); }

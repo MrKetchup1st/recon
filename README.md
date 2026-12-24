@@ -45,6 +45,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **7 events** — branching choices with CRED, healing, upgrades, random cards, and gear.
 - **Three-act runs** — two route choices per sector, elite fights, safehouses, Black Markets, and a boss at the end of every act.
 - **Pixel-RPG presentation** — a bright blocky forest backdrop, original sprites for every operative and enemy, a top-left icon palette, chunky checkered HUD panels, and pixel fonts throughout.
+- **Animated attacks** — every operative and enemy lunges toward its target and stops in front of it; damage numbers and HP / Block changes land on the hit.
 - **Meta progression** — INTEL is banked at the end of a run (win or lose) and spent to unlock classes. Unlocks persist locally.
 - **Auto-save** — the current run, owned deck, gear, credits, and unlocks are saved after each action, so you can close the tab and continue later.
 
@@ -62,6 +63,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **Burn** and **Toxin** ignore Block. Burn ticks at the end of the afflicted unit's turn; Toxin ticks at the start of its turn.
 - **Thorns** deals damage back when you take attack damage that gets through Block.
 - Enemy intent is always visible in a speech bubble above each hostile. Hover or tap statuses, powers, intents, and gear for full descriptions.
+- When a card or enemy attacks, the attacker moves in front of its target before the hit lands. Damage numbers show HP loss on impact; attacks absorbed by Block show a blue Block number instead.
 - Powers and statuses appear as badges near your operative.
 - Full rules, status explanations, and tips are in the in-game **Field Manual**.
 
@@ -102,14 +104,14 @@ Opening `index.html` directly also works, though a local server is recommended s
 ### Tests
 
 ```bash
-# Engine test suite (53 tests)
+# Engine test suite (55 tests)
 node tests/run-tests.js
 
 # Heuristic bot smoke run: 100 full runs through all classes/weapons/doctrines
 node tests/sim.js 100
 ```
 
-The engine tests cover map generation constraints, deterministic seeds, all 52 cards at both upgrade levels, every enemy move, status timing, class/weapon/doctrine/gear passives, rewards, the shop, rest sites, events, act transitions, win/loss endings, and meta progression.
+The engine tests cover map generation constraints, deterministic seeds, all 52 cards at both upgrade levels, every enemy move, status timing, class/weapon/doctrine/gear passives, rewards, the shop, rest sites, events, act transitions, win/loss endings, meta progression, and the attack events used by the combat animation layer.
 
 The simulation bot plays complete runs with a greedy card/route policy. It is there to catch crashes and give a rough balance signal: across a 400-run sample it completes about 62% of runs, with no crashes. It is not a player-skill benchmark.
 

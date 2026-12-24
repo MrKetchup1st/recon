@@ -13,6 +13,12 @@
   const TYPE_ICONS = { attack: 'sword', skill: 'shield', power: 'star', status: 'info' };
   const TAG_LABELS = { normal: 'HOSTILE', elite: 'ELITE', boss: 'BOSS' };
   const ICON_STROKE = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
+  const ATTACK_LUNGE_MS = 170;
+  const ATTACK_RETURN_MS = 150;
+  const ATTACK_HIT_GAP_MS = 85;
+  const ATTACK_IMPACT_HOLD_MS = 90;
+  const ATTACK_GROUP_GAP_MS = 75;
+  const TURN_LEAD_MS = 220;
 
   const state = {
     meta: R.defaultMeta(),
@@ -24,6 +30,7 @@
     rewardPick: { ref: null, cardId: null, cardSkipped: false, gearId: null, gearSkipped: false },
     selectedCardUid: null,
     busy: false,
+    animating: false,
     endSummary: null
   };
 
@@ -890,7 +897,7 @@
     const labels = enemyLabels(c);
     const selectedInst = state.selectedCardUid ? p.hand.find(function (x) { return x.uid === state.selectedCardUid; }) : null;
     const selectedDef = selectedInst ? E.getCardView(selectedInst) : null;
-    const targeting = !!(selectedDef && selectedDef.target === 'enemy' && !state.busy);
+    const targeting = !!(selectedDef && selectedDef.target === 'enemy' && !state.busy && !state.animating);
 
     const enemiesHTML = c.enemies.map(function (e) {
       return foeUnitHTML(run, e, labels, targeting);
@@ -899,6 +906,7 @@
     const anyPlayable = p.hand.some(function (inst) { return E.canPlayCard(run, inst.uid).ok; });
     let hint;
     if (state.busy) hint = 'Hostile action in progress…';
+    else if (state.animating) hint = 'Attack in progress…';
     else if (targeting) hint = 'Select a target for <strong>' + esc(selectedDef.name) + '</strong> — choose an enemy. <span class="fineprint">Esc cancels.</span>';
     else if (!anyPlayable) hint = 'No playable cards. <strong>End your turn.</strong>';
     else hint = 'Click a card to play it. Targeting cards need an enemy. <span class="fineprint">Keys 1–9 select, E ends turn.</span>';
@@ -937,10 +945,7 @@
         '<span class="pile-chip"><em>DISCARD</em><b>' + p.discard.length + '</b></span>' +
         '<span class="pile-chip"><em>EXHAUST</em><b>' + p.exhaust.length + '</b></span>' +
       '</div>' +
-      '<button type="button" class="btn btn-primary end-turn end-turn-fab" data-action="endTurn"' + (state.busy ? ' disabled' : '') + '>END TURN <kbd>E</kbd></button>' +
-      (state.busy
-        ? '<div class="turn-veil"><div class="turn-veil-inner">HOSTILE ACTION<span>resolving hostile intents…</span></div></div>'
-        : '')
+      '<button type="button" class="btn btn-primary end-turn end-turn-fab" data-action="endTurn"' + ((state.busy || state.animating) ? ' disabled' : '') + '>END TURN <kbd>E</kbd></button>'
     );
   }
 
@@ -1583,6 +1588,263 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Attack movement and impact feedback                                */
+  /* ------------------------------------------------------------------ */
+  function prefersReducedMotion() {
+    return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function waitMs(ms) {
+    return new Promise(function (resolve) {
+      setTimeout(resolve, ms);
+    });
+  }
+
+  function runAsyncSafe(promise) {
+    if (!promise || typeof promise.catch !== 'function') return;
+    promise.catch(function (err) {
+      console.error(err);
+      state.busy = false;
+      state.animating = false;
+      showToast('Unexpected error. Check the console for details.', true);
+      sfx('error');
+      render();
+    });
+  }
+
+  function foeElement(uid) {
+    if (!appEl) return null;
+    const nodes = appEl.querySelectorAll('.foe[data-unit]');
+    for (let i = 0; i < nodes.length; i++) {
+      if (nodes[i].getAttribute('data-unit') === uid) return nodes[i];
+    }
+    return null;
+  }
+
+  function heroArtElement() {
+    if (!appEl) return null;
+    const unit = appEl.querySelector('.hero-unit');
+    return unit ? unit.querySelector('.hero-art') : null;
+  }
+
+  function attackActorDom(kind, uid) {
+    if (kind === 'player') {
+      const unit = appEl ? appEl.querySelector('.hero-unit') : null;
+      return { unit: unit, side: null, art: unit ? unit.querySelector('.hero-art') : null };
+    }
+    const unit = foeElement(uid);
+    return { unit: unit, side: unit ? unit.closest('.foe-side') : null, art: unit ? unit.querySelector('.foe-art') : null };
+  }
+
+  function attackTargetsForCard(run, def, targetUid) {
+    const alive = run.combat.enemies.filter(function (e) { return e.alive; });
+    if (!alive.length) return [];
+    let targetAll = def.target === 'all';
+    (def.effects || []).forEach(function (eff) {
+      if (eff.op === 'dmg' && eff.target === 'all') targetAll = true;
+    });
+    if (targetAll) return alive;
+    if (def.target === 'enemy') {
+      if (targetUid) {
+        const chosen = alive.find(function (e) { return e.uid === targetUid; });
+        return chosen ? [chosen] : [];
+      }
+      return alive.length === 1 ? [alive[0]] : [];
+    }
+    return alive;
+  }
+
+  function attackTargetArts(enemies) {
+    return enemies.map(function (e) { return attackActorDom('enemy', e.uid).art; }).filter(Boolean);
+  }
+
+  function beginLunge(kind, attackerUid, targetEls) {
+    const result = { kind: kind, actor: null, targetEl: null, moved: false, done: false };
+    if (!appEl) return result;
+    const actor = attackActorDom(kind, attackerUid);
+    result.actor = actor;
+    if (!actor.art) return result;
+    const targets = (targetEls || []).filter(function (el) { return !!el; });
+    if (!targets.length) return result;
+    targets.sort(function (a, b) {
+      return a.getBoundingClientRect().left - b.getBoundingClientRect().left;
+    });
+    const target = targets[0];
+    result.targetEl = target;
+
+    const actorRect = actor.art.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const screenWidth = global.innerWidth || 1000;
+    const gap = Math.max(8, Math.min(18, screenWidth * 0.012));
+    const targetOnLeft = (targetRect.left + targetRect.width / 2) < (actorRect.left + actorRect.width / 2);
+    const dx = targetOnLeft
+      ? (targetRect.right + gap) - actorRect.left
+      : (targetRect.left - gap) - actorRect.right;
+    if (!dx || Math.abs(dx) < 1) return result;
+
+    if (actor.unit) actor.unit.classList.add('is-attacking');
+    if (actor.side) actor.side.classList.add('is-attacking');
+    actor.art.classList.add('lunging');
+    actor.art.style.setProperty('--attack-ms', ATTACK_LUNGE_MS + 'ms');
+    void actor.art.offsetWidth;
+    actor.art.style.transition = 'transform ' + ATTACK_LUNGE_MS + 'ms cubic-bezier(0.2, 0.75, 0.3, 1)';
+    actor.art.style.transform = 'translate(' + dx.toFixed(2) + 'px, 0px)';
+    result.moved = true;
+    return result;
+  }
+
+  async function finishLunge(lunge) {
+    if (!lunge || !lunge.moved || lunge.done) return;
+    lunge.done = true;
+    const actor = lunge.actor;
+    if (actor && actor.art) {
+      actor.art.style.setProperty('--attack-ms', ATTACK_RETURN_MS + 'ms');
+      actor.art.style.transition = 'transform ' + ATTACK_RETURN_MS + 'ms ease-in';
+      actor.art.style.transform = 'translate(0px, 0px)';
+    }
+    await waitMs(ATTACK_RETURN_MS);
+    if (actor && actor.art) {
+      actor.art.style.transition = '';
+      actor.art.style.transform = '';
+      actor.art.style.removeProperty('--attack-ms');
+      actor.art.classList.remove('lunging');
+    }
+    if (actor && actor.unit) actor.unit.classList.remove('is-attacking');
+    if (actor && actor.side) actor.side.classList.remove('is-attacking');
+  }
+
+  function patchBlockBadge(root, value) {
+    if (!root) return;
+    const badge = root.querySelector('.block-badge');
+    if (!badge) return;
+    if (value > 0) badge.innerHTML = ico('shield') + ' ' + value;
+    else badge.remove();
+  }
+
+  function patchEnemyHp(uid, hp, maxHp) {
+    const unit = foeElement(uid);
+    if (!unit) return;
+    const bar = unit.querySelector('.foe-hp .hp-bar');
+    if (!bar) return;
+    const fill = bar.querySelector('.hp-fill');
+    if (fill) fill.style.width = hpPct(hp, maxHp) + '%';
+    const num = bar.querySelector('.hp-num');
+    if (num) num.textContent = hp + ' / ' + maxHp;
+    bar.setAttribute('aria-label', 'HP ' + hp + ' / ' + maxHp);
+  }
+
+  function patchPlayerHp(hp, maxHp) {
+    const bar = appEl ? appEl.querySelector('#player-panel .pc-bar') : null;
+    if (!bar) return;
+    const fill = bar.querySelector('.pc-bar-fill');
+    if (fill) fill.style.width = hpPct(hp, maxHp) + '%';
+    const num = bar.querySelector('b');
+    if (num) num.textContent = hp + ' / ' + maxHp;
+    bar.classList.toggle('low', hpPct(hp, maxHp) <= 35);
+    bar.setAttribute('aria-label', 'HP ' + hp + ' of ' + maxHp);
+  }
+
+  function pulseHit(el) {
+    if (!el || prefersReducedMotion()) return;
+    el.classList.remove('hit');
+    void el.offsetWidth;
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 240);
+  }
+
+  function attackEventAnchor(ev) {
+    if (ev.targetKind === 'player') {
+      return heroArtElement() || (appEl ? appEl.querySelector('#player-panel .pc-bar') : null);
+    }
+    const dom = attackActorDom('enemy', ev.targetUid);
+    if (dom.art) return dom.art;
+    return dom.unit ? (dom.unit.querySelector('.foe-hp') || dom.unit) : null;
+  }
+
+  function showAttackEvent(ev) {
+    const anchor = attackEventAnchor(ev);
+    if (anchor) {
+      if (ev.hpLoss > 0) floatAt(anchor, '-' + ev.hpLoss, 'dmg');
+      else if (ev.blocked > 0) floatAt(anchor, '-' + ev.blocked, 'block');
+    }
+    if (ev.targetKind === 'player') {
+      patchPlayerHp(ev.hpAfter, ev.maxHp);
+      patchBlockBadge(appEl ? appEl.querySelector('.hero-badges') : null, ev.blockAfter);
+    } else {
+      patchEnemyHp(ev.targetUid, ev.hpAfter, ev.maxHp);
+      const unit = foeElement(ev.targetUid);
+      patchBlockBadge(unit ? unit.querySelector('.foe-status') : null, ev.blockAfter);
+    }
+    if (anchor) pulseHit(anchor);
+  }
+
+  async function showAttackEvents(events) {
+    if (!events || !events.length) return;
+    let hitPlayer = false;
+    for (let i = 0; i < events.length; i++) {
+      showAttackEvent(events[i]);
+      if (events[i].targetKind === 'player' && events[i].hpLoss > 0) hitPlayer = true;
+      if (i < events.length - 1) await waitMs(ATTACK_HIT_GAP_MS);
+    }
+    if (hitPlayer) shakeCombat();
+  }
+
+  function groupAttackEvents(events) {
+    const groups = [];
+    const byId = {};
+    (events || []).forEach(function (ev) {
+      const id = ev.groupId == null ? 'x' : String(ev.groupId);
+      let group = byId[id];
+      if (!group) {
+        group = { id: id, attackerKind: ev.attackerKind, attackerUid: ev.attackerUid || null, events: [] };
+        byId[id] = group;
+        groups.push(group);
+      }
+      group.events.push(ev);
+    });
+    return groups;
+  }
+
+  function adjustSnapshotForAttackFx(before, events) {
+    if (!before || !events || !events.length) return before;
+    const adjusted = {
+      player: { hp: before.player.hp, block: before.player.block },
+      enemies: before.enemies.map(function (e) {
+        return { uid: e.uid, hp: e.hp, block: e.block, alive: e.alive };
+      })
+    };
+    events.forEach(function (ev) {
+      if (ev.targetKind === 'player') {
+        adjusted.player.hp -= ev.hpLoss;
+      } else {
+        const enemy = adjusted.enemies.find(function (e) { return e.uid === ev.targetUid; });
+        if (enemy) enemy.hp -= ev.hpLoss;
+      }
+    });
+    return adjusted;
+  }
+
+  async function animateEnemyTurnFx(events) {
+    const groups = groupAttackEvents(events).filter(function (group) {
+      return group.attackerKind === 'enemy' && group.events.length;
+    });
+    for (let i = 0; i < groups.length; i++) {
+      const group = groups[i];
+      const heroArt = heroArtElement();
+      const lunge = beginLunge('enemy', group.attackerUid, heroArt ? [heroArt] : []);
+      sfx('enemy');
+      try {
+        await waitMs(ATTACK_LUNGE_MS);
+        await showAttackEvents(group.events);
+        await waitMs(ATTACK_IMPACT_HOLD_MS);
+      } finally {
+        await finishLunge(lunge);
+      }
+      await waitMs(ATTACK_GROUP_GAP_MS);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
   /* End-of-run handling                                                 */
   /* ------------------------------------------------------------------ */
   function settleEndIfNeeded() {
@@ -1596,6 +1858,7 @@
     state.screen = 'end';
     state.modal = null;
     state.busy = false;
+    state.animating = false;
     state.selectedCardUid = null;
     return summary;
   }
@@ -1658,6 +1921,7 @@
     state.endSummary = null;
     state.modal = null;
     state.busy = false;
+    state.animating = false;
     state.selectedCardUid = null;
     state.screen = nextScreen || 'title';
     saveState();
@@ -1667,7 +1931,7 @@
 
   function handleCardClick(uid) {
     const run = state.run;
-    if (!run || run.phase !== 'combat' || state.busy) return;
+    if (!run || run.phase !== 'combat' || state.busy || state.animating) return;
     const c = run.combat;
     const inst = c.player.hand.find(function (x) { return x.uid === uid; });
     if (!inst) return;
@@ -1700,10 +1964,14 @@
 
   function playCardTo(uid, targetUid) {
     const run = state.run;
-    if (!run || run.phase !== 'combat' || state.busy) return;
+    if (!run || run.phase !== 'combat' || state.busy || state.animating) return;
     const inst = run.combat.player.hand.find(function (x) { return x.uid === uid; });
     if (!inst) return;
     const def = E.getCardView(inst);
+    if (def.type === 'attack') {
+      runAsyncSafe(playAttackCard(run, uid, targetUid, def));
+      return;
+    }
     const before = captureSnapshot();
     const res = E.playCard(run, uid, targetUid);
     if (!res.ok) {
@@ -1712,45 +1980,114 @@
       return;
     }
     state.selectedCardUid = null;
-    sfx(def.type === 'attack' ? 'attack' : def.type === 'power' ? 'power' : 'card');
+    sfx(def.type === 'power' ? 'power' : 'card');
     const ended = postAction(before);
+    if (!ended && state.run && state.run.phase === 'reward') sfx('reward');
+  }
+
+  async function playAttackCard(run, uid, targetUid, def) {
+    const check = E.canPlayCard(run, uid);
+    if (!check.ok) {
+      showToast(check.error || 'Cannot play that card.', true);
+      sfx('error');
+      return;
+    }
+    if (def.target === 'enemy' && !targetUid) {
+      const alive = run.combat.enemies.filter(function (e) { return e.alive; });
+      if (alive.length === 1) targetUid = alive[0].uid;
+      else {
+        showToast('Choose a target.', true);
+        sfx('error');
+        return;
+      }
+    }
+
+    const before = captureSnapshot();
+    state.selectedCardUid = null;
+    state.animating = true;
+    render();
+
+    let lunge = null;
+    let fxEvents = [];
+    let result = { ok: false };
+    let failed = false;
+    try {
+      const targetEls = attackTargetArts(attackTargetsForCard(run, def, targetUid));
+      lunge = beginLunge('player', 'player', targetEls);
+      sfx('attack');
+      if (lunge.moved) await waitMs(ATTACK_LUNGE_MS);
+      result = E.playCard(run, uid, targetUid, fxEvents);
+      if (!result.ok) {
+        showToast(result.error || 'That card did not resolve.', true);
+        sfx('error');
+      } else {
+        await showAttackEvents(fxEvents);
+        if (fxEvents.length) await waitMs(ATTACK_IMPACT_HOLD_MS);
+      }
+    } catch (err) {
+      failed = true;
+      console.error(err);
+      showToast('Unexpected error while resolving that attack.', true);
+      sfx('error');
+    } finally {
+      await finishLunge(lunge);
+      state.animating = false;
+    }
+
+    if (!result.ok) {
+      render();
+      return;
+    }
+    const adjusted = failed ? before : adjustSnapshotForAttackFx(before, fxEvents);
+    const ended = postAction(adjusted);
     if (!ended && state.run && state.run.phase === 'reward') sfx('reward');
   }
 
   function handleTargetClick(uid) {
     const run = state.run;
-    if (!run || run.phase !== 'combat' || state.busy) return;
+    if (!run || run.phase !== 'combat' || state.busy || state.animating) return;
     if (!state.selectedCardUid) return;
     const alive = run.combat.enemies.find(function (e) { return e.uid === uid && e.alive; });
     if (!alive) return;
     playCardTo(state.selectedCardUid, uid);
   }
 
-  function doEndTurn() {
+  async function doEndTurn() {
     const run = state.run;
-    if (!run || run.phase !== 'combat' || state.busy) return;
+    if (!run || run.phase !== 'combat' || state.busy || state.animating) return;
     const before = captureSnapshot();
     state.selectedCardUid = null;
     state.busy = true;
     sfx('endturn');
     render();
-    const delay = (global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 40 : 340;
-    setTimeout(function () {
+
+    let fxEvents = [];
+    let failed = false;
+    try {
+      await waitMs(TURN_LEAD_MS);
       if (!state.run || state.run.phase !== 'combat') {
         state.busy = false;
         render();
         return;
       }
       try {
-        E.endTurn(state.run);
+        E.endTurn(state.run, fxEvents);
       } catch (err) {
+        failed = true;
         console.error(err);
         showToast('Unexpected error while resolving the enemy turn.', true);
       }
+      if (!failed) await animateEnemyTurnFx(fxEvents);
+    } catch (err) {
+      failed = true;
+      console.error(err);
+      showToast('Unexpected error while resolving the enemy turn.', true);
+    } finally {
       state.busy = false;
-      const ended = postAction(before);
-      if (!ended && state.run && state.run.phase === 'reward') sfx('reward');
-    }, delay);
+    }
+    const adjusted = failed ? before : adjustSnapshotForAttackFx(before, fxEvents);
+    const ended = postAction(adjusted);
+    if (!ended && state.run && state.run.phase === 'reward') sfx('reward');
   }
 
   function openUpgradePicker(source) {
@@ -1857,6 +2194,7 @@
         state.screen = 'run';
         state.selectedCardUid = null;
         state.busy = false;
+        state.animating = false;
         state.modal = null;
         render();
         return;
@@ -1983,6 +2321,7 @@
         state.modal = null;
         state.selectedCardUid = null;
         state.busy = false;
+        state.animating = false;
         state.endSummary = null;
         resetRewardPick(null);
         saveState();
@@ -2013,7 +2352,7 @@
         handleTargetClick(el.dataset.uid);
         return;
       case 'endTurn':
-        doEndTurn();
+        runAsyncSafe(doEndTurn());
         return;
       case 'rewardCard':
         handleRewardCard(el.dataset.id);
@@ -2141,6 +2480,7 @@
         state.screen = 'title';
         state.selectedCardUid = null;
         state.busy = false;
+        state.animating = false;
         saveState();
         render();
         return;
@@ -2165,7 +2505,7 @@
     if (!target) return;
     if (target.disabled) return;
     const action = target.getAttribute('data-action');
-    if (state.busy && action !== 'toggleSound') return;
+    if (state.busy || state.animating) return;
     try {
       handleAction(action, target, ev);
     } catch (err) {
@@ -2190,12 +2530,12 @@
       }
       return;
     }
-    if (state.modal || state.screen !== 'run' || !state.run || state.busy) return;
+    if (state.modal || state.screen !== 'run' || !state.run || state.busy || state.animating) return;
     const run = state.run;
     if (run.phase === 'combat') {
       if (ev.key === 'e' || ev.key === 'E') {
         ev.preventDefault();
-        doEndTurn();
+        runAsyncSafe(doEndTurn());
         return;
       }
       if (ev.key === 'd' || ev.key === 'D') {
@@ -2221,7 +2561,7 @@
   function onResize() {
     if (resizeTimer) clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
-      if (state.screen === 'run' && state.run && state.run.phase === 'combat' && !state.busy && !state.modal) render();
+      if (state.screen === 'run' && state.run && state.run.phase === 'combat' && !state.busy && !state.animating && !state.modal) render();
       else syncCombatBackdrop();
     }, 140);
   }
