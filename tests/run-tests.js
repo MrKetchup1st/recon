@@ -1060,6 +1060,27 @@ test('every class and enemy renders a sprite', function () {
   }
 });
 
+test('card keyword definitions cover every card and status', function () {
+  const required = ['attack', 'block', 'damage', 'exhaust', 'burn', 'toxin', 'vulnerable', 'weak', 'frail', 'draw', 'nrg', 'heal', 'hp', 'unplayable', 'debuff'];
+  for (const key of required) {
+    assert.ok(R.keywordInfo[key], 'missing keyword definition ' + key);
+  }
+  for (const key of Object.keys(R.keywordInfo)) {
+    assert.ok(R.keywordInfo[key].label, 'missing label ' + key);
+    assert.ok(R.keywordInfo[key].desc, 'missing description ' + key);
+  }
+  for (const key of Object.keys(R.statusInfo)) {
+    assert.ok(R.keywordInfo[key], 'missing status keyword ' + key);
+  }
+  const keys = Object.keys(R.keywordInfo).sort(function (a, b) { return b.length - a.length; });
+  const pattern = new RegExp('\\b(' + keys.join('|') + ')\\b', 'i');
+  for (const id of Object.keys(R.cards)) {
+    const card = R.cards[id];
+    if (card.desc) assert.ok(pattern.test(card.desc), 'card has no highlightable keyword: ' + id);
+    if (card.plus && card.plus.desc) assert.ok(pattern.test(card.plus.desc), 'upgraded card has no highlightable keyword: ' + id);
+  }
+});
+
 /* ------------------------------------------------------------------ */
 /* Presentation event capture                                           */
 /* ------------------------------------------------------------------ */

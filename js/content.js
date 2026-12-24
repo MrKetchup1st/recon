@@ -194,6 +194,28 @@
     plague: { name: 'Plague Bearer', desc: 'Start of turn: apply N Toxin to all enemies.' }
   };
 
+  R.keywordInfo = {
+    attack: { label: 'Attack', desc: 'An Attack card. Effects that trigger when you play an Attack only count these cards.' },
+    block: { label: 'Block', desc: 'Absorbs incoming attack damage. Removed at the start of your next turn.' },
+    damage: { label: 'Damage', desc: 'Reduces HP. Block absorbs damage before HP unless an effect ignores Block.' },
+    exhaust: { label: 'Exhaust', desc: 'Removed from play for the rest of combat.' },
+    burn: { label: 'Burn', desc: 'At the end of its turn, takes damage equal to its stacks, ignoring Block, then drops by 1.' },
+    toxin: { label: 'Toxin', desc: 'At the start of its turn, takes damage equal to its stacks, ignoring Block, then drops by 1.' },
+    vulnerable: { label: 'Vulnerable', desc: 'Takes 50% more damage. Drops by 1 at the end of its turn.' },
+    weak: { label: 'Weak', desc: 'Deals 25% less attack damage. Drops by 1 at the end of its turn.' },
+    frail: { label: 'Frail', desc: 'Gains 25% less Block. Drops by 1 at the end of its turn.' },
+    strength: { label: 'Strength', desc: 'Attacks deal +1 damage per hit for each stack.' },
+    dexterity: { label: 'Dexterity', desc: 'Each stack adds +1 Block whenever you gain Block.' },
+    thorns: { label: 'Thorns', desc: 'When hit by an attack that deals HP damage, deals damage back equal to its stacks, ignoring Block.' },
+    regen: { label: 'Regen', desc: 'At the end of its turn, heals HP equal to its stacks, then drops by 1.' },
+    draw: { label: 'Draw', desc: 'Draw cards from your draw pile into your hand.' },
+    nrg: { label: 'NRG', desc: 'The energy used to play cards. Refills to 3 at the start of your turn.' },
+    heal: { label: 'Heal', desc: 'Restores HP, up to your maximum HP.' },
+    hp: { label: 'HP', desc: 'Health points. A unit is defeated when its HP reaches 0.' },
+    unplayable: { label: 'Unplayable', desc: 'This card cannot be played. It still clogs your hand.' },
+    debuff: { label: 'Debuff', desc: 'A negative status such as Weak, Vulnerable, Frail, Burn or Toxin.' }
+  };
+
   R.nodeInfo = {
     combat: { label: 'Skirmish', code: 'SKM', glyph: '⚔', desc: 'A hostile patrol blocks the route.' },
     elite: { label: 'Elite', code: 'ELT', glyph: '☠', desc: 'A dangerous target. Guaranteed gear.' },

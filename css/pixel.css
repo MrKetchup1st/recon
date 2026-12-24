@@ -1838,6 +1838,18 @@ kbd {
 .card-name sup { margin-left: 1px; color: #c2750f; font-family: var(--font-display); font-size: 8px; line-height: 1; }
 .card-rule { flex: 0 0 auto; height: 3px; margin: 6px 0; background: repeating-linear-gradient(90deg, var(--band, #9a9086) 0 6px, transparent 6px 11px); opacity: 0.55; }
 .card-desc { flex: 1; overflow: hidden; color: var(--ink-soft); font-size: 13.5px; font-weight: 500; line-height: 1.27; }
+.card .kw {
+  color: #ffe45c;
+  font-weight: 800;
+  text-shadow:
+    0 1px 0 #5d3800,
+    0 -1px 0 #5d3800,
+    1px 0 0 #5d3800,
+    -1px 0 0 #5d3800,
+    1px 1px 0 #5d3800,
+    -1px 1px 0 #5d3800;
+}
+.card-foot .kw { font-weight: 700; }
 .card-foot {
   display: flex;
   align-items: center;
@@ -1857,6 +1869,38 @@ kbd {
 .card-grid { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 18px; padding: 8px 0 4px; }
 .card-grid.compact { gap: 12px; }
 .card-grid .card-static { cursor: default; }
+
+.keyword-tips {
+  position: fixed;
+  z-index: 118;
+  width: min(282px, calc(100vw - 20px));
+  padding: 10px 12px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 9px;
+  background: linear-gradient(180deg, #3a2e3c 0%, #241b27 100%);
+  color: #fffdf0;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  box-shadow: 0 0 0 3px var(--white), 0 9px 0 rgba(45, 36, 49, 0.4);
+  pointer-events: none;
+}
+.keyword-tips[hidden] { display: none; }
+.keyword-tip { padding: 0 0 8px; margin: 0 0 8px; border-bottom: 2px dashed rgba(255, 253, 240, 0.22); }
+.keyword-tip:last-child { padding-bottom: 0; margin-bottom: 0; border-bottom: 0; }
+.keyword-tip-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+  color: var(--yellow);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.keyword-tip-name::before { content: ''; width: 7px; height: 7px; flex: 0 0 auto; background: var(--yellow); transform: rotate(45deg); }
+.keyword-tip-desc { display: block; color: #fffdf0; font-size: 12.5px; font-weight: 600; line-height: 1.35; }
 
 /* ---------- Gear ---------- */
 .gear-card {

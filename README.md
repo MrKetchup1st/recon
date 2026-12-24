@@ -34,6 +34,9 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
   <img src="docs/screenshots/shop.webp" alt="The Black Market, selling cards, gear and card services for CRED" width="49%">
   <img src="docs/screenshots/rest.webp" alt="A safehouse offering heal, upgrade and move-on choices" width="49%">
 </p>
+<p align="center">
+  <img src="docs/screenshots/keywords.webp" alt="Shield Bash hovered in combat: damage and Block are highlighted in yellow, and a dark keyword panel beside the card explains Damage and Block in two separate sections" width="100%">
+</p>
 
 ## What's inside
 
@@ -47,6 +50,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **Pixel-RPG presentation** — a bright blocky forest backdrop, side-on Roblox-style avatars for every operative, original side-view sprites for every enemy, a top-left icon palette, chunky checkered HUD panels, and pixel fonts throughout.
 - **Animated attacks** — every operative and enemy lunges toward its target, stops in front of it, waits one second, then damage numbers and HP / Block changes land on the hit.
 - **Idle animations** — operatives and enemies sway, breathe, hover, pant and settle while they wait; each enemy archetype has its own idle motion.
+- **Keyword tips** — mechanics such as damage, Block, Burn, Vulnerable and Exhaust are highlighted in yellow. Hover or focus a card to open a side box with a separate section for every keyword it uses.
 - **Meta progression** — INTEL is banked at the end of a run (win or lose) and spent to unlock classes. Unlocks persist locally.
 - **Auto-save** — the current run, owned deck, gear, credits, and unlocks are saved after each action, so you can close the tab and continue later.
 
@@ -64,6 +68,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **Burn** and **Toxin** ignore Block. Burn ticks at the end of the afflicted unit's turn; Toxin ticks at the start of its turn.
 - **Thorns** deals damage back when you take attack damage that gets through Block.
 - Enemy intent is always visible in a speech bubble above each hostile. Hover or tap statuses, powers, intents, and gear for full descriptions.
+- Highlighted words on cards are rule keywords. Hover or focus a card to open a side box with a separate definition section for each keyword on that card.
 - When a card or enemy attacks, the attacker moves in front of its target before the hit lands. Damage numbers show HP loss on impact; attacks absorbed by Block show a blue Block number instead.
 - Powers and statuses appear as badges near your operative.
 - Full rules, status explanations, and tips are in the in-game **Field Manual**.
@@ -74,6 +79,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 | --- | --- | --- |
 | Start, continue or begin a new run | Title-screen **Play** / **New** tiles | — |
 | Select or play a card | Click a card in hand | `1`–`9`, `0` |
+| Read card keyword definitions | Hover or focus a card | Tab to a card |
 | Choose a target | Click an enemy after selecting a targeting card | — |
 | End turn | Click **End Turn** | `E` |
 | Cancel targeting / close dialog | — | `Esc` |
@@ -105,14 +111,14 @@ Opening `index.html` directly also works, though a local server is recommended s
 ### Tests
 
 ```bash
-# Engine test suite (56 tests)
+# Engine test suite (57 tests)
 node tests/run-tests.js
 
 # Heuristic bot smoke run: 100 full runs through all classes/weapons/doctrines
 node tests/sim.js 100
 ```
 
-The engine tests cover map generation constraints, deterministic seeds, all 52 cards at both upgrade levels, every enemy move, status timing, class/weapon/doctrine/gear passives, rewards, the shop, rest sites, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
+The engine tests cover map generation constraints, deterministic seeds, all 52 cards at both upgrade levels, every enemy move, status timing, class/weapon/doctrine/gear passives, rewards, the shop, rest sites, events, act transitions, win/loss endings, meta progression, sprite generation, card keyword definitions, and the attack events used by the combat animation layer.
 
 The simulation bot plays complete runs with a greedy card/route policy. It is there to catch crashes and give a rough balance signal: across a 400-run sample it completes about 62% of runs, with no crashes. It is not a player-skill benchmark.
 

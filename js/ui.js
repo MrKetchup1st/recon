@@ -12,6 +12,10 @@
   const TYPE_LABELS = { attack: 'ATK', skill: 'SKILL', power: 'POWER', status: 'STATUS' };
   const TYPE_ICONS = { attack: 'sword', skill: 'shield', power: 'star', status: 'info' };
   const TAG_LABELS = { normal: 'HOSTILE', elite: 'ELITE', boss: 'BOSS' };
+  const KEYWORD_KEYS = Object.keys(R.keywordInfo || {}).sort(function (a, b) { return b.length - a.length; });
+  const KEYWORD_RE = KEYWORD_KEYS.length
+    ? new RegExp('\\b(' + KEYWORD_KEYS.map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')\\b', 'gi')
+    : null;
   const ICON_STROKE = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
   const ATTACK_LUNGE_MS = 170;
   const ATTACK_WINDUP_MS = 1000;
@@ -38,6 +42,10 @@
   let appEl = null;
   let toastEl = null;
   let toastTimer = null;
+  let tipsEl = null;
+  let tipHoverCard = null;
+  let tipFocusCard = null;
+  let tipCard = null;
   let lastViewKey = null;
   let resizeTimer = null;
 
@@ -121,6 +129,29 @@
   /* Small helpers                                                       */
   /* ------------------------------------------------------------------ */
   function esc(value) { return U.escapeHtml(value); }
+
+  function keywordHTML(text) {
+    const source = String(text == null ? '' : text);
+    if (!KEYWORD_RE) return esc(source);
+    let out = '';
+    let last = 0;
+    let match;
+    KEYWORD_RE.lastIndex = 0;
+    while ((match = KEYWORD_RE.exec(source))) {
+      const word = match[1];
+      const key = word.toLowerCase();
+      if (!R.keywordInfo || !R.keywordInfo[key]) continue;
+      out += esc(source.slice(last, match.index));
+      out += '<span class="kw kw-' + esc(key) + '" data-kw="' + esc(key) + '">' + esc(word) + '</span>';
+      last = match.index + word.length;
+    }
+    out += esc(source.slice(last));
+    return out;
+  }
+
+  function keywordLabelHTML(label, key) {
+    return '<span class="kw kw-' + esc(key) + '" data-kw="' + esc(key) + '">' + esc(label) + '</span>';
+  }
 
   function hpPct(cur, max) {
     if (!max) return 0;
@@ -216,10 +247,11 @@
       '<span class="card-type">' + ico(TYPE_ICONS[def.type] || 'info', 'ico-xs') + typeLabel(def.type) + '</span>' +
       '<span class="card-name">' + name + '</span>' +
       '<span class="card-rule"></span>' +
-      '<span class="card-desc">' + esc(def.desc) + '</span>' +
+      '<span class="card-desc">' + keywordHTML(def.desc) + '</span>' +
       '<span class="card-foot">' +
-        '<span class="rarity-dot"></span>' + esc(rarity.label) + (def.exhaust ? ' · EXHAUST' : '') +
-        (opts.file ? ' · ' + esc(opts.file) : '') +
+        '<span class="rarity-dot"></span>' +
+        '<span class="card-foot-text">' + esc(rarity.label) + (def.exhaust ? ' · ' + keywordLabelHTML('EXHAUST', 'exhaust') : '') +
+        (opts.file ? ' · ' + esc(opts.file) : '') + '</span>' +
       '</span>';
     if (opts.action) {
       const attrs = (opts.attrs || '');
@@ -228,7 +260,152 @@
       const aria = opts.ariaLabel ? ' aria-label="' + esc(opts.ariaLabel) + '"' : '';
       return '<button type="button" class="' + classes.join(' ') + '" style="' + style + '" data-action="' + esc(opts.action) + '" ' + attrs + pressed + aria + titleAttr + disabled + '>' + content + '</button>';
     }
-    return '<div class="' + classes.join(' ') + '" style="' + style + '"' + titleAttr + '>' + content + '</div>';
+    return '<div class="' + classes.join(' ') + '" style="' + style + '"' + titleAttr + ' tabindex="0">' + content + '</div>';
+  }
+
+  function keywordEntriesFor(card) {
+    const keys = [];
+    const seen = {};
+    const spans = card.querySelectorAll('.kw[data-kw]');
+    for (let i = 0; i < spans.length; i++) {
+      const key = spans[i].getAttribute('data-kw');
+      if (!key || seen[key] || !R.keywordInfo || !R.keywordInfo[key]) continue;
+      seen[key] = true;
+      keys.push({ key: key, info: R.keywordInfo[key] });
+    }
+    return keys;
+  }
+
+  function keywordTipsHTML(entries) {
+    return entries.map(function (entry) {
+      return (
+        '<div class="keyword-tip">' +
+          '<div class="keyword-tip-name">' + esc(entry.info.label || entry.key) + '</div>' +
+          '<div class="keyword-tip-desc">' + esc(entry.info.desc || '') + '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function hideKeywordTips() {
+    if (!tipsEl) return;
+    tipsEl.hidden = true;
+    tipsEl.innerHTML = '';
+    tipCard = null;
+  }
+
+  function positionKeywordTips() {
+    if (!tipsEl || tipsEl.hidden || !tipCard || !document.documentElement.contains(tipCard)) return;
+    const cardRect = tipCard.getBoundingClientRect();
+    const tipRect = tipsEl.getBoundingClientRect();
+    const vw = global.innerWidth || document.documentElement.clientWidth || 1000;
+    const vh = global.innerHeight || document.documentElement.clientHeight || 800;
+    const margin = 10;
+    const gap = 12;
+    let left = null;
+    let top = null;
+    if (cardRect.right + gap + tipRect.width <= vw - margin) {
+      left = cardRect.right + gap;
+      top = cardRect.top;
+    } else if (cardRect.left - gap - tipRect.width >= margin) {
+      left = cardRect.left - gap - tipRect.width;
+      top = cardRect.top;
+    } else {
+      left = cardRect.left + (cardRect.width - tipRect.width) / 2;
+      const aboveTop = cardRect.top - gap - tipRect.height;
+      const belowTop = cardRect.bottom + gap;
+      if (aboveTop >= margin) top = aboveTop;
+      else if (belowTop + tipRect.height <= vh - margin) top = belowTop;
+      else top = margin;
+    }
+    left = Math.max(margin, Math.min(left, vw - tipRect.width - margin));
+    top = Math.max(margin, Math.min(top, vh - tipRect.height - margin));
+    tipsEl.style.left = Math.round(left) + 'px';
+    tipsEl.style.top = Math.round(top) + 'px';
+  }
+
+  function showKeywordTips(card) {
+    if (!tipsEl || !card) return;
+    if (tipCard === card && !tipsEl.hidden) {
+      positionKeywordTips();
+      return;
+    }
+    const entries = keywordEntriesFor(card);
+    if (!entries.length) {
+      hideKeywordTips();
+      return;
+    }
+    tipsEl.innerHTML = keywordTipsHTML(entries);
+    tipsEl.hidden = false;
+    tipCard = card;
+    positionKeywordTips();
+  }
+
+  function selectedKeywordCard() {
+    if (!appEl) return null;
+    const cards = appEl.querySelectorAll('.card.selected');
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      if (state.modal && !card.closest('.modal')) continue;
+      return card;
+    }
+    return null;
+  }
+
+  function refreshKeywordTips() {
+    if (!tipsEl) return;
+    let card = null;
+    if (tipHoverCard && document.documentElement.contains(tipHoverCard)) card = tipHoverCard;
+    else if (tipFocusCard && document.documentElement.contains(tipFocusCard)) card = tipFocusCard;
+    else card = selectedKeywordCard();
+    if (card) showKeywordTips(card);
+    else hideKeywordTips();
+  }
+
+  function resetKeywordTips() {
+    tipHoverCard = null;
+    tipFocusCard = null;
+    hideKeywordTips();
+  }
+
+  function cardFromTarget(target) {
+    return target && target.closest ? target.closest('.card') : null;
+  }
+
+  function onKeywordPointerOver(ev) {
+    const card = cardFromTarget(ev.target);
+    if (!card) return;
+    tipHoverCard = card;
+    refreshKeywordTips();
+  }
+
+  function onKeywordPointerOut(ev) {
+    if (!tipHoverCard) return;
+    const related = ev.relatedTarget;
+    if (related && tipHoverCard.contains(related)) return;
+    tipHoverCard = null;
+    refreshKeywordTips();
+  }
+
+  function onKeywordFocusIn(ev) {
+    const card = cardFromTarget(ev.target);
+    if (!card) return;
+    tipFocusCard = card;
+    refreshKeywordTips();
+  }
+
+  function onKeywordFocusOut(ev) {
+    if (!tipFocusCard) return;
+    const related = ev.relatedTarget;
+    if (related && tipFocusCard.contains(related)) return;
+    tipFocusCard = null;
+    refreshKeywordTips();
+  }
+
+  function onKeywordScroll() {
+    if (!tipsEl || tipsEl.hidden) return;
+    if (tipCard && document.documentElement.contains(tipCard)) positionKeywordTips();
+    else hideKeywordTips();
   }
 
   function gearHTML(gear, opts) {
@@ -910,7 +1087,7 @@
     else if (state.animating) hint = 'Attack in progress…';
     else if (targeting) hint = 'Select a target for <strong>' + esc(selectedDef.name) + '</strong> — choose an enemy. <span class="fineprint">Esc cancels.</span>';
     else if (!anyPlayable) hint = 'No playable cards. <strong>End your turn.</strong>';
-    else hint = 'Click a card to play it. Targeting cards need an enemy. <span class="fineprint">Keys 1–9 select, E ends turn.</span>';
+    else hint = 'Click a card to play it. Targeting cards need an enemy. <span class="fineprint">Keys 1–9 select, E ends turn. Hover a card for keyword help.</span>';
 
     const n = p.hand.length;
     const overlap = handOverlap(n);
@@ -985,8 +1162,7 @@
                 action: 'rewardCard',
                 attrs: 'data-id="' + id + '"',
                 selected: pick.cardId === id,
-                ariaLabel: 'Take ' + def.name,
-                title: def.desc
+                ariaLabel: 'Take ' + def.name
               });
             }).join('') + '</div>') +
       '</section>'
@@ -1047,7 +1223,7 @@
       const label = item.sold ? 'SOLD' : 'BUY — ' + item.price + ' CRED';
       return (
         '<div class="shop-item' + (item.sold ? ' sold' : '') + '">' +
-          cardHTML({ id: item.cardId, upgraded: false }, { dim: item.sold, title: def.name }) +
+          cardHTML({ id: item.cardId, upgraded: false }, { dim: item.sold }) +
           '<button type="button" class="btn btn-primary btn-sm btn-block" data-action="shopBuyCard" data-idx="' + i + '"' + (disabled ? ' disabled' : '') + ' title="' + (item.sold ? 'Sold' : (affordable ? 'Buy ' + def.name : 'Not enough CRED')) + '">' + label + '</button>' +
         '</div>'
       );
@@ -1381,7 +1557,7 @@
         return '<div class="rule"><h4>' + esc(r[0]) + '</h4><p>' + esc(r[1]) + '</p></div>';
       }).join('') + '</div>' +
       '<h3>Status effects</h3><div class="help-rules">' + statusRules + '</div>' +
-      '<p class="help-note">Powers appear as badges near your operative while a combat is in progress. Hover or tap statuses, intents, gear and powers for details. RECON is an original game inspired by RENPŌ’s class / weapon / affinity structure; its cards, enemies, setting and code are its own.</p>',
+      '<p class="help-note">Powers appear as badges near your operative while a combat is in progress. Hover or tap statuses, intents, gear and powers for details, and hover or focus a card to see its keyword definitions. RECON is an original game inspired by RENPŌ’s class / weapon / affinity structure; its cards, enemies, setting and code are its own.</p>',
       'modal-lg');
   }
 
@@ -1483,6 +1659,7 @@
 
   function render() {
     if (!appEl) return;
+    resetKeywordTips();
     if (state.screen === 'run' && state.run && (state.run.phase === 'victory' || state.run.phase === 'defeat')) {
       settleEndIfNeeded();
       saveState();
@@ -1507,6 +1684,7 @@
     if (modal) {
       try { modal.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
     }
+    refreshKeywordTips();
   }
 
   /* ------------------------------------------------------------------ */
@@ -2594,6 +2772,7 @@
   }
 
   function onResize() {
+    if (tipsEl && !tipsEl.hidden) hideKeywordTips();
     if (resizeTimer) clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
       if (state.screen === 'run' && state.run && state.run.phase === 'combat' && !state.busy && !state.animating && !state.modal) render();
@@ -2608,10 +2787,16 @@
   function init() {
     appEl = document.getElementById('app');
     toastEl = document.getElementById('toast');
+    tipsEl = document.getElementById('keyword-tips');
     if (!appEl) return;
     loadState();
     saveState();
     appEl.addEventListener('click', onClick);
+    appEl.addEventListener('pointerover', onKeywordPointerOver);
+    appEl.addEventListener('pointerout', onKeywordPointerOut);
+    appEl.addEventListener('focusin', onKeywordFocusIn);
+    appEl.addEventListener('focusout', onKeywordFocusOut);
+    document.addEventListener('scroll', onKeywordScroll, true);
     document.addEventListener('keydown', onKeyDown);
     global.addEventListener('resize', onResize);
     global.addEventListener('scroll', onScroll, { passive: true });
