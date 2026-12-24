@@ -2,7 +2,7 @@
 /* Shared test harness for RECON. Loads the browser scripts into Node's global. */
 const path = require('path');
 
-for (const file of ['util.js', 'cards.js', 'enemies.js', 'content.js', 'engine.js']) {
+for (const file of ['util.js', 'cards.js', 'enemies.js', 'content.js', 'engine.js', 'sprites.js']) {
   require(path.join(__dirname, '..', 'js', file));
 }
 

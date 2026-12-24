@@ -1658,28 +1658,60 @@
     return enemies.map(function (e) { return attackActorDom('enemy', e.uid).art; }).filter(Boolean);
   }
 
+  function spriteContentBox(art) {
+    if (!art) return null;
+    const svg = art.querySelector ? art.querySelector('svg') : null;
+    if (!svg) {
+      const rect = art.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, center: (rect.left + rect.right) / 2 };
+    }
+    const rect = svg.getBoundingClientRect();
+    const vb = svg.viewBox && svg.viewBox.baseVal;
+    let box = null;
+    if (vb && vb.width && vb.height && typeof svg.getBBox === 'function') {
+      try {
+        const bounds = svg.getBBox();
+        if (bounds.width > 0 && bounds.height > 0) {
+          const scale = Math.min(rect.width / vb.width, rect.height / vb.height);
+          const offX = rect.left + (rect.width - vb.width * scale) / 2;
+          const offY = rect.top + (rect.height - vb.height * scale);
+          box = {
+            left: offX + (bounds.x - vb.x) * scale,
+            right: offX + (bounds.x + bounds.width - vb.x) * scale,
+            top: offY + (bounds.y - vb.y) * scale,
+            bottom: offY + (bounds.y + bounds.height - vb.y) * scale
+          };
+        }
+      } catch (err) { /* fall back to the viewbox rect */ }
+    }
+    if (!box) box = { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+    box.center = (box.left + box.right) / 2;
+    return box;
+  }
+
   function beginLunge(kind, attackerUid, targetEls) {
     const result = { kind: kind, actor: null, targetEl: null, moved: false, done: false };
     if (!appEl) return result;
     const actor = attackActorDom(kind, attackerUid);
     result.actor = actor;
     if (!actor.art) return result;
-    const targets = (targetEls || []).filter(function (el) { return !!el; });
+    const targets = (targetEls || []).map(function (el) {
+      return { el: el, box: spriteContentBox(el) };
+    }).filter(function (entry) { return !!entry.box; });
     if (!targets.length) return result;
-    targets.sort(function (a, b) {
-      return a.getBoundingClientRect().left - b.getBoundingClientRect().left;
-    });
+    targets.sort(function (a, b) { return a.box.left - b.box.left; });
     const target = targets[0];
-    result.targetEl = target;
+    result.targetEl = target.el;
+    const targetBox = target.box;
+    const actorBox = spriteContentBox(actor.art);
+    if (!actorBox) return result;
 
-    const actorRect = actor.art.getBoundingClientRect();
-    const targetRect = target.getBoundingClientRect();
     const screenWidth = global.innerWidth || 1000;
     const gap = Math.max(8, Math.min(18, screenWidth * 0.012));
-    const targetOnLeft = (targetRect.left + targetRect.width / 2) < (actorRect.left + actorRect.width / 2);
+    const targetOnLeft = targetBox.center < actorBox.center;
     const dx = targetOnLeft
-      ? (targetRect.right + gap) - actorRect.left
-      : (targetRect.left - gap) - actorRect.right;
+      ? (targetBox.right + gap) - actorBox.left
+      : (targetBox.left - gap) - actorBox.right;
     if (!dx || Math.abs(dx) < 1) return result;
 
     if (actor.unit) actor.unit.classList.add('is-attacking');

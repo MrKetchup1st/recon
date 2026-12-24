@@ -11,7 +11,7 @@ RECON is a free, single-player browser roguelike deckbuilder with a pixel-RPG lo
 It is an original game inspired by the class / weapon / affinity frame of [RENPŌ on Roblox](https://www.roblox.com/games/128197406771552/RENP). Its pixel-adventure presentation draws on the look of classic blocky Roblox RPGs; all characters, sprites, terrain, UI, names, and code are original.
 
 <p align="center">
-  <img src="docs/screenshots/title.webp" alt="RECON title screen: a bright pixel forest, a large cream RECON logo with a sword, the icon menu palette, a Vanguard hero facing three blocky enemies, and a green checkered character HUD" width="100%">
+  <img src="docs/screenshots/title.webp" alt="RECON title screen: a bright pixel forest, a large cream RECON logo with a sword, the icon menu palette, a blocky Roblox-style Vanguard avatar facing three side-profile enemies, and a green checkered character HUD" width="100%">
 </p>
 
 <p align="center">
@@ -44,7 +44,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **14 gear items** — passive run-long effects such as extra energy on turn one, Thorns, card rewards with an extra option, or a once-per-run Emergency Beacon.
 - **7 events** — branching choices with CRED, healing, upgrades, random cards, and gear.
 - **Three-act runs** — two route choices per sector, elite fights, safehouses, Black Markets, and a boss at the end of every act.
-- **Pixel-RPG presentation** — a bright blocky forest backdrop, original sprites for every operative and enemy, a top-left icon palette, chunky checkered HUD panels, and pixel fonts throughout.
+- **Pixel-RPG presentation** — a bright blocky forest backdrop, side-on Roblox-style avatars for every operative, original side-view sprites for every enemy, a top-left icon palette, chunky checkered HUD panels, and pixel fonts throughout.
 - **Animated attacks** — every operative and enemy lunges toward its target and stops in front of it; damage numbers and HP / Block changes land on the hit.
 - **Meta progression** — INTEL is banked at the end of a run (win or lose) and spent to unlock classes. Unlocks persist locally.
 - **Auto-save** — the current run, owned deck, gear, credits, and unlocks are saved after each action, so you can close the tab and continue later.
@@ -104,14 +104,14 @@ Opening `index.html` directly also works, though a local server is recommended s
 ### Tests
 
 ```bash
-# Engine test suite (55 tests)
+# Engine test suite (56 tests)
 node tests/run-tests.js
 
 # Heuristic bot smoke run: 100 full runs through all classes/weapons/doctrines
 node tests/sim.js 100
 ```
 
-The engine tests cover map generation constraints, deterministic seeds, all 52 cards at both upgrade levels, every enemy move, status timing, class/weapon/doctrine/gear passives, rewards, the shop, rest sites, events, act transitions, win/loss endings, meta progression, and the attack events used by the combat animation layer.
+The engine tests cover map generation constraints, deterministic seeds, all 52 cards at both upgrade levels, every enemy move, status timing, class/weapon/doctrine/gear passives, rewards, the shop, rest sites, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
 
 The simulation bot plays complete runs with a greedy card/route policy. It is there to catch crashes and give a rough balance signal: across a 400-run sample it completes about 62% of runs, with no crashes. It is not a player-skill benchmark.
 
@@ -127,7 +127,7 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 | `js/enemies.js` | Enemy stat blocks, move patterns, boss phases, and encounter tables. |
 | `js/content.js` | Classes, weapons, doctrines, gear, events, acts, and UI metadata. |
 | `js/engine.js` | Pure game engine: run creation, maps, combat, rewards, shop, events, meta. |
-| `js/sprites.js` | Original blocky sprite art generated as inline SVG for the four classes and every enemy. |
+| `js/sprites.js` | Original blocky side-on sprite art generated as inline SVG for the four Roblox-style class avatars and every enemy. |
 | `js/audio.js` | Procedural Web Audio sound effects (no audio files). |
 | `js/ui.js` | Rendering, input handling, modals, feedback, and save/continue flow. |
 | `js/main.js` | Boot. |
@@ -142,7 +142,7 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 ## Inspiration, originality, and credits
 
 - **Inspiration:** RECON is inspired by RENPŌ's structure — choosing a class, weapon, and affinity; spending NRG on cards; stacking DEF; and fighting through roguelike acts. It is a fan-inspired original game and is **not affiliated with, endorsed by, or connected to** Igblu Studio or Roblox.
-- **Visual direction:** The bright, blocky pixel-RPG look is inspired by classic Roblox adventures such as Block Tales. No characters, sprites, logos, fonts, audio, or other assets from Block Tales, Roblox, or RENPŌ are included.
+- **Visual direction:** The bright, blocky pixel-RPG look — including the yellow-headed side-on avatars — is inspired by classic Roblox adventures such as Block Tales. No characters, sprites, logos, fonts, audio, or other assets from Block Tales, Roblox, or RENPŌ are included.
 - **Original content:** All cards, enemies, bosses, gear, events, names, UI, icons, sprites, terrain, sound effects, and code in this repository are original to this project.
 - **Fonts:** [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) and [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) are bundled under the [SIL Open Font License 1.1](assets/fonts/OFL-PressStart2P.txt). The license files are [OFL-PressStart2P.txt](assets/fonts/OFL-PressStart2P.txt) and [OFL-PixelifySans.txt](assets/fonts/OFL-PixelifySans.txt).
 - **Engine/art:** The interface uses CSS and inline SVG. Sprites are generated by `js/sprites.js`; the forest backdrop is an original code-generated image. Sound effects are generated procedurally at runtime.

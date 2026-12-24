@@ -1045,6 +1045,22 @@ test('defeat banks INTEL and counts a run without a win', function () {
 });
 
 /* ------------------------------------------------------------------ */
+/* Presentation art                                                    */
+/* ------------------------------------------------------------------ */
+test('every class and enemy renders a sprite', function () {
+  for (const id of R.classIds) {
+    const svg = R.sprites.classSVG(id);
+    assert.ok(/^<svg[\s>]/.test(svg), 'class sprite ' + id);
+    assert.ok(svg.indexOf('viewBox="0 0 100 112"') !== -1, 'class sprite viewbox ' + id);
+  }
+  for (const id of Object.keys(R.enemies)) {
+    const svg = R.sprites.enemySVG(id);
+    assert.ok(/^<svg[\s>]/.test(svg), 'enemy sprite ' + id);
+    assert.ok(svg.length > 400, 'enemy sprite too small ' + id);
+  }
+});
+
+/* ------------------------------------------------------------------ */
 /* Presentation event capture                                           */
 /* ------------------------------------------------------------------ */
 test('player attack cards emit per-hit events for the UI', function () {
