@@ -52,12 +52,22 @@ body {
   font-family: var(--font-body);
   font-size: 16px;
   line-height: 1.35;
-  background: #62b2f3 url('../assets/pixel-forest.png') center bottom / cover no-repeat fixed;
+  background: #3b7abc url('../assets/retro-forest.png') center bottom / cover no-repeat fixed;
   image-rendering: pixelated;
   -webkit-font-smoothing: antialiased;
 }
 
-body::before,
+/* Subtle scanlines over the low-resolution backdrop give the page a CRT-era look
+ * without placing a texture over the app's crisp UI. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(25, 18, 48, 0.11) 0 1px, transparent 1px 4px);
+  opacity: 0.7;
+}
 body::after { content: none; }
 
 ::selection { background: var(--yellow); color: var(--ink); }
@@ -877,6 +887,18 @@ kbd {
   0%, 100% { transform: translateY(0) scale(1); }
   50% { transform: translateY(-1.5px) scale(1.012); }
 }
+@keyframes actor-walk-front {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-4px) rotate(-3deg); }
+  50% { transform: translateY(0) rotate(0deg); }
+  75% { transform: translateY(-4px) rotate(3deg); }
+}
+@keyframes actor-walk-side {
+  0%, 100% { transform: translateY(0) rotate(0deg) scaleY(1); }
+  25% { transform: translateY(-4px) rotate(-1.4deg) scaleY(1.015); }
+  50% { transform: translateY(0) rotate(0deg) scaleY(1); }
+  75% { transform: translateY(-4px) rotate(1.4deg) scaleY(1.015); }
+}
 
 /* ---------- Subpage header / loadout ---------- */
 .subpage-top {
@@ -1370,13 +1392,16 @@ kbd {
   animation: unit-hit 0.24s ease !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  /* Combat movement, damage numbers and character idle animations are core feedback; keep them visible when the OS asks for reduced motion. */
+  /* Combat movement, walking, damage numbers and character idle animations are core feedback; keep them visible when the OS asks for reduced motion. */
   .hero-art, .foe-art, .title-hero, .title-foe-art,
   .hero-art svg, .foe-art svg, .title-hero svg, .title-foe-art svg {
     animation-duration: 3.4s !important;
     animation-iteration-count: infinite !important;
   }
-  .hero-art.lunging, .foe-art.lunging { transition-duration: var(--attack-ms, 170ms) !important; }
+  .hero-art.walking svg, .foe-art.walking svg {
+    animation-duration: var(--walk-ms, 400ms) !important;
+  }
+  .hero-art.lunging, .foe-art.lunging { transition-duration: var(--attack-ms, 400ms) !important; }
   .float-number { animation-duration: 0.95s !important; }
 }
 
@@ -1441,6 +1466,23 @@ kbd {
 .foe-side .foe:nth-child(2n) .foe-art svg { animation-delay: -1.8s; }
 .foe-side .foe:nth-child(3n) .foe-art svg { animation-delay: -2.7s; }
 .foe.dead .foe-art svg { animation: none !important; }
+/* Walk cycles, applied only while an actor is stepping toward or back from a target. */
+.hero-art.walking svg {
+  animation-name: actor-walk-front !important;
+  animation-duration: var(--walk-ms, 400ms) !important;
+  animation-timing-function: ease-in-out !important;
+  animation-iteration-count: infinite !important;
+  animation-delay: 0s !important;
+  animation-direction: normal !important;
+}
+.foe-art.walking svg {
+  animation-name: actor-walk-side !important;
+  animation-duration: var(--walk-ms, 400ms) !important;
+  animation-timing-function: ease-in-out !important;
+  animation-iteration-count: infinite !important;
+  animation-delay: 0s !important;
+  animation-direction: normal !important;
+}
 .foe.targetable .foe-art { filter: drop-shadow(0 0 8px rgba(255, 240, 130, 0.95)) drop-shadow(0 7px 0 rgba(45, 36, 49, 0.28)); animation: target-bob 0.7s ease-in-out infinite; }
 .foe:not(.targetable):hover .foe-art { transform: translateY(-1px); }
 .foe.dead { opacity: 0.58; filter: grayscale(0.65); }

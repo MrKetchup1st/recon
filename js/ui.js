@@ -17,9 +17,9 @@
     ? new RegExp('\\b(' + KEYWORD_KEYS.map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')\\b', 'gi')
     : null;
   const ICON_STROKE = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
-  const ATTACK_LUNGE_MS = 170;
+  const ATTACK_LUNGE_MS = 400;
   const ATTACK_WINDUP_MS = 1000;
-  const ATTACK_RETURN_MS = 150;
+  const ATTACK_RETURN_MS = 300;
   const ATTACK_HIT_GAP_MS = 85;
   const ATTACK_IMPACT_HOLD_MS = 90;
   const ATTACK_GROUP_GAP_MS = 75;
@@ -1896,7 +1896,9 @@
     if (actor.unit) actor.unit.classList.add('is-attacking');
     if (actor.side) actor.side.classList.add('is-attacking');
     actor.art.classList.add('lunging');
+    actor.art.classList.add('walking');
     actor.art.style.setProperty('--attack-ms', ATTACK_LUNGE_MS + 'ms');
+    actor.art.style.setProperty('--walk-ms', ATTACK_LUNGE_MS + 'ms');
     void actor.art.offsetWidth;
     actor.art.style.transition = 'transform ' + ATTACK_LUNGE_MS + 'ms cubic-bezier(0.2, 0.75, 0.3, 1)';
     actor.art.style.transform = 'translate(' + dx.toFixed(2) + 'px, 0px)';
@@ -1904,12 +1906,18 @@
     return result;
   }
 
+  function stopWalking(lunge) {
+    if (lunge && lunge.actor && lunge.actor.art) lunge.actor.art.classList.remove('walking');
+  }
+
   async function finishLunge(lunge) {
     if (!lunge || !lunge.moved || lunge.done) return;
     lunge.done = true;
     const actor = lunge.actor;
     if (actor && actor.art) {
+      actor.art.classList.add('walking');
       actor.art.style.setProperty('--attack-ms', ATTACK_RETURN_MS + 'ms');
+      actor.art.style.setProperty('--walk-ms', ATTACK_RETURN_MS + 'ms');
       actor.art.style.transition = 'transform ' + ATTACK_RETURN_MS + 'ms ease-in';
       actor.art.style.transform = 'translate(0px, 0px)';
     }
@@ -1918,6 +1926,8 @@
       actor.art.style.transition = '';
       actor.art.style.transform = '';
       actor.art.style.removeProperty('--attack-ms');
+      actor.art.style.removeProperty('--walk-ms');
+      actor.art.classList.remove('walking');
       actor.art.classList.remove('lunging');
     }
     if (actor && actor.unit) actor.unit.classList.remove('is-attacking');
@@ -2046,6 +2056,7 @@
       sfx('enemy');
       try {
         await waitMs(ATTACK_LUNGE_MS);
+        stopWalking(lunge);
         await waitMs(ATTACK_WINDUP_MS);
         await showAttackEvents(group.events);
         await waitMs(ATTACK_IMPACT_HOLD_MS);
@@ -2228,6 +2239,7 @@
       lunge = beginLunge('player', 'player', targetEls);
       sfx('attack');
       if (lunge.moved) await waitMs(ATTACK_LUNGE_MS);
+      stopWalking(lunge);
       if (lunge.targetEl) await waitMs(ATTACK_WINDUP_MS);
       result = E.playCard(run, uid, targetUid, fxEvents);
       if (!result.ok) {

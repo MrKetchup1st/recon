@@ -11,7 +11,7 @@ RECON is a free, single-player browser roguelike deckbuilder with a pixel-RPG lo
 It is an original game inspired by the class / weapon / affinity frame of [RENPŌ on Roblox](https://www.roblox.com/games/128197406771552/RENP). Its pixel-adventure presentation draws on the look of classic blocky Roblox RPGs. The player uses a reference avatar supplied by the project owner; enemies, terrain, UI, names, and code are original to RECON.
 
 <p align="center">
-  <img src="docs/screenshots/title.webp" alt="RECON title screen: a bright pixel forest, a large cream RECON logo with a sword, the icon menu palette, an upright classic red-shirt blue-trousers Roblox-style Vanguard avatar facing three side-profile enemies, and a green checkered character HUD" width="100%">
+  <img src="docs/screenshots/title.webp" alt="RECON title screen: a retro low-resolution pixel forest with round trees, a large cream RECON logo with a sword, the icon menu palette, an upright classic red-shirt blue-trousers Roblox-style Vanguard avatar facing three side-profile enemies, and a green checkered character HUD" width="100%">
 </p>
 
 <p align="center">
@@ -47,8 +47,9 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **14 gear items** — passive run-long effects such as extra energy on turn one, Thorns, card rewards with an extra option, or a once-per-run Emergency Beacon.
 - **7 events** — branching choices with CRED, healing, upgrades, random cards, and gear.
 - **Three-act runs** — two route choices per sector, elite fights, safehouses, Black Markets, and a boss at the end of every act.
-- **Pixel-RPG presentation** — a bright blocky forest backdrop, the classic upright noob avatar (yellow skin, red shirt, blue legs) shared by every operative, original side-view sprites for every enemy, a top-left icon palette, chunky checkered HUD panels, and pixel fonts throughout.
-- **Animated attacks** — every operative and enemy lunges toward its target, stops in front of it, waits one second, then damage numbers and HP / Block changes land on the hit.
+- **Pixel-RPG presentation** — a low-resolution retro forest backdrop with dither-banded sky and rounded tree canopies, the classic upright noob avatar (yellow skin, red shirt, blue legs) shared by every operative, original side-view sprites for every enemy, a top-left icon palette, chunky checkered HUD panels, and pixel fonts throughout.
+- **Animated attacks** — every operative and enemy walks toward its target with a stepping cycle, stops in front of it, waits one second, then damage numbers and HP / Block changes land on the hit.
+- **Walking animations** — the player waddles and enemies step and bounce on the way to a target and on the way back; movement pauses into the idle stance before the hit lands.
 - **Idle animations** — operatives and enemies sway, breathe, hover, pant and settle while they wait; each enemy archetype has its own idle motion.
 - **Keyword tips** — mechanics such as damage, Block, Burn, Vulnerable and Exhaust are highlighted in yellow. Hover or focus a card to open a side box with a separate section for every keyword it uses.
 - **Meta progression** — INTEL is banked at the end of a run (win or lose) and spent to unlock classes. Unlocks persist locally.
@@ -69,7 +70,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **Thorns** deals damage back when you take attack damage that gets through Block.
 - Enemy intent is always visible in a speech bubble above each hostile. Hover or tap statuses, powers, intents, and gear for full descriptions.
 - Highlighted words on cards are rule keywords. Hover or focus a card to open a side box with a separate definition section for each keyword on that card.
-- When a card or enemy attacks, the attacker moves in front of its target before the hit lands. Damage numbers show HP loss on impact; attacks absorbed by Block show a blue Block number instead.
+- When a card or enemy attacks, the attacker walks in front of its target with a stepping animation before the hit lands. Damage numbers show HP loss on impact; attacks absorbed by Block show a blue Block number instead.
 - Powers and statuses appear as badges near your operative.
 - Full rules, status explanations, and tips are in the in-game **Field Manual**.
 
@@ -141,7 +142,7 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 | `css/style.css` | Base page structure and component layout. |
 | `css/pixel.css` | Pixel-adventure theme: bright forest chrome, icon palette, character HUD, stage, cards, sprites, and responsive rules. |
 | `assets/player-noob.png` | Cropped, transparent-background reference noob avatar used for every operative. |
-| `assets/pixel-forest.png` | Original code-generated pixel forest backdrop. |
+| `assets/retro-forest.png` | Original 360×225 retro pixel forest backdrop with round trees; the CSS upscales it with crisp pixels and adds subtle scanlines. |
 | `assets/fonts/` | Bundled Press Start 2P and Pixelify Sans fonts plus their OFL licenses. |
 | `tests/` | Node test suite and run simulator. |
 | `tools/serve.js` | Tiny zero-dependency local static server. |
@@ -153,7 +154,7 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 - **Visual direction:** The bright, blocky pixel-RPG look and the classic noob player avatar draw on classic Roblox adventures such as Block Tales. No official assets, logos, fonts, or audio from Block Tales, Roblox, or RENPŌ are included.
 - **Original content:** All cards, enemies, bosses, gear, events, names, UI, icons, enemy and boss sprites, terrain, sound effects, and code in this repository are original to this project. The player avatar is based on a reference image supplied by the project owner.
 - **Fonts:** [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) and [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) are bundled under the [SIL Open Font License 1.1](assets/fonts/OFL-PressStart2P.txt). The license files are [OFL-PressStart2P.txt](assets/fonts/OFL-PressStart2P.txt) and [OFL-PixelifySans.txt](assets/fonts/OFL-PixelifySans.txt).
-- **Engine/art:** The interface uses CSS and inline SVG. Enemy sprites are generated by `js/sprites.js`; the player avatar is a cropped reference image in `assets/player-noob.png`; the forest backdrop is an original code-generated image. Sound effects are generated procedurally at runtime.
+- **Engine/art:** The interface uses CSS and inline SVG. Enemy sprites are generated by `js/sprites.js`; the player avatar is a cropped reference image in `assets/player-noob.png`; the forest backdrop is an original low-resolution pixel illustration in `assets/retro-forest.png`. Sound effects are generated procedurally at runtime.
 
 ## License
 
