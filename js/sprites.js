@@ -40,34 +40,10 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Humanoid parts — blocky upright and side-on avatars                 */
+  /* Humanoid parts — blocky side-on sprites for enemies                 */
   /* ------------------------------------------------------------------ */
-  const SKIN = {
-    head: '#f6cf45', headLight: '#ffe88a', headDark: '#c29a2b',
-    arms: '#f6cf45', armsLight: '#ffe88a', armsDark: '#c79d2c'
-  };
-
   function flipSprite(inner) {
     return '<g transform="translate(100 0) scale(-1 1)">' + inner + '</g>';
-  }
-
-  function noobFace(smileColor) {
-    return rect(48, 10, 3, 6, '#2b2025') + rect(49, 11, 1, 2, '#fff9ec') +
-      rect(54, 10, 3, 6, '#2b2025') + rect(55, 11, 1, 2, '#fff9ec') +
-      '<path d="M45 19 Q51 25 58 19" fill="none" stroke="' + (smileColor || '#6b4a1f') + '" stroke-width="2.2" stroke-linecap="round"/>';
-  }
-
-  function noobGlassesFace() {
-    return rect(43, 8, 8, 8, '#27303d') + rect(52, 8, 8, 8, '#27303d') +
-      rect(51, 11, 1, 2, '#27303d') +
-      rect(45, 10, 4, 4, '#a7e9ff') + rect(54, 10, 4, 4, '#a7e9ff') +
-      rect(46, 11, 1, 1, '#ffffff') + rect(55, 11, 1, 1, '#ffffff') +
-      '<path d="M45 20 Q51 26 58 20" fill="none" stroke="#6b4a1f" stroke-width="2.2" stroke-linecap="round"/>';
-  }
-
-  function noobHood(outer, inner) {
-    return part(32, 1, 36, 34, outer) + part(35, 4, 30, 29, inner) +
-      '<path d="M43 5 L50 1 L57 5 Z" fill="' + outer + '" stroke="' + OUT + '" stroke-width="3" stroke-linejoin="round"/>';
   }
 
   function sideHumanoid(p) {
@@ -109,76 +85,13 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Player classes — upright classic blocky avatars                     */
+  /* Player avatars — the shared reference noob                          */
   /* ------------------------------------------------------------------ */
-  const NOOB = {
-    torso: '#cf3328', torsoLight: '#ef5a4b', torsoDark: '#9c201a',
-    pants: '#2f64ca', pantsLight: '#4d84e9', pantsDark: '#1d3e8d',
-    shoes: '#2857b6', shoesLight: '#3e72d7', shoesDark: '#1a3f86'
-  };
-
-  function uprightHumanoid(p) {
-    let s = '';
-    if (p.back) s += p.back;
-    if (p.headgearBack) s += p.headgearBack;
-    // Two straight legs, planted evenly.
-    s += part(30, 62, 19, 41, p.pants);
-    s += shade(33, 65, 4, 27, p.pantsLight);
-    s += shade(44, 66, 3, 27, p.pantsDark);
-    s += part(51, 62, 19, 41, p.pants);
-    s += shade(54, 65, 4, 27, p.pantsLight);
-    s += shade(65, 66, 3, 27, p.pantsDark);
-    s += part(28, 99, 21, 12, p.shoes);
-    s += shade(31, 101, 8, 3, p.shoesLight);
-    s += part(51, 99, 21, 12, p.shoes);
-    s += shade(54, 101, 8, 3, p.shoesLight);
-    // Both long arms angled out from the shoulders, behind the torso.
-    s += '<path d="M37 42 L23 34 L3 78 L17 86 Z" fill="' + p.arms + '" stroke="' + OUT + '" stroke-width="3" stroke-linejoin="round"/>';
-    s += '<path d="M63 42 L77 34 L97 78 L83 86 Z" fill="' + p.arms + '" stroke="' + OUT + '" stroke-width="3" stroke-linejoin="round"/>';
-    // Upright torso.
-    s += part(30, 30, 40, 34, p.main);
-    s += shade(34, 34, 4, 24, p.light);
-    s += shade(63, 35, 4, 23, p.dark);
-    if (p.belt) {
-      s += part(30, 57, 40, 8, p.belt);
-      s += shade(34, 59, 10, 3, p.beltLight || p.light);
-    }
-    if (p.chest) s += p.chest;
-    // Head and two-eye face.
-    s += part(38, 4, 24, 26, p.head);
-    s += shade(41, 7, 13, 3, p.headLight);
-    s += shade(39, 11, 3, 13, p.headDark);
-    if (p.face) s += p.face;
-    if (p.headgear) s += p.headgear;
-    return s;
-  }
-
   function hero(classId) {
-    const c = (R.classes[classId] || R.classes.vanguard).color;
-    let p = Object.assign({}, SKIN, {
-      main: NOOB.torso, light: NOOB.torsoLight, dark: NOOB.torsoDark,
-      pants: NOOB.pants, pantsLight: NOOB.pantsLight, pantsDark: NOOB.pantsDark,
-      shoes: NOOB.shoes, shoesLight: NOOB.shoesLight, shoesDark: NOOB.shoesDark,
-      face: noobFace()
-    });
-    let extra = '';
-
-    if (classId === 'ghost') {
-      p.headgearBack = noobHood('#245c57', '#143b38');
-      extra = '<path d="M68 63 L75 63 L77 76 L72 82 L67 76 Z" fill="#e6eef4" stroke="' + OUT + '" stroke-width="2.4" stroke-linejoin="round"/>' +
-        part(66, 56, 8, 7, '#c89a45') + rect(68, 58, 4, 3, '#fff7cf');
-    } else if (classId === 'cipher') {
-      p.face = noobGlassesFace();
-      extra = part(62, 13, 4, 7, '#27303d') + rect(63, 15, 2, 3, lighten(c, 0.25)) +
-        part(67, 60, 8, 10, '#27303d') + rect(69, 62, 4, 4, lighten(c, 0.25));
-    } else if (classId === 'wraith') {
-      p.headgearBack = noobHood('#5a3f98', '#36245f');
-      extra = part(86, 22, 5, 88, '#cdb07a') +
-        part(80, 8, 17, 17, '#c5a7ff') + rect(84, 12, 9, 8, '#fff2bd') +
-        part(84, 4, 9, 6, '#ffefb0') + rect(81, 11, 3, 3, '#ffffff');
-    }
-
-    return svg('0 0 100 112', uprightHumanoid(p) + extra, 'sprite-hero sprite-' + classId);
+    const id = R.classes[classId] ? classId : 'vanguard';
+    return '<svg class="pixel-sprite sprite-hero sprite-' + id + '" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 112" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">' +
+      '<image href="assets/player-noob.png" x="2.65" y="4" width="94.7" height="108" preserveAspectRatio="xMidYMid meet"/>' +
+    '</svg>';
   }
 
   /* ------------------------------------------------------------------ */

@@ -8,7 +8,7 @@
 
 RECON is a free, single-player browser roguelike deckbuilder with a pixel-RPG look. Pick a class, a weapon, and a doctrine; build a deck; and fight through three acts of turn-based card combat against the security forces of a hostile spire.
 
-It is an original game inspired by the class / weapon / affinity frame of [RENPŌ on Roblox](https://www.roblox.com/games/128197406771552/RENP). Its pixel-adventure presentation draws on the look of classic blocky Roblox RPGs; all characters, sprites, terrain, UI, names, and code are original.
+It is an original game inspired by the class / weapon / affinity frame of [RENPŌ on Roblox](https://www.roblox.com/games/128197406771552/RENP). Its pixel-adventure presentation draws on the look of classic blocky Roblox RPGs. The player uses a reference avatar supplied by the project owner; enemies, terrain, UI, names, and code are original to RECON.
 
 <p align="center">
   <img src="docs/screenshots/title.webp" alt="RECON title screen: a bright pixel forest, a large cream RECON logo with a sword, the icon menu palette, an upright classic red-shirt blue-trousers Roblox-style Vanguard avatar facing three side-profile enemies, and a green checkered character HUD" width="100%">
@@ -47,7 +47,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **14 gear items** — passive run-long effects such as extra energy on turn one, Thorns, card rewards with an extra option, or a once-per-run Emergency Beacon.
 - **7 events** — branching choices with CRED, healing, upgrades, random cards, and gear.
 - **Three-act runs** — two route choices per sector, elite fights, safehouses, Black Markets, and a boss at the end of every act.
-- **Pixel-RPG presentation** — a bright blocky forest backdrop, upright classic Roblox-style avatars (yellow skin, red shirts, blue legs) for every operative, original side-view sprites for every enemy, a top-left icon palette, chunky checkered HUD panels, and pixel fonts throughout.
+- **Pixel-RPG presentation** — a bright blocky forest backdrop, the classic upright noob avatar (yellow skin, red shirt, blue legs) shared by every operative, original side-view sprites for every enemy, a top-left icon palette, chunky checkered HUD panels, and pixel fonts throughout.
 - **Animated attacks** — every operative and enemy lunges toward its target, stops in front of it, waits one second, then damage numbers and HP / Block changes land on the hit.
 - **Idle animations** — operatives and enemies sway, breathe, hover, pant and settle while they wait; each enemy archetype has its own idle motion.
 - **Keyword tips** — mechanics such as damage, Block, Burn, Vulnerable and Exhaust are highlighted in yellow. Hover or focus a card to open a side box with a separate section for every keyword it uses.
@@ -134,12 +134,13 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 | `js/enemies.js` | Enemy stat blocks, move patterns, boss phases, and encounter tables. |
 | `js/content.js` | Classes, weapons, doctrines, gear, events, acts, and UI metadata. |
 | `js/engine.js` | Pure game engine: run creation, maps, combat, rewards, shop, events, meta. |
-| `js/sprites.js` | Original blocky sprite art: upright classic avatars for the four classes and side-view sprites for every enemy, generated as inline SVG. |
+| `js/sprites.js` | Original blocky side-view enemy sprites generated as inline SVG, plus the shared inline-SVG frame for the reference player avatar. |
 | `js/audio.js` | Procedural Web Audio sound effects (no audio files). |
 | `js/ui.js` | Rendering, input handling, modals, feedback, and save/continue flow. |
 | `js/main.js` | Boot. |
 | `css/style.css` | Base page structure and component layout. |
 | `css/pixel.css` | Pixel-adventure theme: bright forest chrome, icon palette, character HUD, stage, cards, sprites, and responsive rules. |
+| `assets/player-noob.png` | Cropped, transparent-background reference noob avatar used for every operative. |
 | `assets/pixel-forest.png` | Original code-generated pixel forest backdrop. |
 | `assets/fonts/` | Bundled Press Start 2P and Pixelify Sans fonts plus their OFL licenses. |
 | `tests/` | Node test suite and run simulator. |
@@ -149,10 +150,10 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 ## Inspiration, originality, and credits
 
 - **Inspiration:** RECON is inspired by RENPŌ's structure — choosing a class, weapon, and affinity; spending NRG on cards; stacking DEF; and fighting through roguelike acts. It is a fan-inspired original game and is **not affiliated with, endorsed by, or connected to** Igblu Studio or Roblox.
-- **Visual direction:** The bright, blocky pixel-RPG look — including the upright yellow-headed, red-shirted classic avatars — is inspired by classic Roblox adventures such as Block Tales. No characters, sprites, logos, fonts, audio, or other assets from Block Tales, Roblox, or RENPŌ are included.
-- **Original content:** All cards, enemies, bosses, gear, events, names, UI, icons, sprites, terrain, sound effects, and code in this repository are original to this project.
+- **Visual direction:** The bright, blocky pixel-RPG look and the classic noob player avatar draw on classic Roblox adventures such as Block Tales. No official assets, logos, fonts, or audio from Block Tales, Roblox, or RENPŌ are included.
+- **Original content:** All cards, enemies, bosses, gear, events, names, UI, icons, enemy and boss sprites, terrain, sound effects, and code in this repository are original to this project. The player avatar is based on a reference image supplied by the project owner.
 - **Fonts:** [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) and [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) are bundled under the [SIL Open Font License 1.1](assets/fonts/OFL-PressStart2P.txt). The license files are [OFL-PressStart2P.txt](assets/fonts/OFL-PressStart2P.txt) and [OFL-PixelifySans.txt](assets/fonts/OFL-PixelifySans.txt).
-- **Engine/art:** The interface uses CSS and inline SVG. Sprites are generated by `js/sprites.js`; the forest backdrop is an original code-generated image. Sound effects are generated procedurally at runtime.
+- **Engine/art:** The interface uses CSS and inline SVG. Enemy sprites are generated by `js/sprites.js`; the player avatar is a cropped reference image in `assets/player-noob.png`; the forest backdrop is an original code-generated image. Sound effects are generated procedurally at runtime.
 
 ## License
 

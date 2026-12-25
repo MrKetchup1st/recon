@@ -1,5 +1,7 @@
 'use strict';
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 const { R, E, freshCombat, setHand, zeroStatuses, setEnemyTough } = require('./load');
 
 let passed = 0;
@@ -1048,10 +1050,12 @@ test('defeat banks INTEL and counts a run without a win', function () {
 /* Presentation art                                                    */
 /* ------------------------------------------------------------------ */
 test('every class and enemy renders a sprite', function () {
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'player-noob.png')), 'player avatar asset exists');
   for (const id of R.classIds) {
     const svg = R.sprites.classSVG(id);
     assert.ok(/^<svg[\s>]/.test(svg), 'class sprite ' + id);
     assert.ok(svg.indexOf('viewBox="0 0 100 112"') !== -1, 'class sprite viewbox ' + id);
+    assert.ok(svg.indexOf('assets/player-noob.png') !== -1, 'class avatar uses the player asset ' + id);
   }
   for (const id of Object.keys(R.enemies)) {
     const svg = R.sprites.enemySVG(id);
