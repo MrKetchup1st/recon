@@ -1,5 +1,7 @@
 'use strict';
 /* RECON — heuristic bot used for fuzzing and rough balance checks.
+ * The bot assumes the player performs every action command perfectly:
+ * Ball is bounced, Sword hits the green zone, and Dynamite fills to 100%.
  * Usage: node tests/sim.js [runsPerClass] [firstSeed]
  */
 const { R, E } = require('./load');
@@ -12,7 +14,11 @@ function makeBotRng(seed) {
   };
 }
 
-const DEBUFFS = new Set(['vulnerable', 'weak', 'frail', 'burn', 'toxin']);
+const ACTION_OUTCOMES = {
+  ball: { bounced: true },
+  sword: { perfect: true },
+  other: { percent: 100 }
+};
 
 function incomingDamage(run) {
   const c = run.combat;
@@ -28,68 +34,52 @@ function incomingDamage(run) {
   return total;
 }
 
-function cardValue(run, inst) {
-  const def = E.getCardView(inst);
-  const c = run.combat;
-  const p = c.player;
-  let value = 0;
-  const needBlock = Math.max(0, incomingDamage(run) - p.block);
-  for (const eff of def.effects || []) {
-    if (eff.if === 'hasBlock' && p.block <= 0) continue;
-    switch (eff.op) {
-      case 'energy': value += 95 * eff.value; break;
-      case 'draw': value += 28 * eff.value; break;
-      case 'dmg': value += 38 * (eff.hits || 1) + (eff.value >= 9 ? 10 : 0); break;
-      case 'block':
-        if (needBlock > 0) value += 35 + Math.min(eff.value, needBlock) * 2;
-        else value += 2;
-        break;
-      case 'apply':
-        if (eff.target === 'self') {
-          if (eff.status === 'strength') value += 45 * eff.value;
-          else if (eff.status === 'dexterity') value += 35 * eff.value;
-          else value += 25 * eff.value;
-        } else {
-          value += (eff.status === 'vulnerable' ? 28 : 22) * eff.value;
-        }
-        break;
-      case 'power': value += 70; break;
-      case 'heal':
-        if (p.hp < run.maxHp - 1) value += 18 + Math.min(eff.value, run.maxHp - p.hp) * 3;
-        break;
-      case 'doubleStatus': {
-        const hit = c.enemies.some(function (e) { return e.alive && e.statuses[eff.status] > 0; });
-        if (hit) value += 50;
-        break;
-      }
-      case 'doubleBlock':
-        if (p.block > 0) value += 25 + p.block;
-        break;
-      default: break;
-    }
-  }
-  if (def.type === 'power') value += 20;
-  if (def.exhaust) value -= 8;
-  value -= (def.cost || 0) * 5;
-  return value;
+function actionBaseHits(actionId) {
+  if (actionId === 'ball') return [1, 1];
+  if (actionId === 'sword') return [2];
+  if (actionId === 'other') return [3];
+  return [];
 }
 
-function pickTarget(run, def) {
-  const alive = run.combat.enemies.filter(function (e) { return e.alive; });
-  if (!alive.length) return null;
-  if (def.target !== 'enemy') return null;
-  /* Finish the weakest target, unless the card only applies debuffs. */
-  const onlyDebuff = (def.effects || []).every(function (e) { return e.op === 'apply' && e.target !== 'self'; });
-  if (onlyDebuff) {
-    const scored = alive.map(function (e) {
-      const intent = E.getIntent(run, e);
-      let threat = 0;
-      if (intent) intent.parts.forEach(function (p) { if (p.kind === 'atk') threat += p.value * (p.hits || 1); });
-      return { e: e, score: threat * 10 + e.hp };
-    }).sort(function (a, b) { return b.score - a.score; });
-    return scored[0].e.uid;
+function estimateActionDamage(run, actionId, enemy) {
+  const c = run.combat;
+  const p = c.player;
+  const cls = R.classes[run.classId];
+  let bonus = c.flags.firstAttackUsed ? 0 : (cls.firstAttackBonus || 0);
+  const strength = (p.statuses && p.statuses.strength) || 0;
+  const weak = (p.statuses && p.statuses.weak) || 0;
+  const vuln = (enemy.statuses && enemy.statuses.vulnerable) || 0;
+  let total = 0;
+  let block = enemy.block || 0;
+  for (const base of actionBaseHits(actionId)) {
+    let amount = base + strength + bonus;
+    bonus = 0;
+    if (weak > 0) amount = Math.floor(amount * 0.75);
+    if (vuln > 0) amount = Math.floor(amount * 1.5);
+    const absorbed = Math.min(block, amount);
+    block -= absorbed;
+    total += amount - absorbed;
   }
-  return alive.slice().sort(function (a, b) { return (a.hp + a.block) - (b.hp + b.block); })[0].uid;
+  return Math.max(0, total);
+}
+
+function pickAction(run) {
+  const c = run.combat;
+  const alive = c.enemies.filter(function (e) { return e.alive; });
+  if (!alive.length) return null;
+  let best = null;
+  for (const actionId of Object.keys(ACTION_OUTCOMES)) {
+    const can = E.canUseAction(run, actionId);
+    if (!can.ok) continue;
+    for (const enemy of alive) {
+      const dmg = estimateActionDamage(run, actionId, enemy);
+      const score = dmg * 100 - Math.min(enemy.hp, dmg) * 20 - (enemy.hp - dmg > 0 ? 0 : 5);
+      if (!best || score > best.score) {
+        best = { actionId: actionId, targetUid: enemy.uid, score: score };
+      }
+    }
+  }
+  return best;
 }
 
 function playCombat(run, bot) {
@@ -98,25 +88,12 @@ function playCombat(run, bot) {
     if (turns++ > 250) throw new Error('combat exceeded 250 turns');
     let plays = 0;
     while (run.phase === 'combat') {
-      if (plays++ > 80) throw new Error('turn exceeded 80 plays');
-      const c = run.combat;
-      let best = null;
-      let bestVal = 0;
-      for (const inst of c.player.hand) {
-        const can = E.canPlayCard(run, inst.uid);
-        if (!can.ok) continue;
-        const def = E.getCardView(inst);
-        const val = cardValue(run, inst);
-        if (val > bestVal) {
-          bestVal = val;
-          best = { inst: inst, def: def };
-        }
-      }
-      if (!best || bestVal <= 6) break;
-      const targetUid = pickTarget(run, best.def);
-      if (best.def.target === 'enemy' && !targetUid) break;
-      const res = E.playCard(run, best.inst.uid, targetUid);
-      if (!res.ok) throw new Error('bot play failed: ' + res.error);
+      if (plays++ > 80) throw new Error('turn exceeded 80 actions');
+      const best = pickAction(run);
+      if (!best) break;
+      const outcome = ACTION_OUTCOMES[best.actionId];
+      const res = E.useAction(run, best.actionId, best.targetUid, outcome);
+      if (!res.ok) throw new Error('bot action failed: ' + res.error);
     }
     if (run.phase !== 'combat') break;
     E.endTurn(run);
@@ -148,22 +125,9 @@ function chooseMapNode(run, bot) {
   if (!res.ok) throw new Error('enterNode failed: ' + res.error);
 }
 
-function pickReward(run, bot) {
+function pickReward(run) {
   const rew = run.rewards;
   if (!rew) throw new Error('reward phase without rewards');
-  let cardId = null;
-  if (rew.cards.length) {
-    const rank = { common: 1, uncommon: 2, rare: 3 };
-    let best = -1;
-    for (const id of rew.cards) {
-      const def = R.cards[id];
-      let score = rank[def.rarity] * 10;
-      if (def.cls === run.classId) score += 3;
-      if (def.type === 'power') score += 1;
-      score += bot();
-      if (score > best) { best = score; cardId = id; }
-    }
-  }
   let gearId = null;
   if (rew.gears.length) {
     const rank = { common: 1, uncommon: 2, rare: 3 };
@@ -171,76 +135,31 @@ function pickReward(run, bot) {
       return rank[R.gearById[b].rarity] - rank[R.gearById[a].rarity];
     })[0];
   }
-  const res = E.claimRewards(run, { cardId: cardId, gearId: gearId });
+  const res = E.claimRewards(run, { gearId: gearId });
   if (!res.ok) throw new Error('claimRewards failed: ' + res.error);
 }
 
-function playRest(run, bot) {
+function playRest(run) {
   const pct = run.hp / run.maxHp;
-  if (pct < 0.7) {
-    if (run.hp < run.maxHp) {
-      const res = E.restHeal(run);
-      if (res.ok) return;
-    }
-  }
-  const upgradeable = run.deck.filter(function (c) { return !c.upgraded && R.hasPlus(c.id); });
-  if (upgradeable.length) {
-    const rank = { rare: 3, uncommon: 2, common: 1, basic: 0, status: 0 };
-    upgradeable.sort(function (a, b) {
-      const ca = R.cards[a.id], cb = R.cards[b.id];
-      const pa = ca.type === 'power' ? 5 : ca.type === 'attack' ? 4 : (ca.type === 'skill' ? 3 : 0);
-      const pb = cb.type === 'power' ? 5 : cb.type === 'attack' ? 4 : (cb.type === 'skill' ? 3 : 0);
-      return (rank[cb.rarity] + pb) - (rank[ca.rarity] + pa);
-    });
-    const res = E.restUpgrade(run, upgradeable[0].uid);
+  if (pct < 0.7 && run.hp < run.maxHp) {
+    const res = E.restHeal(run);
     if (res.ok) return;
   }
   const skip = E.restSkip(run);
   if (!skip.ok) throw new Error('rest skip failed: ' + skip.error);
 }
 
-function playShop(run, bot) {
+function playShop(run) {
   let guard = 0;
   while (guard++ < 25) {
     const shop = run.shop;
     if (!shop) break;
     let acted = false;
-
-    /* Remove a curse first. */
-    if (!shop.services.remove.used) {
-      const curse = run.deck.find(function (c) { return c.id === 'scrap'; });
-      if (curse && run.credits >= shop.services.remove.price && run.deck.length > 1) {
-        acted = E.shopBuyRemove(run, curse.uid).ok;
-      }
-    }
-    /* Heal when hurt. */
-    if (!acted && !shop.services.heal.used && run.hp < run.maxHp * 0.55 && run.credits >= shop.services.heal.price) {
+    if (!shop.services.heal.used && run.hp < run.maxHp * 0.55 && run.credits >= shop.services.heal.price) {
       acted = E.shopBuyHeal(run).ok;
     }
-    /* Upgrade a good card if we have spare credits. */
-    if (!acted && !shop.services.upgrade.used && run.credits >= shop.services.upgrade.price + 35) {
-      const cands = run.deck.filter(function (c) { return !c.upgraded && R.hasPlus(c.id); });
-      if (cands.length) {
-        const rank = { rare: 3, uncommon: 2, common: 1, basic: 0, status: 0 };
-        cands.sort(function (a, b) { return rank[R.cards[b.id].rarity] - rank[R.cards[a.id].rarity]; });
-        acted = E.shopBuyUpgrade(run, cands[0].uid).ok;
-      }
-    }
-    /* Buy gear. */
     if (!acted && shop.gear && !shop.gear.sold && run.credits >= shop.gear.price) {
       acted = E.shopBuyGear(run).ok;
-    }
-    /* Buy a rare/uncommon card. */
-    if (!acted) {
-      for (let i = 0; i < shop.cards.length; i++) {
-        const item = shop.cards[i];
-        if (item.sold) continue;
-        if (run.credits < item.price + 20) continue;
-        const rarity = R.cards[item.cardId].rarity;
-        if (rarity === 'common' && run.credits < 100) continue;
-        acted = E.shopBuyCard(run, i).ok;
-        if (acted) break;
-      }
     }
     if (!acted) break;
   }
@@ -277,9 +196,9 @@ function simulateRun(seed, opts) {
     if (steps++ > 10000) throw new Error('run exceeded 10000 steps');
     if (run.phase === 'map') chooseMapNode(run, bot);
     else if (run.phase === 'combat') playCombat(run, bot);
-    else if (run.phase === 'reward') pickReward(run, bot);
-    else if (run.phase === 'shop') playShop(run, bot);
-    else if (run.phase === 'rest') playRest(run, bot);
+    else if (run.phase === 'reward') pickReward(run);
+    else if (run.phase === 'shop') playShop(run);
+    else if (run.phase === 'rest') playRest(run);
     else if (run.phase === 'event') playEvent(run, bot);
     else if (run.phase === 'eventResult') {
       const r = E.leaveEvent(run);

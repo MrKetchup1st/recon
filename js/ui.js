@@ -8,14 +8,6 @@
   const SAVE_KEY = 'recon.save.v1';
   const SAVE_VERSION = 1;
   const ROMAN = ['0', 'I', 'II', 'III'];
-  const TYPE_COLORS = { attack: '#ff5d68', skill: '#41bfff', power: '#9f6bff', status: '#9a9086' };
-  const TYPE_LABELS = { attack: 'ATK', skill: 'SKILL', power: 'POWER', status: 'STATUS' };
-  const TYPE_ICONS = { attack: 'sword', skill: 'shield', power: 'star', status: 'info' };
-  const TAG_LABELS = { normal: 'HOSTILE', elite: 'ELITE', boss: 'BOSS' };
-  const KEYWORD_KEYS = Object.keys(R.keywordInfo || {}).sort(function (a, b) { return b.length - a.length; });
-  const KEYWORD_RE = KEYWORD_KEYS.length
-    ? new RegExp('\\b(' + KEYWORD_KEYS.map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')\\b', 'gi')
-    : null;
   const ICON_STROKE = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
   const ATTACK_LUNGE_MS = 400;
   const ATTACK_WINDUP_MS = 1000;
@@ -30,10 +22,11 @@
     run: null,
     settings: { sound: true },
     screen: 'title',
-    loadout: { classId: 'vanguard', weaponId: 'knife', doctrineId: 'breach' },
+    loadout: { classId: 'vanguard', weaponId: 'knife', doctrineId: 'bastion' },
     modal: null,
-    rewardPick: { ref: null, cardId: null, cardSkipped: false, gearId: null, gearSkipped: false },
-    selectedCardUid: null,
+    rewardPick: { ref: null, gearId: null, gearSkipped: false },
+    selectedAction: null,
+    actionHint: null,
     busy: false,
     animating: false,
     endSummary: null
@@ -42,10 +35,6 @@
   let appEl = null;
   let toastEl = null;
   let toastTimer = null;
-  let tipsEl = null;
-  let tipHoverCard = null;
-  let tipFocusCard = null;
-  let tipCard = null;
   let lastViewKey = null;
   let resizeTimer = null;
 
@@ -58,7 +47,6 @@
 
   const ICONS = {
     menu: svg('<path d="M3 6h18M3 12h18M3 18h18"/>'),
-    deck: svg('<rect x="6" y="4" width="11" height="15" rx="1.5"/><path d="M9 4h9v15M9 9h5M9 13h5"/>'),
     sound: svg('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>'),
     mute: svg('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9l5 6M21 9l-5 6"/>'),
     close: svg('<path d="M5 5l14 14M19 5L5 19"/>'),
@@ -130,29 +118,6 @@
   /* ------------------------------------------------------------------ */
   function esc(value) { return U.escapeHtml(value); }
 
-  function keywordHTML(text) {
-    const source = String(text == null ? '' : text);
-    if (!KEYWORD_RE) return esc(source);
-    let out = '';
-    let last = 0;
-    let match;
-    KEYWORD_RE.lastIndex = 0;
-    while ((match = KEYWORD_RE.exec(source))) {
-      const word = match[1];
-      const key = word.toLowerCase();
-      if (!R.keywordInfo || !R.keywordInfo[key]) continue;
-      out += esc(source.slice(last, match.index));
-      out += '<span class="kw kw-' + esc(key) + '" data-kw="' + esc(key) + '">' + esc(word) + '</span>';
-      last = match.index + word.length;
-    }
-    out += esc(source.slice(last));
-    return out;
-  }
-
-  function keywordLabelHTML(label, key) {
-    return '<span class="kw kw-' + esc(key) + '" data-kw="' + esc(key) + '">' + esc(label) + '</span>';
-  }
-
   function hpPct(cur, max) {
     if (!max) return 0;
     return Math.max(0, Math.min(100, Math.round((cur / max) * 100)));
@@ -222,192 +187,6 @@
 
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
 
-  function typeColor(type) { return TYPE_COLORS[type] || '#8a98ad'; }
-  function typeLabel(type) { return TYPE_LABELS[type] || type; }
-
-  function cardHTML(inst, opts) {
-    opts = opts || {};
-    const def = R.cardData(inst.id, inst.upgraded);
-    if (!def) return '';
-    const rarity = R.rarityInfo[def.rarity] || { label: def.rarity, color: '#8a98ad' };
-    const classes = ['card', 'type-' + def.type, 'rarity-' + def.rarity];
-    if (opts.selected) classes.push('selected');
-    if (opts.unplayable) classes.push('unplayable');
-    if (opts.unavailable) classes.push('unavailable');
-    if (opts.dim) classes.push('dim');
-    if (opts.extraClass) classes.push(opts.extraClass);
-    if (!opts.action) classes.push('static');
-    let style = '--rc:' + rarity.color + ';--tc:' + typeColor(def.type);
-    if (opts.extraStyle) style += ';' + opts.extraStyle;
-    const name = esc(def.name) + (def.upgraded ? '<sup>+</sup>' : '');
-    const cost = def.cost == null ? '–' : def.cost;
-    const titleAttr = opts.title ? ' title="' + esc(opts.title) + '"' : '';
-    const content =
-      '<span class="card-cost" aria-hidden="true">' + cost + '</span>' +
-      '<span class="card-type">' + ico(TYPE_ICONS[def.type] || 'info', 'ico-xs') + typeLabel(def.type) + '</span>' +
-      '<span class="card-name">' + name + '</span>' +
-      '<span class="card-rule"></span>' +
-      '<span class="card-desc">' + keywordHTML(def.desc) + '</span>' +
-      '<span class="card-foot">' +
-        '<span class="rarity-dot"></span>' +
-        '<span class="card-foot-text">' + esc(rarity.label) + (def.exhaust ? ' · ' + keywordLabelHTML('EXHAUST', 'exhaust') : '') +
-        (opts.file ? ' · ' + esc(opts.file) : '') + '</span>' +
-      '</span>';
-    if (opts.action) {
-      const attrs = (opts.attrs || '');
-      const disabled = opts.unavailable ? ' disabled' : '';
-      const pressed = opts.selected != null ? ' aria-pressed="' + (opts.selected ? 'true' : 'false') + '"' : '';
-      const aria = opts.ariaLabel ? ' aria-label="' + esc(opts.ariaLabel) + '"' : '';
-      return '<button type="button" class="' + classes.join(' ') + '" style="' + style + '" data-action="' + esc(opts.action) + '" ' + attrs + pressed + aria + titleAttr + disabled + '>' + content + '</button>';
-    }
-    return '<div class="' + classes.join(' ') + '" style="' + style + '"' + titleAttr + ' tabindex="0">' + content + '</div>';
-  }
-
-  function keywordEntriesFor(card) {
-    const keys = [];
-    const seen = {};
-    const spans = card.querySelectorAll('.kw[data-kw]');
-    for (let i = 0; i < spans.length; i++) {
-      const key = spans[i].getAttribute('data-kw');
-      if (!key || seen[key] || !R.keywordInfo || !R.keywordInfo[key]) continue;
-      seen[key] = true;
-      keys.push({ key: key, info: R.keywordInfo[key] });
-    }
-    return keys;
-  }
-
-  function keywordTipsHTML(entries) {
-    return entries.map(function (entry) {
-      return (
-        '<div class="keyword-tip">' +
-          '<div class="keyword-tip-name">' + esc(entry.info.label || entry.key) + '</div>' +
-          '<div class="keyword-tip-desc">' + esc(entry.info.desc || '') + '</div>' +
-        '</div>'
-      );
-    }).join('');
-  }
-
-  function hideKeywordTips() {
-    if (!tipsEl) return;
-    tipsEl.hidden = true;
-    tipsEl.innerHTML = '';
-    tipCard = null;
-  }
-
-  function positionKeywordTips() {
-    if (!tipsEl || tipsEl.hidden || !tipCard || !document.documentElement.contains(tipCard)) return;
-    const cardRect = tipCard.getBoundingClientRect();
-    const tipRect = tipsEl.getBoundingClientRect();
-    const vw = global.innerWidth || document.documentElement.clientWidth || 1000;
-    const vh = global.innerHeight || document.documentElement.clientHeight || 800;
-    const margin = 10;
-    const gap = 12;
-    let left = null;
-    let top = null;
-    if (cardRect.right + gap + tipRect.width <= vw - margin) {
-      left = cardRect.right + gap;
-      top = cardRect.top;
-    } else if (cardRect.left - gap - tipRect.width >= margin) {
-      left = cardRect.left - gap - tipRect.width;
-      top = cardRect.top;
-    } else {
-      left = cardRect.left + (cardRect.width - tipRect.width) / 2;
-      const aboveTop = cardRect.top - gap - tipRect.height;
-      const belowTop = cardRect.bottom + gap;
-      if (aboveTop >= margin) top = aboveTop;
-      else if (belowTop + tipRect.height <= vh - margin) top = belowTop;
-      else top = margin;
-    }
-    left = Math.max(margin, Math.min(left, vw - tipRect.width - margin));
-    top = Math.max(margin, Math.min(top, vh - tipRect.height - margin));
-    tipsEl.style.left = Math.round(left) + 'px';
-    tipsEl.style.top = Math.round(top) + 'px';
-  }
-
-  function showKeywordTips(card) {
-    if (!tipsEl || !card) return;
-    if (tipCard === card && !tipsEl.hidden) {
-      positionKeywordTips();
-      return;
-    }
-    const entries = keywordEntriesFor(card);
-    if (!entries.length) {
-      hideKeywordTips();
-      return;
-    }
-    tipsEl.innerHTML = keywordTipsHTML(entries);
-    tipsEl.hidden = false;
-    tipCard = card;
-    positionKeywordTips();
-  }
-
-  function selectedKeywordCard() {
-    if (!appEl) return null;
-    const cards = appEl.querySelectorAll('.card.selected');
-    for (let i = 0; i < cards.length; i++) {
-      const card = cards[i];
-      if (state.modal && !card.closest('.modal')) continue;
-      return card;
-    }
-    return null;
-  }
-
-  function refreshKeywordTips() {
-    if (!tipsEl) return;
-    let card = null;
-    if (tipHoverCard && document.documentElement.contains(tipHoverCard)) card = tipHoverCard;
-    else if (tipFocusCard && document.documentElement.contains(tipFocusCard)) card = tipFocusCard;
-    else card = selectedKeywordCard();
-    if (card) showKeywordTips(card);
-    else hideKeywordTips();
-  }
-
-  function resetKeywordTips() {
-    tipHoverCard = null;
-    tipFocusCard = null;
-    hideKeywordTips();
-  }
-
-  function cardFromTarget(target) {
-    return target && target.closest ? target.closest('.card') : null;
-  }
-
-  function onKeywordPointerOver(ev) {
-    const card = cardFromTarget(ev.target);
-    if (!card) return;
-    tipHoverCard = card;
-    refreshKeywordTips();
-  }
-
-  function onKeywordPointerOut(ev) {
-    if (!tipHoverCard) return;
-    const related = ev.relatedTarget;
-    if (related && tipHoverCard.contains(related)) return;
-    tipHoverCard = null;
-    refreshKeywordTips();
-  }
-
-  function onKeywordFocusIn(ev) {
-    const card = cardFromTarget(ev.target);
-    if (!card) return;
-    tipFocusCard = card;
-    refreshKeywordTips();
-  }
-
-  function onKeywordFocusOut(ev) {
-    if (!tipFocusCard) return;
-    const related = ev.relatedTarget;
-    if (related && tipFocusCard.contains(related)) return;
-    tipFocusCard = null;
-    refreshKeywordTips();
-  }
-
-  function onKeywordScroll() {
-    if (!tipsEl || tipsEl.hidden) return;
-    if (tipCard && document.documentElement.contains(tipCard)) positionKeywordTips();
-    else hideKeywordTips();
-  }
-
   function gearHTML(gear, opts) {
     opts = opts || {};
     const rarity = R.rarityInfo[gear.rarity] || { label: gear.rarity, color: '#8a98ad' };
@@ -430,41 +209,6 @@
       return '<button type="button" class="' + classes.join(' ') + '" data-action="' + esc(opts.action) + '" ' + attrs + pressed + aria + disabled + '>' + inner + '</button>';
     }
     return '<div class="' + classes.join(' ') + '">' + inner + '</div>';
-  }
-
-  function sortedCardInsts(insts) {
-    const order = { attack: 0, skill: 1, power: 2, status: 3 };
-    return insts.slice().sort(function (a, b) {
-      const da = R.cardData(a.id, a.upgraded);
-      const db = R.cardData(b.id, b.upgraded);
-      if (!da || !db) return 0;
-      return (order[da.type] - order[db.type]) ||
-        ((da.cost == null ? 99 : da.cost) - (db.cost == null ? 99 : db.cost)) ||
-        da.name.localeCompare(db.name);
-    });
-  }
-
-  function startingDeckCounts(loadout) {
-    const cls = R.classes[loadout.classId];
-    const weapon = R.weapons[loadout.weaponId];
-    const doctrine = R.doctrines[loadout.doctrineId];
-    const counts = {};
-    for (const id in cls.deck) counts[id] = (counts[id] || 0) + cls.deck[id];
-    counts[weapon.card] = (counts[weapon.card] || 0) + 1;
-    counts[doctrine.card] = (counts[doctrine.card] || 0) + 1;
-    return counts;
-  }
-
-  function deckChipsFromCounts(counts) {
-    const ids = Object.keys(counts).sort(function (a, b) {
-      const da = R.cardData(a, false);
-      const db = R.cardData(b, false);
-      return da.name.localeCompare(db.name);
-    });
-    return ids.map(function (id) {
-      const c = R.cardData(id, false);
-      return '<span class="deck-chip">' + esc(c.name) + ' <b>×' + counts[id] + '</b></span>';
-    }).join('');
   }
 
   /* ------------------------------------------------------------------ */
@@ -517,7 +261,7 @@
         state.loadout.weaponId = saved.loadout.weaponId;
         state.loadout.doctrineId = saved.loadout.doctrineId;
       }
-      if (saved.run && saved.run.v === 1 && R.classes[saved.run.classId] && R.weapons[saved.run.weaponId] && R.doctrines[saved.run.doctrineId] && Array.isArray(saved.run.deck) && validPhase(saved.run.phase)) {
+      if (saved.run && saved.run.v === 2 && R.classes[saved.run.classId] && R.weapons[saved.run.weaponId] && R.doctrines[saved.run.doctrineId] && validPhase(saved.run.phase)) {
         state.run = saved.run;
         if (state.run.phase === 'victory' || state.run.phase === 'defeat') {
           let summary = state.run.summary;
@@ -541,6 +285,43 @@
 
   function helpButton() {
     return '<button type="button" class="icon-btn" data-action="openHelp" aria-label="How to play" title="Field manual">' + ico('help') + '</button>';
+  }
+
+  /* Hand-drawn category cards for the top-left action panel. */
+  const ACTION_ART = {
+    ball: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#7d2bb0" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#e0b4f2" stroke-width="2" stroke-dasharray="2 3"/><path d="M22 31c5-10 19-12 26-5" fill="none" stroke="#fff4e6" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="38" r="13" fill="#fff4e6" stroke="#201827" stroke-width="2.5"/><circle cx="28" cy="40" r="2.6" fill="#d16be8"/><path d="M38 28c3 2 5 5 6 8" fill="none" stroke="#e8c8f7" stroke-width="2.5" stroke-linecap="round"/></svg>',
+    sword: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#b51d5b" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#f0b6d4" stroke-width="2" stroke-dasharray="2 3"/><path d="M43 15l7 7-26 27-8-8z" fill="#fff6e3" stroke="#201827" stroke-width="2.5"/><path d="M14 48l8 8M19 52l-3 3M27 44l7 7" fill="none" stroke="#ffd56b" stroke-width="4" stroke-linecap="round"/></svg>',
+    other: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#e39a19" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#ffe0a0" stroke-width="2" stroke-dasharray="2 3"/><circle cx="22" cy="37" r="6" fill="none" stroke="#fff6e3" stroke-width="3"/><circle cx="32" cy="37" r="6" fill="none" stroke="#fff6e3" stroke-width="3"/><circle cx="42" cy="37" r="6" fill="none" stroke="#fff6e3" stroke-width="3"/><path d="M16 23l6 6M48 23l-6 6" stroke="#fff6e3" stroke-width="2.5" stroke-linecap="round"/></svg>',
+    strategies: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#24b3d5" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#b8f1fb" stroke-width="2" stroke-dasharray="2 3"/><rect x="18" y="20" width="28" height="25" rx="2" fill="none" stroke="#fff6e3" stroke-width="2.5"/><path d="M18 30h13v-10M31 30l7 7M38 37h8M27 45l7-7" fill="none" stroke="#fff6e3" stroke-width="2.5" stroke-linecap="round"/></svg>'
+  };
+
+  function actionPanelHTML(run) {
+    const inCombat = run.phase === 'combat' && !!run.combat;
+    const locked = state.busy || state.animating || !!state.modal;
+    const buttons = R.actionCategories.map(function (cat) {
+      const action = cat.actionId && R.actions[cat.actionId];
+      const can = action && inCombat ? E.canUseAction(run, cat.actionId) : { ok: false };
+      const available = cat.empty ? (inCombat && !locked) : (!!action && !locked && can.ok);
+      const selected = !!action && state.selectedAction === cat.actionId;
+      const classes = ['action-btn', 'tone-' + cat.tone];
+      if (selected) classes.push('is-selected');
+      if (!action || cat.empty) classes.push('is-empty');
+      if (!available) classes.push('is-unavailable');
+      const cost = action ? '<span class="action-cost" aria-label="Costs ' + action.cost + ' NRG">' + action.cost + '</span>' : '';
+      const label = cat.label;
+      let title = cat.empty ? 'Strategies — empty for now.' : (action ? action.desc : label);
+      if (action && !inCombat) title += ' (combat only)';
+      if (action && inCombat && !can.ok && can.error) title += ' ' + can.error;
+      return (
+        '<button type="button" class="' + classes.join(' ') + '" data-action="useAction" data-id="' + esc(cat.id) + '"' +
+          ' aria-label="' + esc(label + (action ? ' — ' + action.name : '')) + '" aria-pressed="' + (selected ? 'true' : 'false') + '"' +
+          (available ? '' : ' disabled') + ' title="' + esc(title) + '">' +
+          '<span class="action-btn-label">' + esc(label) + '</span>' +
+          '<span class="action-btn-token" data-tone="' + esc(cat.tone) + '">' + (ACTION_ART[cat.id] || '') + cost + '</span>' +
+        '</button>'
+      );
+    }).join('');
+    return '<nav class="action-panel" aria-label="Combat actions">' + buttons + '</nav>';
   }
 
   /* Pixel-RPG HUD pieces. */
@@ -569,15 +350,6 @@
       { label: 'Help', icon: 'help', action: 'openHelp', tone: 'gray', title: 'Field manual' },
       { label: 'Sound', icon: state.settings.sound ? 'sound' : 'mute', action: 'toggleSound', tone: 'red', title: state.settings.sound ? 'Sound on' : 'Sound off' },
       { label: 'New', icon: 'plus', action: hasRun ? 'requestNewRun' : 'startNewRun', tone: 'blue', title: 'Start a fresh run' }
-    ];
-  }
-
-  function runDockItems(run) {
-    return [
-      { label: 'Cards', icon: 'deck', action: 'openDeck', tone: 'purple', badge: run.deck.length, title: 'Open your deck (' + run.deck.length + ' cards)' },
-      { label: 'Gear', icon: 'gear', action: 'openGear', tone: 'red', title: 'View your gear' },
-      { label: 'Help', icon: 'help', action: 'openHelp', tone: 'gray', title: 'Field manual' },
-      { label: 'Menu', icon: 'menu', action: 'openMenu', tone: 'blue', title: 'Pause menu' }
     ];
   }
 
@@ -706,6 +478,7 @@
         (run.combat
           ? '<button type="button" class="pix-icon-btn" data-action="openLog" aria-label="Combat log" title="Combat log">' + ico('pulse') + '</button>'
           : '') +
+        '<button type="button" class="pix-icon-btn" data-action="openMenu" aria-label="Menu" title="Menu">' + ico('menu') + '</button>' +
         '<button type="button" class="pix-icon-btn" data-action="toggleSound" aria-label="' + soundLabel + '" title="' + soundLabel + '">' + ico(state.settings.sound ? 'sound' : 'mute') + '</button>' +
       '</div>'
     );
@@ -772,20 +545,20 @@
         titleRecordsHTML() +
         '<main class="title-main">' +
           '<div class="title-copy">' +
-            '<p class="title-kicker">AN ORIGINAL ROGUELIKE DECKBUILDER</p>' +
+            '<p class="title-kicker">AN ORIGINAL ROGUELIKE ACTION GAME</p>' +
             '<div class="title-logo">' +
               titleSwordSVG() +
               '<h1 class="pix-logo" aria-label="RECON">RECON</h1>' +
             '</div>' +
             '<p class="title-sub">SHADOWS OF THE SPIRE</p>' +
-            '<p class="title-tagline">Pick a loadout. Build a deck. Break the spire.</p>' +
+            '<p class="title-tagline">Pick a loadout. Time your actions. Break the spire.</p>' +
             activeRunLine() +
           '</div>' +
           titleActorsHTML(classId) +
         '</main>' +
         playerCardHTML(titleCardConfig(), { title: true }) +
         '<footer class="title-footer">' +
-          '<span>BUILD 1.0 // LOCAL SAVE</span>' +
+          '<span>BUILD 2.0 // LOCAL SAVE</span>' +
           '<span>An original game inspired by RENPŌ. <a href="https://github.com/MrKetchup1st/recon" target="_blank" rel="noopener">SOURCE</a></span>' +
         '</footer>' +
       '</div>'
@@ -801,7 +574,6 @@
     const weapon = R.weapons[lo.weaponId];
     const doctrine = R.doctrines[lo.doctrineId];
     const maxHp = cls.hp + (weapon.maxHp || 0);
-    const counts = startingDeckCounts(lo);
 
     const classCards = R.classIds.map(function (id) {
       const c = R.classes[id];
@@ -830,7 +602,6 @@
     const weaponCards = R.weaponIds.map(function (id) {
       const w = R.weapons[id];
       const selected = lo.weaponId === id;
-      const sig = R.cardData(w.card, false);
       return (
         '<div class="option-card option-compact' + (selected ? ' selected' : '') + '">' +
           '<button type="button" class="option-main" data-action="pickWeapon" data-id="' + id + '" aria-pressed="' + (selected ? 'true' : 'false') + '">' +
@@ -840,7 +611,6 @@
               (selected ? '<span class="option-check">EQUIPPED</span>' : '') +
             '</span>' +
             '<span class="option-blurb">' + esc(w.bonus) + '</span>' +
-            '<span class="signature-row">Signature <span class="signature-pill">' + esc(sig.name) + ' · ' + (sig.cost == null ? '—' : sig.cost) + ' NRG</span></span>' +
           '</button>' +
         '</div>'
       );
@@ -849,7 +619,6 @@
     const doctrineCards = R.doctrineIds.map(function (id) {
       const d = R.doctrines[id];
       const selected = lo.doctrineId === id;
-      const sig = R.cardData(d.card, false);
       return (
         '<div class="option-card option-compact' + (selected ? ' selected' : '') + '">' +
           '<button type="button" class="option-main" data-action="pickDoctrine" data-id="' + id + '" aria-pressed="' + (selected ? 'true' : 'false') + '">' +
@@ -859,7 +628,6 @@
               (selected ? '<span class="option-check">EQUIPPED</span>' : '') +
             '</span>' +
             '<span class="option-blurb">' + esc(d.bonus) + '</span>' +
-            '<span class="signature-row">Signature <span class="signature-pill">' + esc(sig.name) + ' · ' + (sig.cost == null ? '—' : sig.cost) + ' NRG</span></span>' +
           '</button>' +
         '</div>'
       );
@@ -878,16 +646,16 @@
           '<div class="page-heading">' +
             '<p class="eyebrow">INSERTION PREP</p>' +
             '<h2>Build your operative</h2>' +
-            '<p class="lead">Choose a class, a weapon, and a doctrine. Every loadout starts with its own twelve-card deck, passive and starting protocol.</p>' +
+            '<p class="lead">Choose a class, a weapon, and a doctrine. Every operative deploys with the same timed Ball, Sword and Dynamite actions, plus its class passive and loadout bonuses.</p>' +
           '</div>' +
           '<div class="loadout-grid">' +
             '<div class="loadout-main">' +
               '<section class="builder-step">' +
-                '<div class="step-head"><span class="step-num">1</span><span class="step-title">Class</span><span class="step-desc">Sets your HP, passive and core cards.</span></div>' +
+                '<div class="step-head"><span class="step-num">1</span><span class="step-title">Class</span><span class="step-desc">Sets your HP and passive.</span></div>' +
                 '<div class="option-grid class-grid">' + classCards + '</div>' +
               '</section>' +
               '<section class="builder-step">' +
-                '<div class="step-head"><span class="step-num">2</span><span class="step-title">Weapon</span><span class="step-desc">A permanent bonus plus a signature card.</span></div>' +
+                '<div class="step-head"><span class="step-num">2</span><span class="step-title">Weapon</span><span class="step-desc">A permanent passive bonus.</span></div>' +
                 '<div class="option-grid three">' + weaponCards + '</div>' +
               '</section>' +
               '<section class="builder-step">' +
@@ -905,13 +673,18 @@
                 '<div class="summary-statline">' +
                   '<span><b>' + maxHp + '</b>HP' + (weapon.maxHp ? ' (incl. +' + weapon.maxHp + ')' : '') + '</span>' +
                   '<span><b>3</b>NRG / turn</span>' +
-                  '<span><b>5</b>cards drawn</span>' +
+                  '<span><b>3</b>actions available</span>' +
                 '</div>' +
               '</div>' +
               '<div class="summary-block"><span class="summary-label">Passive</span><div class="summary-value"><strong>' + esc(cls.passive.name) + '</strong> — ' + esc(cls.passive.desc) + '</div></div>' +
               '<div class="summary-block"><span class="summary-label">Weapon</span><div class="summary-value"><strong>' + esc(weapon.name) + '</strong> — ' + esc(weapon.bonus) + '</div></div>' +
               '<div class="summary-block"><span class="summary-label">Doctrine</span><div class="summary-value"><strong>' + esc(doctrine.name) + '</strong> — ' + esc(doctrine.bonus) + '</div></div>' +
-              '<div class="summary-block"><span class="summary-label">Starting deck · 12 cards</span><div class="deck-summary">' + deckChipsFromCounts(counts) + '</div></div>' +
+              '<div class="summary-block"><span class="summary-label">Action kit</span><div class="loadout-actions">' +
+                R.actionCategories.filter(function (c) { return !!c.actionId; }).map(function (c) {
+                  const a = R.actions[c.actionId];
+                  return '<span class="loadout-action-chip tone-' + c.tone + '"><b>' + esc(c.label) + '</b><em>' + esc(a.name) + ' · ' + a.cost + ' NRG</em></span>';
+                }).join('') +
+              '</div></div>' +
               '<div class="summary-actions">' +
                 '<button type="button" class="btn btn-primary btn-lg btn-block" data-action="deploy">' + ico('play') + ' DEPLOY</button>' +
                 '<div class="summary-note">INTEL BANK: <strong style="color:var(--amber)">' + state.meta.intel + '</strong> — unlock Cipher and Wraith in the class list. Unlocks are permanent and saved locally.</div>' +
@@ -929,7 +702,7 @@
   function hudHTML(run) {
     return (
       '<div class="run-hud">' +
-        dockHTML(runDockItems(run), 'Run menu') +
+        actionPanelHTML(run) +
         '<div class="run-center">' + actPillHTML(run) + runTickHTML(run) + '</div>' +
         runPurseHTML(run) +
       '</div>'
@@ -1020,7 +793,7 @@
       '</div>' +
       '<div class="route-wrap panel"><div class="route">' + nodes + '</div></div>' +
       '<div class="map-legend">' + legend + '</div>' +
-      '<p class="map-footnote">Two routes per sector. Elite rooms drop gear; safehouses restore or upgrade; the boss waits at the end of every act.</p>'
+      '<p class="map-footnote">Two routes per sector. Elite rooms drop gear; safehouses restore HP; the boss waits at the end of every act.</p>'
     );
   }
 
@@ -1059,51 +832,22 @@
       (intent.name ? '<span class="intent-name">' + esc(intent.name) + '</span>' : '');
   }
 
-  function handOverlap(n) {
-    if (n <= 1) return 0;
-    if (global.innerWidth <= 760) return 0;
-    const cardW = 156, gap = 8;
-    const available = Math.max(360, Math.min(global.innerWidth - 90, 1430));
-    const needed = n * cardW + (n - 1) * gap;
-    if (needed <= available) return 0;
-    return Math.min(84, Math.ceil((needed - available) / (n - 1)));
-  }
-
   function renderCombat(run) {
     const c = run.combat;
-    const p = c.player;
     const labels = enemyLabels(c);
-    const selectedInst = state.selectedCardUid ? p.hand.find(function (x) { return x.uid === state.selectedCardUid; }) : null;
-    const selectedDef = selectedInst ? E.getCardView(selectedInst) : null;
-    const targeting = !!(selectedDef && selectedDef.target === 'enemy' && !state.busy && !state.animating);
+    const selected = state.selectedAction && R.actions[state.selectedAction] ? R.actions[state.selectedAction] : null;
+    const targeting = !!(selected && selected.target === 'enemy' && !state.busy && !state.animating);
 
     const enemiesHTML = c.enemies.map(function (e) {
       return foeUnitHTML(run, e, labels, targeting);
     }).join('');
 
-    const anyPlayable = p.hand.some(function (inst) { return E.canPlayCard(run, inst.uid).ok; });
     let hint;
     if (state.busy) hint = 'Hostile action in progress…';
-    else if (state.animating) hint = 'Attack in progress…';
-    else if (targeting) hint = 'Select a target for <strong>' + esc(selectedDef.name) + '</strong> — choose an enemy. <span class="fineprint">Esc cancels.</span>';
-    else if (!anyPlayable) hint = 'No playable cards. <strong>End your turn.</strong>';
-    else hint = 'Click a card to play it. Targeting cards need an enemy. <span class="fineprint">Keys 1–9 select, E ends turn. Hover a card for keyword help.</span>';
-
-    const n = p.hand.length;
-    const overlap = handOverlap(n);
-    const handHTML = p.hand.map(function (inst, i) {
-      const can = E.canPlayCard(run, inst.uid);
-      const def = E.getCardView(inst);
-      return cardHTML(inst, {
-        action: 'card',
-        attrs: 'data-uid="' + inst.uid + '"',
-        selected: state.selectedCardUid === inst.uid,
-        unplayable: !can.ok,
-        ariaLabel: def.name + (inst.upgraded ? ' plus' : '') + ', cost ' + (def.cost == null ? 'unplayable' : def.cost) + (can.ok ? '' : ', unavailable'),
-        extraStyle: (i > 0 && overlap > 0) ? 'margin-left:-' + overlap + 'px' : '',
-        title: can.ok ? '' : (can.error || '')
-      });
-    }).join('');
+    else if (state.animating) hint = state.actionHint || 'Action in progress…';
+    else if (targeting) hint = 'Select a target for <strong>' + esc(selected.name) + '</strong> — choose an enemy. <span class="fineprint">Esc cancels.</span>';
+    else if (c.player.nrg <= 0) hint = 'Out of NRG. <strong>End your turn.</strong>';
+    else hint = 'Choose an action from the top-left. Each action costs 1 NRG. <span class="fineprint">E ends turn.</span>';
 
     return (
       '<div class="combat-stage">' +
@@ -1114,14 +858,8 @@
         '</div>' +
         '<div class="foe-side" role="group" aria-label="Enemies">' + enemiesHTML + '</div>' +
       '</div>' +
-      '<div class="hand-area">' +
+      '<div class="combat-hint-area">' +
         '<div class="hand-hint">' + hint + '</div>' +
-        '<div class="hand" aria-label="Hand of cards">' + handHTML + '</div>' +
-      '</div>' +
-      '<div class="combat-piles" aria-label="Card piles">' +
-        '<span class="pile-chip"><em>DRAW</em><b>' + p.drawPile.length + '</b></span>' +
-        '<span class="pile-chip"><em>DISCARD</em><b>' + p.discard.length + '</b></span>' +
-        '<span class="pile-chip"><em>EXHAUST</em><b>' + p.exhaust.length + '</b></span>' +
       '</div>' +
       '<button type="button" class="btn btn-primary end-turn end-turn-fab" data-action="endTurn"' + ((state.busy || state.animating) ? ' disabled' : '') + '>END TURN <kbd>E</kbd></button>'
     );
@@ -1131,15 +869,13 @@
   /* Rewards                                                            */
   /* ------------------------------------------------------------------ */
   function resetRewardPick(ref) {
-    state.rewardPick = { ref: ref, cardId: null, cardSkipped: false, gearId: null, gearSkipped: false };
+    state.rewardPick = { ref: ref, gearId: null, gearSkipped: false };
   }
 
   function rewardCanClaim() {
     const rew = state.run && state.run.rewards;
     if (!rew) return false;
-    const cardOk = !rew.cards.length || state.rewardPick.cardId || state.rewardPick.cardSkipped;
-    const gearOk = !rew.gears.length || state.rewardPick.gearId || state.rewardPick.gearSkipped;
-    return !!(cardOk && gearOk);
+    return !rew.gears.length || state.rewardPick.gearId || state.rewardPick.gearSkipped;
   }
 
   function renderReward(run) {
@@ -1150,23 +886,6 @@
 
     const titles = { combat: 'Skirmish cleared', elite: 'Elite neutralized', boss: 'Boss down' };
     const title = titles[rew.kind] || 'Room cleared';
-
-    const cardGroup = rew.cards.length ? (
-      '<section class="reward-group">' +
-        '<div class="group-head"><h3>Card reward</h3><button type="button" class="text-btn" data-action="rewardSkipCard">' + (pick.cardSkipped ? 'UNDO SKIP' : 'SKIP CARDS') + '</button></div>' +
-        (pick.cardSkipped
-          ? '<p class="skip-note">Card reward skipped.</p>'
-          : '<div class="card-grid">' + rew.cards.map(function (id) {
-              const def = R.cards[id];
-              return cardHTML({ id: id, upgraded: false }, {
-                action: 'rewardCard',
-                attrs: 'data-id="' + id + '"',
-                selected: pick.cardId === id,
-                ariaLabel: 'Take ' + def.name
-              });
-            }).join('') + '</div>') +
-      '</section>'
-    ) : '';
 
     const gearGroup = rew.gears.length ? (
       '<section class="reward-group">' +
@@ -1186,12 +905,7 @@
     ) : '';
 
     const claimable = rewardCanClaim();
-    const groups = [];
-    if (rew.cards.length) groups.push('card');
-    if (rew.gears.length) groups.push('gear');
-    const pickPhrase = groups.length > 1 ? 'Choose one card and one gear — or skip each — before claiming.'
-      : groups.length === 1 ? 'Choose one ' + groups[0] + ' — or skip it — before claiming.'
-      : 'Confirm to collect your rewards.';
+    const pickPhrase = rew.gears.length ? 'Choose one gear — or skip it — before claiming.' : '';
     return (
       '<section class="reward-head">' +
         '<p class="eyebrow">REWARD</p>' +
@@ -1202,7 +916,7 @@
           '<span class="gain-chip">' + rew.turns + ' TURN' + (rew.turns === 1 ? '' : 'S') + '</span>' +
         '</div>' +
       '</section>' +
-      cardGroup + gearGroup +
+      gearGroup +
       '<div class="reward-actions">' +
         '<button type="button" class="btn btn-primary btn-lg" data-action="claimRewards"' + (claimable ? '' : ' disabled') + '>CLAIM REWARDS</button>' +
         '<p class="fineprint">' + (claimable ? 'Rewards are added to your run immediately.' : pickPhrase) + '</p>' +
@@ -1216,18 +930,6 @@
   function renderShop(run, act) {
     const shop = run.shop;
     const discountNote = run.gear.indexOf('ledger') !== -1 ? ' Lucky Ledger is cutting prices by 20%.' : '';
-    const cardsHTML = shop.cards.map(function (item, i) {
-      const def = R.cards[item.cardId];
-      const affordable = run.credits >= item.price;
-      const disabled = item.sold || !affordable;
-      const label = item.sold ? 'SOLD' : 'BUY — ' + item.price + ' CRED';
-      return (
-        '<div class="shop-item' + (item.sold ? ' sold' : '') + '">' +
-          cardHTML({ id: item.cardId, upgraded: false }, { dim: item.sold }) +
-          '<button type="button" class="btn btn-primary btn-sm btn-block" data-action="shopBuyCard" data-idx="' + i + '"' + (disabled ? ' disabled' : '') + ' title="' + (item.sold ? 'Sold' : (affordable ? 'Buy ' + def.name : 'Not enough CRED')) + '">' + label + '</button>' +
-        '</div>'
-      );
-    }).join('');
 
     let gearHTMLPart = '<p class="fineprint">No gear in stock.</p>';
     if (shop.gear) {
@@ -1246,9 +948,6 @@
     const svc = shop.services;
     const healAmount = Math.max(1, Math.floor(run.maxHp * 0.3));
     const canHeal = !svc.heal.used && run.hp < run.maxHp && run.credits >= svc.heal.price;
-    const eligibleUpgrade = run.deck.filter(function (c) { return !c.upgraded && R.hasPlus(c.id); }).length;
-    const canRemove = !svc.remove.used && run.deck.length > 1 && run.credits >= svc.remove.price;
-    const canUpgrade = !svc.upgrade.used && eligibleUpgrade > 0 && run.credits >= svc.upgrade.price;
 
     const servicesHTML =
       '<div class="shop-panel panel">' +
@@ -1257,14 +956,6 @@
           '<div class="service-row">' +
             '<div class="service-info"><span class="service-name">Patch Up</span><span class="service-desc">Restore ' + healAmount + ' HP. You are at ' + run.hp + ' / ' + run.maxHp + '.</span></div>' +
             '<button type="button" class="btn btn-ghost service-btn" data-action="shopHeal"' + (canHeal ? '' : ' disabled') + '>' + (svc.heal.used ? 'USED' : svc.heal.price + ' CRED') + '</button>' +
-          '</div>' +
-          '<div class="service-row">' +
-            '<div class="service-info"><span class="service-name">Remove a Card</span><span class="service-desc">Permanently cut one card from your deck.</span></div>' +
-            '<button type="button" class="btn btn-ghost service-btn" data-action="shopRemoveOpen"' + (canRemove ? '' : ' disabled') + '>' + (svc.remove.used ? 'USED' : svc.remove.price + ' CRED') + '</button>' +
-          '</div>' +
-          '<div class="service-row">' +
-            '<div class="service-info"><span class="service-name">Upgrade a Card</span><span class="service-desc">' + eligibleUpgrade + ' card' + (eligibleUpgrade === 1 ? '' : 's') + ' can be upgraded.</span></div>' +
-            '<button type="button" class="btn btn-ghost service-btn" data-action="shopUpgradeOpen"' + (canUpgrade ? '' : ' disabled') + '>' + (svc.upgrade.used ? 'USED' : svc.upgrade.price + ' CRED') + '</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -1280,12 +971,9 @@
       '<div class="shop-grid">' +
         '<section class="shop-section">' +
           '<h3>Requisitions</h3>' +
-          '<div class="shop-cards">' + cardsHTML + '</div>' +
-        '</section>' +
-        '<aside class="shop-side">' +
           '<div class="shop-panel panel"><h3>Gear</h3>' + gearHTMLPart + '</div>' +
-          servicesHTML +
-        '</aside>' +
+        '</section>' +
+        '<aside class="shop-side">' + servicesHTML + '</aside>' +
       '</div>' +
       '<div class="screen-actions">' +
         '<button type="button" class="btn btn-ghost" data-action="leaveShop">' + ico('arrowRight', 'ico-sm') + ' LEAVE MARKET</button>' +
@@ -1300,7 +988,6 @@
   function renderRest(run, act) {
     const healAmount = Math.max(1, Math.floor(run.maxHp * 0.3));
     const after = Math.min(run.maxHp, run.hp + healAmount);
-    const eligibleUpgrade = run.deck.filter(function (c) { return !c.upgraded && R.hasPlus(c.id); }).length;
     const canHeal = run.hp < run.maxHp;
     return (
       '<div class="page-head">' +
@@ -1317,12 +1004,6 @@
           '<span class="choice-title">Patch Up</span>' +
           '<span class="choice-desc">Restore ' + healAmount + ' HP. You are at ' + run.hp + ' / ' + run.maxHp + '.</span>' +
           '<span class="choice-meta">' + (canHeal ? 'HEAL TO ' + after : 'HP IS FULL') + '</span>' +
-        '</button>' +
-        '<button type="button" class="choice-card" data-action="restUpgradeOpen"' + (eligibleUpgrade ? '' : ' disabled') + '>' +
-          '<span class="choice-icon">' + ico('gear') + '</span>' +
-          '<span class="choice-title">Calibrate</span>' +
-          '<span class="choice-desc">Permanently upgrade one card for the rest of this run.</span>' +
-          '<span class="choice-meta">' + (eligibleUpgrade ? eligibleUpgrade + ' UPGRADEABLE CARD' + (eligibleUpgrade === 1 ? '' : 'S') : 'NOTHING TO UPGRADE') + '</span>' +
         '</button>' +
         '<button type="button" class="choice-card" data-action="restSkip">' +
           '<span class="choice-icon">' + ico('arrowRight') + '</span>' +
@@ -1421,7 +1102,7 @@
       ['ACTS CLEARED', s.actsCleared + ' / 3'],
       ['ROOMS CLEARED', s.roomsCleared],
       ['HOSTILES DOWN', s.enemiesKilled],
-      ['CARDS PLAYED', s.cardsPlayed],
+      ['ACTIONS USED', s.actionsUsed],
       ['DAMAGE DEALT', s.damageDealt],
       ['DAMAGE TAKEN', s.damageTaken],
       ['INTEL EARNED', '+' + s.intel, true],
@@ -1473,22 +1154,6 @@
     );
   }
 
-  function deckModal() {
-    const run = state.run;
-    if (!run) return '';
-    const cls = R.classes[run.classId];
-    const cards = sortedCardInsts(run.deck);
-    const gearSection = run.gear.length
-      ? '<h3>Gear</h3><div class="gear-grid">' + run.gear.map(function (gid) {
-          const gear = R.gearById[gid];
-          const spent = gear.id === 'beacon' && run.gearState && run.gearState.beacon;
-          return gearHTML(gear, { spent: spent });
-        }).join('') + '</div>'
-      : '<p class="fineprint">No gear acquired yet.</p>';
-    return modalWrap('Field Deck', '<div class="modal-deck-label"><b>' + run.deck.length + '</b> cards <span>·</span> ' + esc(cls.name) + ' / ' + esc(R.weapons[run.weaponId].name) + ' / ' + esc(R.doctrines[run.doctrineId].name) + '</div>' +
-      gearSection + '<h3>Cards</h3><div class="card-grid">' + cards.map(function (inst) { return cardHTML(inst, {}); }).join('') + '</div>', 'modal-lg');
-  }
-
   function gearModal() {
     const run = state.run;
     if (!run) return '';
@@ -1506,70 +1171,45 @@
       'modal-lg');
   }
 
-  function pickModal() {
-    const run = state.run;
-    const modal = state.modal;
-    if (!run || !modal) return '';
-    const isUpgrade = modal.mode === 'upgrade';
-    const title = isUpgrade ? 'Choose a card to upgrade' : 'Choose a card to remove';
-    let priceLine = '';
-    if (modal.source === 'shop' && run.shop) {
-      const svc = modal.mode === 'upgrade' ? run.shop.services.upgrade : run.shop.services.remove;
-      priceLine = '<p class="fineprint" style="margin-bottom:12px">' + (modal.mode === 'upgrade' ? 'Upgrade' : 'Remove') + ' costs ' + svc.price + ' CRED. You have ' + run.credits + ' CRED.</p>';
-    } else {
-      priceLine = '<p class="fineprint" style="margin-bottom:12px">This upgrade is permanent for the rest of the run.</p>';
-    }
-    const cards = sortedCardInsts(run.deck);
-    const cardsHTML = cards.map(function (inst) {
-      const eligible = isUpgrade ? (!inst.upgraded && R.hasPlus(inst.id)) : true;
-      return cardHTML(inst, {
-        action: 'pickCard',
-        attrs: 'data-uid="' + inst.uid + '"',
-        unavailable: !eligible,
-        ariaLabel: (isUpgrade ? 'Upgrade ' : 'Remove ') + R.cardData(inst.id, inst.upgraded).name
-      });
-    }).join('');
-    return modalWrap(title, priceLine + '<div class="card-grid">' + cardsHTML + '</div>', 'modal-lg');
-  }
-
   function helpModal() {
     const rules = [
-      ['Turns', 'You draw five cards and get 3 NRG each turn. Click cards to play them, then end your turn. Block is removed at the start of your next turn.'],
-      ['Targets', 'Attack cards need a target when more than one enemy is alive. Pick the card, then pick the enemy. AoE cards hit every enemy.'],
-      ['NRG', 'Each card has an NRG cost. Some cards grant extra NRG or draw additional cards. Unspent NRG disappears at end of turn.'],
+      ['Turns', 'You get 3 NRG each turn. Use the actions in the top-left panel, then end your turn with E. Unspent NRG disappears.'],
+      ['Targets', 'When more than one enemy is alive, pick an action and then click its target. With one enemy alive the action starts immediately.'],
+      ['Ball', 'Throw the ball for 1 damage. It takes 1 second to arrive — click during that window to bounce it back, catch it and throw it again for +1 damage.'],
+      ['Sword', 'The operative walks in with the sword. Hold left click and release while the marker is in the green area to deal 2 damage; otherwise it deals 1.'],
+      ['Dynamite', 'Other is a stick of dynamite. Pick it up, aim, then spam left click for 2 seconds. Each click adds 10% to the bar: 25% deals 1, 75% deals 2, 100% deals 3. Below 25% it fizzles.'],
+      ['Strategies', 'The Strategies category is empty for now.'],
+      ['NRG', 'Every action costs 1 NRG. Weapons, doctrines and gear can add NRG on the first turn.'],
       ['Block', 'Block absorbs incoming attack damage before HP. It is removed at the start of your turn. Dexterity adds to Block gained; Frail reduces it.'],
-      ['Cards', 'After every fight you choose one card from three (or four with Field Manual). Skip offers that do not fit your deck. Cards can be upgraded at safehouses and in shops.'],
-      ['Deck', 'Your deck is reshuffled whenever it runs out. Attacks scale with Strength; debuffs can make enemies Vulnerable, Weak or Frail.'],
       ['Burn & Toxin', 'Burn and Toxin deal damage that ignores Block. Burn ticks at the end of the afflicted unit’s turn; Toxin ticks at the start.'],
-      ['Elites & gear', 'Elite rooms are dangerous and guarantee a gear choice. Gear is passive and lasts the whole run.'],
-      ['Shops & CRED', 'CRED is earned from fights and spent at Black Markets on cards, gear, healing, card removal and upgrades.'],
-      ['Safehouses', 'A safehouse lets you heal 30% of max HP, upgrade one card, or move on. Only one action is allowed.'],
+      ['Elites & gear', 'Elite and boss rooms guarantee a gear choice. Gear is passive and lasts the whole run.'],
+      ['Shops & CRED', 'CRED is earned from fights and spent at Black Markets on gear and healing.'],
+      ['Safehouses', 'A safehouse lets you heal 30% of max HP or move on.'],
       ['Meta', 'INTEL earned during a run is banked when the run ends. Spend it at the loadout screen to unlock Cipher and Wraith. Unlocks persist locally.'],
-      ['Bosses', 'Each act ends with a boss. Some bosses change their pattern at half HP — read the new intents and adjust.']
+      ['Bosses', 'Each act ends with a boss. Some bosses change their pattern at low HP — read the new intents and adjust.']
     ];
     const statusRules = Object.keys(R.statusInfo).map(function (key) {
       const s = R.statusInfo[key];
       return '<div class="rule"><h4>' + esc(s.name) + '</h4><p>' + esc(s.desc) + '</p></div>';
     }).join('');
     return modalWrap('Field Manual',
-      '<p>RECON is a turn-based roguelike deckbuilder. Pick a class, weapon and doctrine, then cross three acts, fight through each sector and defeat the act boss. Death ends the run; INTEL is kept.</p>' +
+      '<p>RECON is a turn-based roguelike action game. Pick a class, weapon and doctrine, then cross three acts, fight through each sector and defeat the act boss. Death ends the run; INTEL is kept.</p>' +
       '<h3>Rules of engagement</h3><div class="help-rules">' + rules.map(function (r) {
         return '<div class="rule"><h4>' + esc(r[0]) + '</h4><p>' + esc(r[1]) + '</p></div>';
       }).join('') + '</div>' +
       '<h3>Status effects</h3><div class="help-rules">' + statusRules + '</div>' +
-      '<p class="help-note">Powers appear as badges near your operative while a combat is in progress. Hover or tap statuses, intents, gear and powers for details, and hover or focus a card to see its keyword definitions. RECON is an original game inspired by RENPŌ’s class / weapon / affinity structure; its cards, enemies, setting and code are its own.</p>',
+      '<p class="help-note">Hover or tap statuses, intents and gear for details. RECON is an original game inspired by RENPŌ’s class / weapon / affinity structure; its actions, enemies, setting and code are its own.</p>',
       'modal-lg');
   }
 
   function pauseModal() {
     const run = state.run;
     if (!run) return '';
-    const d = (run.deck || []).length;
     const logBtn = run.combat ? '<button type="button" class="btn btn-ghost" data-action="openLog">' + ico('pulse') + ' COMBAT LOG</button>' : '';
     return modalWrap('Operational Pause',
       '<div class="pause-actions">' +
         '<button type="button" class="btn btn-primary" data-action="closeModal">RESUME RUN</button>' +
-        '<button type="button" class="btn btn-ghost" data-action="openDeck">' + ico('deck') + ' VIEW DECK (' + d + ')</button>' +
+        '<button type="button" class="btn btn-ghost" data-action="openGear">' + ico('gear') + ' VIEW GEAR (' + run.gear.length + ')</button>' +
         logBtn +
         '<button type="button" class="btn btn-ghost" data-action="openHelp">' + ico('help') + ' FIELD MANUAL</button>' +
         '<button type="button" class="btn btn-ghost" data-action="gotoTitle">' + ico('exit') + ' SAVE & QUIT TO TITLE</button>' +
@@ -1603,9 +1243,7 @@
   function renderModal() {
     if (!state.modal) return '';
     switch (state.modal.type) {
-      case 'deck': return state.run ? deckModal() : '';
       case 'gear': return state.run ? gearModal() : '';
-      case 'pick': return pickModal();
       case 'help': return helpModal();
       case 'pause': return state.run ? pauseModal() : '';
       case 'log': return state.run ? logModal() : '';
@@ -1659,7 +1297,6 @@
 
   function render() {
     if (!appEl) return;
-    resetKeywordTips();
     if (state.screen === 'run' && state.run && (state.run.phase === 'victory' || state.run.phase === 'defeat')) {
       settleEndIfNeeded();
       saveState();
@@ -1684,7 +1321,6 @@
     if (modal) {
       try { modal.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
     }
-    refreshKeywordTips();
   }
 
   /* ------------------------------------------------------------------ */
@@ -1813,28 +1449,6 @@
     }
     const unit = foeElement(uid);
     return { unit: unit, side: unit ? unit.closest('.foe-side') : null, art: unit ? unit.querySelector('.foe-art') : null };
-  }
-
-  function attackTargetsForCard(run, def, targetUid) {
-    const alive = run.combat.enemies.filter(function (e) { return e.alive; });
-    if (!alive.length) return [];
-    let targetAll = def.target === 'all';
-    (def.effects || []).forEach(function (eff) {
-      if (eff.op === 'dmg' && eff.target === 'all') targetAll = true;
-    });
-    if (targetAll) return alive;
-    if (def.target === 'enemy') {
-      if (targetUid) {
-        const chosen = alive.find(function (e) { return e.uid === targetUid; });
-        return chosen ? [chosen] : [];
-      }
-      return alive.length === 1 ? [alive[0]] : [];
-    }
-    return alive;
-  }
-
-  function attackTargetArts(enemies) {
-    return enemies.map(function (e) { return attackActorDom('enemy', e.uid).art; }).filter(Boolean);
   }
 
   function spriteContentBox(art) {
@@ -2068,6 +1682,550 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Cardless action commands                                           */
+  /* ------------------------------------------------------------------ */
+  const BALL_FLIGHT_MS = 1000;
+  const BALL_RETURN_MS = 240;
+  const BALL_RETHROW_MS = 430;
+  const SWORD_SWEEP_MS = 1600;
+  const SWORD_GREEN_START = 0.62;
+  const SWORD_GREEN_END = 0.84;
+  const DYNAMITE_TIME_MS = 2000;
+  const HERO_ACTION_CLASSES = ['action-throw', 'action-catch', 'action-aim', 'action-sword-ready', 'action-strike'];
+  const ACTION_SWORD_SVG = '<svg viewBox="0 0 64 160" aria-hidden="true"><polygon points="32,5 47,34 47,103 17,103 17,34" fill="#eef8ff" stroke="#2d2431" stroke-width="5" stroke-linejoin="miter"/><rect x="25" y="23" width="9" height="76" fill="#ffffff"/><rect x="37" y="42" width="7" height="34" fill="#c6e2f5"/><rect x="7" y="101" width="50" height="15" rx="4" fill="#ffc53d" stroke="#2d2431" stroke-width="5"/><rect x="25" y="116" width="14" height="34" rx="4" fill="#7a4a32" stroke="#2d2431" stroke-width="5"/></svg>';
+  const ACTION_DYNAMITE_SVG = '<svg viewBox="0 0 96 96" aria-hidden="true"><rect x="27" y="35" width="30" height="54" rx="6" transform="rotate(24 42 62)" fill="#d83b3f" stroke="#2d2431" stroke-width="5"/><rect x="30" y="48" width="24" height="7" transform="rotate(24 42 52)" fill="#f6d36a"/><rect x="32" y="70" width="20" height="7" transform="rotate(24 42 74)" fill="#8e1e26"/><path d="M57 40c4-10 12-16 22-20" fill="none" stroke="#2d2431" stroke-width="4" stroke-linecap="round"/><circle cx="80" cy="19" r="5" fill="#ffe36b" stroke="#ff8a1f" stroke-width="2"/></svg>';
+
+  function actionDomBox(el) {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return {
+      left: r.left, top: r.top, right: r.right, bottom: r.bottom,
+      width: r.width, height: r.height,
+      cx: r.left + r.width / 2, cy: r.top + r.height / 2
+    };
+  }
+
+  function actionLayer() {
+    let layer = document.getElementById('action-fx-layer');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = 'action-fx-layer';
+      layer.className = 'action-fx-layer';
+      document.body.appendChild(layer);
+    }
+    return layer;
+  }
+
+  function clearActionLayer() {
+    const layer = document.getElementById('action-fx-layer');
+    if (layer) layer.remove();
+  }
+
+  function clearHeroAction() {
+    const art = heroArtElement();
+    if (!art) return;
+    HERO_ACTION_CLASSES.forEach(function (name) { art.classList.remove(name); });
+  }
+
+  function setHeroAction(name, removeAfterMs) {
+    const art = heroArtElement();
+    if (!art) return;
+    HERO_ACTION_CLASSES.forEach(function (cls) { art.classList.remove(cls); });
+    if (!name) return;
+    void art.offsetWidth;
+    art.classList.add(name);
+    if (removeAfterMs) {
+      setTimeout(function () {
+        if (art.classList.contains(name)) art.classList.remove(name);
+      }, removeAfterMs);
+    }
+  }
+
+  function updateActionHint(html) {
+    state.actionHint = html;
+    if (!appEl) return;
+    const hint = appEl.querySelector('.combat-hint-area .hand-hint');
+    if (hint) hint.innerHTML = html;
+  }
+
+  function actionHandPoint(box) {
+    return { x: box.left + box.width * 0.64, y: box.top + box.height * 0.37 };
+  }
+
+  function animateBallFlight(ball, from, to, duration) {
+    ball.style.left = from.x + 'px';
+    ball.style.top = from.y + 'px';
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const arc = Math.min(96, Math.max(42, Math.abs(dx) * 0.12 + Math.abs(dy) * 0.25));
+    return ball.animate([
+      { transform: 'translate(0px, 0px) rotate(0deg)' },
+      { transform: 'translate(' + (dx * 0.5) + 'px, ' + (dy * 0.5 - arc) + 'px) rotate(180deg)', offset: 0.5 },
+      { transform: 'translate(' + dx + 'px, ' + dy + 'px) rotate(360deg)' }
+    ], { duration: duration, easing: 'linear', fill: 'both' });
+  }
+
+  function placeCommandPanel(el) {
+    const vw = global.innerWidth || 1000;
+    const vh = global.innerHeight || 800;
+    const width = Math.min(560, Math.max(246, vw * 0.48));
+    el.style.width = width + 'px';
+    const heroBox = actionDomBox(heroArtElement());
+    const height = el.offsetHeight || 86;
+    let left = heroBox ? heroBox.cx - width / 2 : (vw - width) / 2;
+    left = Math.max(10, Math.min(vw - width - 10, left));
+    let top = heroBox ? heroBox.bottom + 14 : vh * 0.48;
+    if (top + height > vh - 84) top = Math.max(12, vh - 84 - height);
+    el.style.left = left + 'px';
+    el.style.top = top + 'px';
+  }
+
+  function swordCommand() {
+    return new Promise(function (resolve) {
+      const layer = actionLayer();
+      const cmd = document.createElement('div');
+      cmd.className = 'action-command sword-command';
+      const greenLeft = (SWORD_GREEN_START * 100).toFixed(1);
+      const greenWidth = ((SWORD_GREEN_END - SWORD_GREEN_START) * 100).toFixed(1);
+      cmd.innerHTML =
+        '<div class="command-title"><b>SWORD</b><span>Hold left click. Release in the green.</span></div>' +
+        '<div class="command-bar sword-bar">' +
+          '<span class="command-green" style="left:' + greenLeft + '%;width:' + greenWidth + '%"></span>' +
+          '<span class="command-marker" style="left:0%"></span>' +
+        '</div>';
+      layer.appendChild(cmd);
+      placeCommandPanel(cmd);
+
+      const marker = cmd.querySelector('.command-marker');
+      const events = new AbortController();
+      const startAt = performance.now();
+      let pct = 0;
+      let holding = false;
+      let done = false;
+      let rafId = 0;
+
+      function cleanup() {
+        if (rafId) cancelAnimationFrame(rafId);
+        events.abort();
+        if (cmd.parentNode) cmd.parentNode.removeChild(cmd);
+      }
+      function finish(perfect) {
+        if (done) return;
+        done = true;
+        cleanup();
+        resolve(!!perfect);
+      }
+      function onDown(ev) {
+        if (done || ev.button !== 0) return;
+        holding = true;
+        cmd.classList.add('is-holding');
+      }
+      function onUp() {
+        if (done || !holding) return;
+        holding = false;
+        const nowPct = Math.max(0, Math.min(1, (performance.now() - startAt) / SWORD_SWEEP_MS));
+        finish(nowPct >= SWORD_GREEN_START && nowPct <= SWORD_GREEN_END);
+      }
+      function onCancel() {
+        if (!done) finish(false);
+      }
+      function frame(now) {
+        if (done) return;
+        pct = Math.max(0, Math.min(1, (now - startAt) / SWORD_SWEEP_MS));
+        marker.style.left = (pct * 100).toFixed(2) + '%';
+        if (pct >= 1) {
+          finish(false);
+          return;
+        }
+        rafId = requestAnimationFrame(frame);
+      }
+
+      global.addEventListener('pointerdown', onDown, true);
+      global.addEventListener('pointerup', onUp, true);
+      global.addEventListener('pointercancel', onCancel, true);
+      events.signal.addEventListener('abort', function () {
+        global.removeEventListener('pointerdown', onDown, true);
+        global.removeEventListener('pointerup', onUp, true);
+        global.removeEventListener('pointercancel', onCancel, true);
+      });
+      sfx('select');
+      rafId = requestAnimationFrame(frame);
+    });
+  }
+
+  function dynamiteCommand() {
+    return new Promise(function (resolve) {
+      const layer = actionLayer();
+      const cmd = document.createElement('div');
+      cmd.className = 'action-command dynamite-command';
+      cmd.innerHTML =
+        '<div class="command-title"><b>DYNAMITE</b><span>Spam left click!</span><em class="command-timer">2.0s</em></div>' +
+        '<div class="command-bar dynamite-bar">' +
+          '<span class="command-fill"></span>' +
+          '<span class="command-tick" style="left:25%"><b>25</b></span>' +
+          '<span class="command-tick" style="left:75%"><b>75</b></span>' +
+          '<span class="command-tick" style="left:100%"><b>100</b></span>' +
+        '</div>' +
+        '<div class="command-readout"><span class="command-percent">0%</span><span class="fineprint">Each click adds 10%</span></div>';
+      layer.appendChild(cmd);
+      placeCommandPanel(cmd);
+
+      const fill = cmd.querySelector('.command-fill');
+      const percentEl = cmd.querySelector('.command-percent');
+      const timerEl = cmd.querySelector('.command-timer');
+      const events = new AbortController();
+      const startAt = performance.now();
+      let percent = 0;
+      let done = false;
+      let rafId = 0;
+
+      function update() {
+        fill.style.width = percent + '%';
+        percentEl.textContent = percent + '%';
+        cmd.classList.toggle('tier-one', percent >= 25);
+        cmd.classList.toggle('tier-two', percent >= 75);
+        cmd.classList.toggle('tier-three', percent >= 100);
+      }
+      function cleanup() {
+        if (rafId) cancelAnimationFrame(rafId);
+        events.abort();
+        if (cmd.parentNode) cmd.parentNode.removeChild(cmd);
+      }
+      function finish(value) {
+        if (done) return;
+        done = true;
+        cleanup();
+        resolve(value);
+      }
+      function onDown(ev) {
+        if (done || ev.button !== 0) return;
+        if (percent < 100) {
+          percent = Math.min(100, percent + 10);
+          update();
+        }
+      }
+      function frame(now) {
+        if (done) return;
+        const remaining = Math.max(0, DYNAMITE_TIME_MS - (now - startAt));
+        timerEl.textContent = (remaining / 1000).toFixed(1) + 's';
+        if (remaining <= 0) {
+          finish(percent);
+          return;
+        }
+        rafId = requestAnimationFrame(frame);
+      }
+
+      global.addEventListener('pointerdown', onDown, true);
+      events.signal.addEventListener('abort', function () {
+        global.removeEventListener('pointerdown', onDown, true);
+      });
+      update();
+      rafId = requestAnimationFrame(frame);
+    });
+  }
+
+  async function applyPlayerActionOutcome(actionId, targetUid, outcome) {
+    const run = state.run;
+    if (!run || run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Combat ended.' };
+    const fxEvents = [];
+    const res = E.useAction(run, actionId, targetUid, outcome, fxEvents);
+    if (!res.ok) {
+      showToast(res.error || 'That action did not resolve.', true);
+      sfx('error');
+      return { ok: false, error: res.error || 'That action did not resolve.' };
+    }
+    await showAttackEvents(fxEvents);
+    await waitMs(ATTACK_IMPACT_HOLD_MS);
+    return { ok: true, result: res };
+  }
+
+  async function playBallAction(targetUid) {
+    const targetArt = (function () {
+      const unit = foeElement(targetUid);
+      return unit ? (unit.querySelector('.foe-art') || unit) : null;
+    })();
+    const heroArt = heroArtElement();
+    if (!targetArt || !heroArt) throw new Error('Target unavailable.');
+    const layer = actionLayer();
+    const heroBox = actionDomBox(heroArt);
+    const targetBox = actionDomBox(targetArt);
+    const from = actionHandPoint(heroBox);
+    const to = { x: targetBox.cx, y: targetBox.top + targetBox.height * 0.42 };
+
+    setHeroAction('action-throw', 420);
+    sfx('attack');
+    const ball = document.createElement('span');
+    ball.className = 'fx-ball';
+    layer.appendChild(ball);
+    const flight = animateBallFlight(ball, from, to, BALL_FLIGHT_MS);
+
+    const bounced = await new Promise(function (resolve) {
+      let settled = false;
+      let timer = null;
+      function done(value) {
+        if (settled) return;
+        settled = true;
+        global.removeEventListener('pointerdown', onDown, true);
+        if (timer) clearTimeout(timer);
+        resolve(value);
+      }
+      function onDown(ev) {
+        if (ev.button === 0) done(true);
+      }
+      global.addEventListener('pointerdown', onDown, true);
+      timer = setTimeout(function () { done(false); }, BALL_FLIGHT_MS);
+    });
+
+    if (!bounced) {
+      updateActionHint('Direct hit!');
+      const applied = await applyPlayerActionOutcome('ball', targetUid, { bounced: false });
+      return applied.ok;
+    }
+
+    const caught = ball.getBoundingClientRect();
+    flight.cancel();
+    ball.style.left = caught.left + 'px';
+    ball.style.top = caught.top + 'px';
+    ball.style.transform = 'none';
+    setHeroAction('action-catch', 360);
+    updateActionHint('Caught it — throw it back!');
+    sfx('select');
+
+    const catchBox = actionDomBox(heroArtElement());
+    const catchPoint = actionHandPoint(catchBox);
+    const returnDx = catchPoint.x - caught.left;
+    const returnDy = catchPoint.y - caught.top;
+    const back = ball.animate([
+      { transform: 'translate(0px, 0px) rotate(0deg)' },
+      { transform: 'translate(' + (returnDx * 0.5) + 'px, ' + (returnDy * 0.5 - 44) + 'px) rotate(-180deg)', offset: 0.5 },
+      { transform: 'translate(' + returnDx + 'px, ' + returnDy + 'px) rotate(-360deg)' }
+    ], { duration: BALL_RETURN_MS, easing: 'ease-in', fill: 'both' });
+    await back.finished.catch(function () {});
+    ball.remove();
+    await waitMs(80);
+
+    const handBox = actionDomBox(heroArtElement());
+    const hand = actionHandPoint(handBox);
+    const targetNow = actionDomBox(targetArt);
+    setHeroAction('action-throw', 420);
+    updateActionHint('Catch and rethrow!');
+    sfx('attack');
+    const ball2 = document.createElement('span');
+    ball2.className = 'fx-ball';
+    layer.appendChild(ball2);
+    const rethrow = animateBallFlight(ball2, hand, { x: targetNow.cx, y: targetNow.top + targetNow.height * 0.42 }, BALL_RETHROW_MS);
+    await rethrow.finished.catch(function () {});
+    ball2.remove();
+    updateActionHint('Bounced back!');
+    const applied = await applyPlayerActionOutcome('ball', targetUid, { bounced: true });
+    return applied.ok;
+  }
+
+  async function playSwordAction(targetUid) {
+    const targetArt = (function () {
+      const unit = foeElement(targetUid);
+      return unit ? (unit.querySelector('.foe-art') || unit) : null;
+    })();
+    const heroArt = heroArtElement();
+    if (!targetArt || !heroArt) throw new Error('Target unavailable.');
+
+    const sword = document.createElement('div');
+    sword.className = 'hero-prop hero-sword-prop';
+    sword.innerHTML = ACTION_SWORD_SVG;
+    heroArt.appendChild(sword);
+    let lunge = null;
+    let applied = false;
+    try {
+      lunge = beginLunge('player', 'player', [targetArt]);
+      sfx('attack');
+      if (lunge.moved) await waitMs(ATTACK_LUNGE_MS);
+      stopWalking(lunge);
+      setHeroAction('action-sword-ready');
+      updateActionHint('Hold left click and release when the marker is in the green!');
+      await waitMs(80);
+      const perfect = await swordCommand();
+      updateActionHint(perfect ? 'Perfect timing!' : 'Missed the green — base hit.');
+      setHeroAction('action-strike', 300);
+      sword.animate([
+        { transform: 'rotate(18deg) translateY(0px)' },
+        { transform: 'rotate(-62deg) translateY(-6px)', offset: 0.55 },
+        { transform: 'rotate(74deg) translateY(3px)' }
+      ], { duration: 300, easing: 'ease-out' });
+      await waitMs(135);
+      const hit = await applyPlayerActionOutcome('sword', targetUid, { perfect: perfect });
+      applied = hit.ok;
+      await waitMs(70);
+    } finally {
+      clearHeroAction();
+      await finishLunge(lunge);
+      if (sword.parentNode) sword.parentNode.removeChild(sword);
+    }
+    return applied;
+  }
+
+  async function playDynamiteAction(targetUid) {
+    const targetArt = (function () {
+      const unit = foeElement(targetUid);
+      return unit ? (unit.querySelector('.foe-art') || unit) : null;
+    })();
+    const heroArt = heroArtElement();
+    if (!targetArt || !heroArt) throw new Error('Target unavailable.');
+    const layer = actionLayer();
+
+    const stick = document.createElement('div');
+    stick.className = 'hero-prop hero-dynamite-prop';
+    stick.innerHTML = ACTION_DYNAMITE_SVG;
+    heroArt.appendChild(stick);
+    setHeroAction('action-aim');
+    sfx('select');
+    stick.animate([
+      { opacity: 0, transform: 'translate(54px, 92px) rotate(68deg) scale(0.55)' },
+      { opacity: 1, transform: 'translate(0px, 0px) rotate(0deg) scale(1)' }
+    ], { duration: 430, easing: 'ease-out', fill: 'both' });
+    await waitMs(500);
+    updateActionHint('Spam left click for 2 seconds!');
+    const percent = await dynamiteCommand();
+    if (stick.parentNode) stick.parentNode.removeChild(stick);
+
+    const heroBox = actionDomBox(heroArtElement());
+    const targetBox = actionDomBox(targetArt);
+    const from = actionHandPoint(heroBox);
+    const to = { x: targetBox.cx, y: targetBox.top + targetBox.height * 0.42 };
+    updateActionHint('Fire in the hole!');
+    setHeroAction('action-throw', 420);
+    sfx('attack');
+    const flying = document.createElement('span');
+    flying.className = 'fx-dynamite';
+    flying.innerHTML = ACTION_DYNAMITE_SVG;
+    layer.appendChild(flying);
+    flying.style.left = from.x + 'px';
+    flying.style.top = from.y + 'px';
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const toss = flying.animate([
+      { transform: 'translate(0px, 0px) rotate(0deg)' },
+      { transform: 'translate(' + (dx * 0.5) + 'px, ' + (dy * 0.5 - 72) + 'px) rotate(180deg)', offset: 0.5 },
+      { transform: 'translate(' + dx + 'px, ' + dy + 'px) rotate(360deg)' }
+    ], { duration: 520, easing: 'linear', fill: 'both' });
+    await toss.finished.catch(function () {});
+    flying.remove();
+
+    const boom = document.createElement('span');
+    boom.className = 'fx-boom';
+    boom.style.left = to.x + 'px';
+    boom.style.top = to.y + 'px';
+    layer.appendChild(boom);
+    sfx('enemy');
+    const hit = await applyPlayerActionOutcome('other', targetUid, { percent: percent });
+    if (hit.ok && percent < 25) {
+      const anchor = enemyTargetArt(targetUid);
+      if (anchor) floatAt(anchor, '0', 'dmg');
+    }
+    await waitMs(130);
+    if (boom.parentNode) boom.parentNode.removeChild(boom);
+    return hit.ok;
+  }
+
+  function enemyTargetArt(uid) {
+    const unit = foeElement(uid);
+    return unit ? (unit.querySelector('.foe-art') || unit) : null;
+  }
+
+  async function runPlayerAction(actionId, targetUid) {
+    let applied = false;
+    try {
+      clearActionLayer();
+      if (actionId === 'ball') applied = await playBallAction(targetUid);
+      else if (actionId === 'sword') applied = await playSwordAction(targetUid);
+      else if (actionId === 'other') applied = await playDynamiteAction(targetUid);
+    } catch (err) {
+      console.error(err);
+      showToast('Unexpected error while resolving that action.', true);
+      sfx('error');
+    } finally {
+      clearActionLayer();
+      clearHeroAction();
+      document.documentElement.classList.remove('action-lock');
+      state.animating = false;
+      state.actionHint = null;
+    }
+    if (applied) {
+      const ended = postAction(null);
+      if (!ended && state.run && state.run.phase === 'reward') sfx('reward');
+    } else {
+      render();
+    }
+  }
+
+  function initialActionHint(actionId) {
+    if (actionId === 'ball') return 'Click during the 1-second flight to bounce the ball back!';
+    if (actionId === 'sword') return 'Walk in, hold left click and release in the green!';
+    if (actionId === 'other') return 'Pick up the dynamite and spam click for 2 seconds!';
+    return null;
+  }
+
+  function startPlayerAction(actionId, targetUid) {
+    const run = state.run;
+    if (!run || run.phase !== 'combat' || !run.combat || state.busy || state.animating) return;
+    const action = R.actions[actionId];
+    if (!action) return;
+    const check = E.canUseAction(run, actionId);
+    if (!check.ok) {
+      showToast(check.error || 'That action is not available.', true);
+      sfx('error');
+      return;
+    }
+    if (action.target === 'enemy') {
+      const target = run.combat.enemies.find(function (e) { return e.uid === targetUid && e.alive; });
+      if (!target) {
+        showToast('Choose a target.', true);
+        sfx('error');
+        return;
+      }
+    }
+    state.selectedAction = null;
+    state.animating = true;
+    state.actionHint = initialActionHint(actionId);
+    document.documentElement.classList.add('action-lock');
+    render();
+    runAsyncSafe(runPlayerAction(actionId, targetUid));
+  }
+
+  function handleUseActionClick(actionId) {
+    const run = state.run;
+    if (!run || run.phase !== 'combat' || !run.combat || state.busy || state.animating) return;
+    const action = R.actions[actionId];
+    if (!action) {
+      if (actionId === 'strategies') {
+        showToast('Strategies are empty for now.', true);
+        sfx('error');
+      }
+      return;
+    }
+    const check = E.canUseAction(run, actionId);
+    if (!check.ok) {
+      showToast(check.error || 'That action is not available.', true);
+      sfx('error');
+      return;
+    }
+    const alive = run.combat.enemies.filter(function (e) { return e.alive; });
+    if (!alive.length) return;
+    if (action.target === 'enemy' && alive.length > 1) {
+      if (state.selectedAction === actionId) {
+        state.selectedAction = null;
+        sfx('select');
+        render();
+        return;
+      }
+      state.selectedAction = actionId;
+      sfx('select');
+      render();
+      return;
+    }
+    startPlayerAction(actionId, alive[0].uid);
+  }
+
+  /* ------------------------------------------------------------------ */
   /* End-of-run handling                                                 */
   /* ------------------------------------------------------------------ */
   function settleEndIfNeeded() {
@@ -2082,7 +2240,8 @@
     state.modal = null;
     state.busy = false;
     state.animating = false;
-    state.selectedCardUid = null;
+    state.selectedAction = null;
+    state.actionHint = null;
     return summary;
   }
 
@@ -2145,143 +2304,32 @@
     state.modal = null;
     state.busy = false;
     state.animating = false;
-    state.selectedCardUid = null;
+    state.selectedAction = null;
+    state.actionHint = null;
     state.screen = nextScreen || 'title';
     saveState();
     render();
     showToast('Run abandoned. +' + (summary ? summary.intel : 0) + ' INTEL banked.');
   }
 
-  function handleCardClick(uid) {
-    const run = state.run;
-    if (!run || run.phase !== 'combat' || state.busy || state.animating) return;
-    const c = run.combat;
-    const inst = c.player.hand.find(function (x) { return x.uid === uid; });
-    if (!inst) return;
-    const check = E.canPlayCard(run, uid);
-    if (!check.ok) {
-      showToast(check.error || 'Cannot play that card.', true);
-      sfx('error');
-      return;
-    }
-    const def = E.getCardView(inst);
-    if (def.target === 'enemy') {
-      const alive = c.enemies.filter(function (e) { return e.alive; });
-      if (!alive.length) return;
-      if (alive.length === 1) {
-        playCardTo(uid, alive[0].uid);
-        return;
-      }
-      if (state.selectedCardUid === uid) {
-        state.selectedCardUid = null;
-        render();
-        return;
-      }
-      state.selectedCardUid = uid;
-      sfx('select');
-      render();
-      return;
-    }
-    playCardTo(uid, null);
-  }
-
-  function playCardTo(uid, targetUid) {
-    const run = state.run;
-    if (!run || run.phase !== 'combat' || state.busy || state.animating) return;
-    const inst = run.combat.player.hand.find(function (x) { return x.uid === uid; });
-    if (!inst) return;
-    const def = E.getCardView(inst);
-    if (def.type === 'attack') {
-      runAsyncSafe(playAttackCard(run, uid, targetUid, def));
-      return;
-    }
-    const before = captureSnapshot();
-    const res = E.playCard(run, uid, targetUid);
-    if (!res.ok) {
-      showToast(res.error || 'That card did not resolve.', true);
-      sfx('error');
-      return;
-    }
-    state.selectedCardUid = null;
-    sfx(def.type === 'power' ? 'power' : 'card');
-    const ended = postAction(before);
-    if (!ended && state.run && state.run.phase === 'reward') sfx('reward');
-  }
-
-  async function playAttackCard(run, uid, targetUid, def) {
-    const check = E.canPlayCard(run, uid);
-    if (!check.ok) {
-      showToast(check.error || 'Cannot play that card.', true);
-      sfx('error');
-      return;
-    }
-    if (def.target === 'enemy' && !targetUid) {
-      const alive = run.combat.enemies.filter(function (e) { return e.alive; });
-      if (alive.length === 1) targetUid = alive[0].uid;
-      else {
-        showToast('Choose a target.', true);
-        sfx('error');
-        return;
-      }
-    }
-
-    const before = captureSnapshot();
-    state.selectedCardUid = null;
-    state.animating = true;
-    render();
-
-    let lunge = null;
-    let fxEvents = [];
-    let result = { ok: false };
-    let failed = false;
-    try {
-      const targetEls = attackTargetArts(attackTargetsForCard(run, def, targetUid));
-      lunge = beginLunge('player', 'player', targetEls);
-      sfx('attack');
-      if (lunge.moved) await waitMs(ATTACK_LUNGE_MS);
-      stopWalking(lunge);
-      if (lunge.targetEl) await waitMs(ATTACK_WINDUP_MS);
-      result = E.playCard(run, uid, targetUid, fxEvents);
-      if (!result.ok) {
-        showToast(result.error || 'That card did not resolve.', true);
-        sfx('error');
-      } else {
-        await showAttackEvents(fxEvents);
-        if (fxEvents.length) await waitMs(ATTACK_IMPACT_HOLD_MS);
-      }
-    } catch (err) {
-      failed = true;
-      console.error(err);
-      showToast('Unexpected error while resolving that attack.', true);
-      sfx('error');
-    } finally {
-      await finishLunge(lunge);
-      state.animating = false;
-    }
-
-    if (!result.ok) {
-      render();
-      return;
-    }
-    const adjusted = failed ? before : adjustSnapshotForAttackFx(before, fxEvents);
-    const ended = postAction(adjusted);
-    if (!ended && state.run && state.run.phase === 'reward') sfx('reward');
-  }
-
   function handleTargetClick(uid) {
     const run = state.run;
     if (!run || run.phase !== 'combat' || state.busy || state.animating) return;
-    if (!state.selectedCardUid) return;
-    const alive = run.combat.enemies.find(function (e) { return e.uid === uid && e.alive; });
-    if (!alive) return;
-    playCardTo(state.selectedCardUid, uid);
+    const actionId = state.selectedAction;
+    if (!actionId) return;
+    const action = R.actions[actionId];
+    if (!action) return;
+    const target = run.combat.enemies.find(function (e) { return e.uid === uid && e.alive; });
+    if (!target) return;
+    startPlayerAction(actionId, uid);
   }
 
   async function doEndTurn() {
     const run = state.run;
     if (!run || run.phase !== 'combat' || state.busy || state.animating) return;
     const before = captureSnapshot();
-    state.selectedCardUid = null;
+    state.selectedAction = null;
+    state.actionHint = null;
     state.busy = true;
     sfx('endturn');
     render();
@@ -2315,73 +2363,6 @@
     if (!ended && state.run && state.run.phase === 'reward') sfx('reward');
   }
 
-  function openUpgradePicker(source) {
-    const run = state.run;
-    if (!run) return;
-    if (source === 'shop') {
-      const svc = run.shop && run.shop.services.upgrade;
-      if (!svc || svc.used || run.credits < svc.price) {
-        showToast('That service is not available.', true);
-        sfx('error');
-        return;
-      }
-    }
-    const eligible = run.deck.some(function (c) { return !c.upgraded && R.hasPlus(c.id); });
-    if (!eligible) {
-      showToast('Nothing in your deck can be upgraded.', true);
-      sfx('error');
-      return;
-    }
-    state.modal = { type: 'pick', mode: 'upgrade', source: source === 'shop' ? 'shop' : 'rest' };
-    sfx('select');
-    render();
-  }
-
-  function openRemovePicker() {
-    const run = state.run;
-    if (!run) return;
-    const svc = run.shop && run.shop.services.remove;
-    if (!svc || svc.used || run.credits < svc.price || run.deck.length <= 1) {
-      showToast('That service is not available.', true);
-      sfx('error');
-      return;
-    }
-    state.modal = { type: 'pick', mode: 'remove', source: 'shop' };
-    sfx('select');
-    render();
-  }
-
-  function handlePickCard(uid) {
-    const run = state.run;
-    const modal = state.modal;
-    if (!run || !modal || modal.type !== 'pick') return;
-    let res;
-    if (modal.mode === 'upgrade') {
-      res = modal.source === 'rest' ? E.restUpgrade(run, uid) : E.shopBuyUpgrade(run, uid);
-    } else {
-      res = E.shopBuyRemove(run, uid);
-    }
-    if (!res.ok) {
-      showToast(res.error || 'That choice is not available.', true);
-      sfx('error');
-      return;
-    }
-    state.modal = null;
-    sfx(modal.mode === 'upgrade' ? 'upgrade' : 'coin');
-    postAction(null);
-  }
-
-  function handleRewardCard(id) {
-    const run = state.run;
-    if (!run || run.phase !== 'reward' || !run.rewards) return;
-    if (run.rewards.cards.indexOf(id) === -1) return;
-    const pick = state.rewardPick;
-    pick.cardId = pick.cardId === id ? null : id;
-    pick.cardSkipped = false;
-    sfx('select');
-    render();
-  }
-
   function handleRewardGear(id) {
     const run = state.run;
     if (!run || run.phase !== 'reward' || !run.rewards) return;
@@ -2399,7 +2380,6 @@
     if (!rewardCanClaim()) return;
     const pick = state.rewardPick;
     const res = E.claimRewards(run, {
-      cardId: pick.cardId || null,
       gearId: pick.gearId || null
     });
     if (!res.ok) {
@@ -2417,7 +2397,8 @@
       case 'continueRun':
         if (!state.run) return;
         state.screen = 'run';
-        state.selectedCardUid = null;
+        state.selectedAction = null;
+        state.actionHint = null;
         state.busy = false;
         state.animating = false;
         state.modal = null;
@@ -2478,10 +2459,6 @@
         return;
       case 'openHelp':
         openModal({ type: 'help' });
-        return;
-      case 'openDeck':
-        if (!state.run) return;
-        openModal({ type: 'deck' });
         return;
       case 'openGear':
         if (!state.run) return;
@@ -2544,7 +2521,8 @@
         state.run = E.createRun({ classId: lo.classId, weaponId: lo.weaponId, doctrineId: lo.doctrineId, seed: seed });
         state.screen = 'run';
         state.modal = null;
-        state.selectedCardUid = null;
+        state.selectedAction = null;
+        state.actionHint = null;
         state.busy = false;
         state.animating = false;
         state.endSummary = null;
@@ -2564,14 +2542,14 @@
           sfx('error');
           return;
         }
-        state.selectedCardUid = null;
+        state.selectedAction = null;
+        state.actionHint = null;
         sfx(run.phase === 'combat' ? 'start' : 'click');
         postAction(null);
         return;
       }
-      case 'card':
-        sfx('click');
-        handleCardClick(el.dataset.uid);
+      case 'useAction':
+        handleUseActionClick(el.dataset.id);
         return;
       case 'targetEnemy':
         handleTargetClick(el.dataset.uid);
@@ -2579,20 +2557,9 @@
       case 'endTurn':
         runAsyncSafe(doEndTurn());
         return;
-      case 'rewardCard':
-        handleRewardCard(el.dataset.id);
-        return;
       case 'rewardGear':
         handleRewardGear(el.dataset.id);
         return;
-      case 'rewardSkipCard': {
-        const pick = state.rewardPick;
-        pick.cardSkipped = !pick.cardSkipped;
-        if (pick.cardSkipped) pick.cardId = null;
-        sfx('click');
-        render();
-        return;
-      }
       case 'rewardSkipGear': {
         const pick = state.rewardPick;
         pick.gearSkipped = !pick.gearSkipped;
@@ -2604,16 +2571,6 @@
       case 'claimRewards':
         handleClaimRewards();
         return;
-      case 'shopBuyCard': {
-        const run = state.run;
-        if (!run || run.phase !== 'shop') return;
-        const idx = parseInt(el.dataset.idx, 10);
-        const res = E.shopBuyCard(run, idx);
-        if (!res.ok) { showToast(res.error || 'Purchase failed.', true); sfx('error'); return; }
-        sfx('coin');
-        postAction(null);
-        return;
-      }
       case 'shopBuyGear': {
         const run = state.run;
         if (!run || run.phase !== 'shop') return;
@@ -2632,12 +2589,6 @@
         postAction(null);
         return;
       }
-      case 'shopRemoveOpen':
-        openRemovePicker();
-        return;
-      case 'shopUpgradeOpen':
-        openUpgradePicker('shop');
-        return;
       case 'leaveShop': {
         const run = state.run;
         if (!run || run.phase !== 'shop') return;
@@ -2656,9 +2607,6 @@
         postAction(null);
         return;
       }
-      case 'restUpgradeOpen':
-        openUpgradePicker('rest');
-        return;
       case 'restSkip': {
         const run = state.run;
         if (!run || run.phase !== 'rest') return;
@@ -2668,9 +2616,6 @@
         postAction(null);
         return;
       }
-      case 'pickCard':
-        handlePickCard(el.dataset.uid);
-        return;
       case 'eventChoice': {
         const run = state.run;
         if (!run || run.phase !== 'event') return;
@@ -2703,7 +2648,8 @@
       case 'gotoTitle':
         state.modal = null;
         state.screen = 'title';
-        state.selectedCardUid = null;
+        state.selectedAction = null;
+        state.actionHint = null;
         state.busy = false;
         state.animating = false;
         saveState();
@@ -2748,8 +2694,8 @@
         closeModal();
         return;
       }
-      if (state.screen === 'run' && state.run && state.run.phase === 'combat' && state.selectedCardUid) {
-        state.selectedCardUid = null;
+      if (state.screen === 'run' && state.run && state.run.phase === 'combat' && state.selectedAction) {
+        state.selectedAction = null;
         render();
         ev.preventDefault();
       }
@@ -2757,34 +2703,13 @@
     }
     if (state.modal || state.screen !== 'run' || !state.run || state.busy || state.animating) return;
     const run = state.run;
-    if (run.phase === 'combat') {
-      if (ev.key === 'e' || ev.key === 'E') {
-        ev.preventDefault();
-        runAsyncSafe(doEndTurn());
-        return;
-      }
-      if (ev.key === 'd' || ev.key === 'D') {
-        ev.preventDefault();
-        openModal({ type: 'deck' });
-        return;
-      }
-      if (/^[0-9]$/.test(ev.key)) {
-        const idx = ev.key === '0' ? 9 : parseInt(ev.key, 10) - 1;
-        const inst = run.combat.player.hand[idx];
-        if (inst) {
-          ev.preventDefault();
-          sfx('click');
-          handleCardClick(inst.uid);
-        }
-      }
-    } else if (ev.key === 'd' || ev.key === 'D') {
+    if (run.phase === 'combat' && (ev.key === 'e' || ev.key === 'E')) {
       ev.preventDefault();
-      openModal({ type: 'deck' });
+      runAsyncSafe(doEndTurn());
     }
   }
 
   function onResize() {
-    if (tipsEl && !tipsEl.hidden) hideKeywordTips();
     if (resizeTimer) clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
       if (state.screen === 'run' && state.run && state.run.phase === 'combat' && !state.busy && !state.animating && !state.modal) render();
@@ -2799,16 +2724,10 @@
   function init() {
     appEl = document.getElementById('app');
     toastEl = document.getElementById('toast');
-    tipsEl = document.getElementById('keyword-tips');
     if (!appEl) return;
     loadState();
     saveState();
     appEl.addEventListener('click', onClick);
-    appEl.addEventListener('pointerover', onKeywordPointerOver);
-    appEl.addEventListener('pointerout', onKeywordPointerOut);
-    appEl.addEventListener('focusin', onKeywordFocusIn);
-    appEl.addEventListener('focusout', onKeywordFocusOut);
-    document.addEventListener('scroll', onKeywordScroll, true);
     document.addEventListener('keydown', onKeyDown);
     global.addEventListener('resize', onResize);
     global.addEventListener('scroll', onScroll, { passive: true });

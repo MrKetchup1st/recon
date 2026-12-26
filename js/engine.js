@@ -7,26 +7,16 @@
 
   const START_CREDITS = 60;
   const START_NRG = 3;
-  const BASE_DRAW = 5;
-  const HAND_CAP = 10;
   const STAGES = 7;
   const ACTS = 3;
 
   E.START_CREDITS = START_CREDITS;
   E.START_NRG = START_NRG;
-  E.BASE_DRAW = BASE_DRAW;
-  E.HAND_CAP = HAND_CAP;
   E.STAGES = STAGES;
   E.ACTS = ACTS;
 
   const DEBUFFS = ['vulnerable', 'weak', 'frail', 'burn', 'toxin'];
   const STATUS_KEYS = ['strength', 'dexterity', 'vulnerable', 'weak', 'frail', 'burn', 'toxin', 'regen', 'thorns'];
-  const RARITY_WEIGHTS = {
-    combat: { common: 0.6, uncommon: 0.32, rare: 0.08 },
-    elite: { common: 0.35, uncommon: 0.45, rare: 0.2 },
-    boss: { common: 0.15, uncommon: 0.45, rare: 0.4 }
-  };
-  const CARD_PRICE = { common: 45, uncommon: 70, rare: 105 };
   const GEAR_PRICE = { common: 85, uncommon: 115, rare: 145 };
 
   /* ------------------------------------------------------------------ */
@@ -73,7 +63,7 @@
     if (run.combat.log.length > 80) run.combat.log.splice(0, run.combat.log.length - 80);
   }
 
-  /* Optional presentation capture. Callers can pass an array to playCard/endTurn
+  /* Optional presentation capture. Callers can pass an array to useAction/endTurn
    * to receive direct attack events; nothing is persisted or used by the rules. */
   let fxCapture = null;
 
@@ -89,16 +79,6 @@
     fxCapture.events.push(event);
   }
 
-  function newCardInst(run, cardId, upgraded) {
-    return { uid: 'c' + run.nextUid++, id: cardId, upgraded: !!upgraded };
-  }
-
-  function addCardToDeck(run, cardId, upgraded) {
-    const inst = newCardInst(run, cardId, upgraded);
-    run.deck.push(inst);
-    return inst;
-  }
-
   function aliveEnemies(combat) {
     return combat.enemies.filter(function (e) { return e.alive; });
   }
@@ -107,10 +87,6 @@
     const list = aliveEnemies(combat);
     if (!list.length) return null;
     return U.rng.pick(combat.__run, list);
-  }
-
-  function cardView(inst) {
-    return R.cardData(inst.id, inst.upgraded);
   }
 
   /* Run state is threaded through random helpers by assigning a temporary
@@ -142,7 +118,7 @@
     const seed = opts.seed != null ? (opts.seed >>> 0) : ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
 
     const run = {
-      v: 1,
+      v: 2,
       seed: seed,
       rngState: seed || 1,
       classId: classId,
@@ -152,7 +128,6 @@
       hp: 0,
       maxHp: cls.hp + (weapon.maxHp || 0),
       credits: START_CREDITS,
-      deck: [],
       gear: [],
       gearState: {},
       nextUid: 1,
@@ -173,17 +148,11 @@
       completed: false,
       summary: null,
       stats: {
-        roomsCleared: 0, enemiesKilled: 0, cardsPlayed: 0, damageDealt: 0,
+        roomsCleared: 0, enemiesKilled: 0, actionsUsed: 0, damageDealt: 0,
         damageTaken: 0, elites: 0, bosses: 0, actsCleared: 0
       }
     };
     run.hp = run.maxHp;
-
-    for (const cardId in cls.deck) {
-      for (let i = 0; i < cls.deck[cardId]; i++) addCardToDeck(run, cardId, false);
-    }
-    addCardToDeck(run, weapon.card, false);
-    addCardToDeck(run, doctrine.card, false);
 
     generateActMap(run);
     return run;
@@ -404,11 +373,7 @@
       nrg: 0,
       maxNrg: START_NRG,
       statuses: emptyStatuses(),
-      powers: [],
-      drawPile: [],
-      hand: [],
-      discard: [],
-      exhaust: []
+      powers: []
     };
     const combat = {
       kind: kind,
@@ -416,13 +381,12 @@
       player: player,
       enemies: [],
       flags: {
-        firstTurnDraw: 0,
         firstTurnEnergy: 0,
         firstAttackUsed: false,
         attackBonus: 0
       },
       log: [],
-      cardsPlayedThisTurn: 0,
+      actionsThisTurn: 0,
       result: null
     };
 
@@ -445,12 +409,6 @@
       });
     });
 
-    const pile = run.deck.map(function (inst) {
-      return { uid: inst.uid, id: inst.id, upgraded: !!inst.upgraded };
-    });
-    U.rng.shuffle(run, pile);
-    player.drawPile = pile;
-
     run.combat = combat;
     run.phase = 'combat';
     attachRun(run);
@@ -470,8 +428,8 @@
     const weapon = R.weapons[run.weaponId];
     const doctrine = R.doctrines[run.doctrineId];
 
-    if (weapon.firstTurnDraw) c.flags.firstTurnDraw += weapon.firstTurnDraw;
-    if (doctrine.firstTurnDraw) c.flags.firstTurnDraw += doctrine.firstTurnDraw;
+    if (weapon.firstTurnEnergy) c.flags.firstTurnEnergy += weapon.firstTurnEnergy;
+    if (doctrine.firstTurnEnergy) c.flags.firstTurnEnergy += doctrine.firstTurnEnergy;
     if (weapon.startStrength) addStatus(p, 'strength', weapon.startStrength);
     if (doctrine.startStrength) addStatus(p, 'strength', doctrine.startStrength);
     if (doctrine.startBlock) p.block += doctrine.startBlock;
@@ -484,7 +442,6 @@
     for (const gearId of run.gear) {
       const gear = R.gearById[gearId];
       if (!gear) continue;
-      if (gear.firstTurnDraw) c.flags.firstTurnDraw += gear.firstTurnDraw;
       if (gear.firstTurnEnergy) c.flags.firstTurnEnergy += gear.firstTurnEnergy;
       if (gear.startBlock) p.block += gear.startBlock;
       if (gear.startStrength) addStatus(p, 'strength', gear.startStrength);
@@ -509,7 +466,7 @@
     p.nrg = START_NRG + (first ? (c.flags.firstTurnEnergy || 0) : 0);
     c.flags.firstAttackUsed = false;
     c.flags.attackBonus = 0;
-    c.cardsPlayedThisTurn = 0;
+    c.actionsThisTurn = 0;
 
     /* Toxin ticks at the start of the afflicted unit's turn. */
     if (statusOf(p, 'toxin') > 0) {
@@ -525,30 +482,7 @@
     settleCombat(run);
     if (run.phase !== 'combat') return;
 
-    const count = BASE_DRAW + (first ? (c.flags.firstTurnDraw || 0) : 0);
-    drawCards(run, count);
     addLog(run, '— Turn ' + c.turn + ' —');
-  }
-
-  function drawCards(run, count) {
-    const c = run.combat;
-    const p = c.player;
-    let drawn = 0;
-    for (let i = 0; i < count; i++) {
-      if (!p.drawPile.length) {
-        if (!p.discard.length) break;
-        p.drawPile = U.rng.shuffle(run, p.discard);
-        p.discard = [];
-      }
-      const card = p.drawPile.pop();
-      if (p.hand.length >= HAND_CAP) {
-        p.discard.push(card);
-      } else {
-        p.hand.push(card);
-      }
-      drawn++;
-    }
-    return drawn;
   }
 
   /* ------------------------------------------------------------------ */
@@ -741,216 +675,91 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Card resolution                                                     */
+  /* Action resolution                                                   */
   /* ------------------------------------------------------------------ */
-  function conditionMet(run, eff, ctx) {
-    if (!eff.if) return true;
-    const p = run.combat.player;
-    if (eff.if === 'hasBlock') return p.block > 0;
-    if (eff.if === 'targetVulnerable') return !!ctx.target && ctx.target.alive && statusOf(ctx.target, 'vulnerable') > 0;
-    if (eff.if === 'targetDebuffed') return !!ctx.target && ctx.target.alive && hasAnyDebuff(ctx.target);
-    return true;
-  }
-
-  function resolveCard(run, cardDef, cardInst, target) {
-    const c = run.combat;
-    const p = c.player;
-    const ctx = {
-      card: cardDef,
-      cardInst: cardInst,
-      target: target || null,
-      appliedDebuff: false,
-      source: cardDef.name
-    };
-
-    for (const eff of cardDef.effects || []) {
-      if (!conditionMet(run, eff, ctx)) continue;
-      executeCardEffect(run, eff, ctx);
-      if (allDead(c)) break;
-    }
-
-    const cls = R.classes[run.classId];
-    if (cls.siphonBlock && ctx.appliedDebuff) gainBlock(run, cls.siphonBlock);
-    return ctx;
-  }
-
   function allDead(c) {
     return c.enemies.every(function (e) { return !e.alive; });
   }
 
-  function executeCardEffect(run, eff, ctx) {
-    const c = run.combat;
-    const p = c.player;
-    switch (eff.op) {
-      case 'dmg': {
-        let mode = eff.target;
-        if (!mode) mode = ctx.card.target === 'all' ? 'all' : 'enemy';
-        let targets;
-        if (mode === 'all') targets = aliveEnemies(c);
-        else if (mode === 'random') {
-          const t = randomAliveEnemy(c);
-          targets = t ? [t] : [];
-        } else {
-          targets = ctx.target && ctx.target.alive ? [ctx.target] : [];
-        }
-        if (!targets.length) break;
-        const hits = eff.hits || 1;
-        let bonus = 0;
-        if (ctx.card.type === 'attack' && c.flags.attackBonus > 0) {
-          bonus = c.flags.attackBonus;
-          c.flags.attackBonus = 0;
-        }
-        for (let h = 0; h < hits; h++) {
-          for (const t of targets) {
-            if (!t.alive) continue;
-            damageEnemy(run, t, eff.value, { isAttack: ctx.card.type === 'attack', bonus: bonus });
-            bonus = 0;
-          }
-        }
-        break;
-      }
-      case 'block':
-        gainBlock(run, eff.value);
-        break;
-      case 'apply': {
-        const mode = eff.target || 'enemy';
-        if (mode === 'self') {
-          addStatus(p, eff.status, eff.value);
-        } else {
-          const targets = mode === 'all' ? aliveEnemies(c) : (ctx.target && ctx.target.alive ? [ctx.target] : []);
-          targets.forEach(function (t) {
-            if (!t.alive) return;
-            addStatus(t, eff.status, eff.value);
-            if (isDebuff(eff.status)) ctx.appliedDebuff = true;
-          });
-        }
-        break;
-      }
-      case 'draw':
-        drawCards(run, eff.value);
-        break;
-      case 'energy':
-        p.nrg += eff.value;
-        break;
-      case 'heal': {
-        const healed = healPlayer(run, eff.value);
-        if (healed > 0) addLog(run, 'You heal ' + healed + ' HP.');
-        break;
-      }
-      case 'power':
-        addPower(c, eff.id, eff.value);
-        break;
-      case 'doubleStatus': {
-        const mode = eff.target || 'all';
-        const targets = mode === 'all' ? aliveEnemies(c) : (ctx.target && ctx.target.alive ? [ctx.target] : []);
-        targets.forEach(function (t) {
-          const v = statusOf(t, eff.status);
-          if (v > 0) addStatus(t, eff.status, v);
-        });
-        break;
-      }
-      case 'doubleBlock':
-        p.block *= 2;
-        break;
-      case 'addCard': {
-        const count = eff.count || 1;
-        for (let i = 0; i < count; i++) {
-          const inst = newCardInst(run, eff.cardId, eff.upgraded);
-          if (eff.to === 'hand') {
-            if (p.hand.length < HAND_CAP) p.hand.push(inst);
-            else p.discard.push(inst);
-          } else if (eff.to === 'draw') {
-            p.drawPile.push(inst);
-          } else if (eff.to === 'exhaust') {
-            p.exhaust.push(inst);
-          } else {
-            p.discard.push(inst);
-          }
-        }
-        break;
-      }
-      default:
-        throw new Error('Unknown card effect: ' + eff.op);
+  function actionOutcomeDamage(action, outcome) {
+    outcome = outcome || {};
+    if (action.id === 'ball') return outcome.bounced ? [1, 1] : [1];
+    if (action.id === 'sword') return [outcome.perfect ? 2 : 1];
+    if (action.id === 'other') {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(outcome.percent) || 0)));
+      if (pct >= 100) return [3];
+      if (pct >= 75) return [2];
+      if (pct >= 25) return [1];
+      return [0];
     }
+    return [];
   }
+  E.actionOutcomeDamage = actionOutcomeDamage;
 
-  E.canPlayCard = function (run, uid) {
-    if (run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
-    const inst = run.combat.player.hand.find(function (x) { return x.uid === uid; });
-    if (!inst) return { ok: false, error: 'Card not in hand.' };
-    const def = cardView(inst);
-    if (def.unplayable) return { ok: false, error: 'Unplayable.' };
-    if (run.combat.player.nrg < (def.cost || 0)) return { ok: false, error: 'Not enough NRG.' };
+  E.canUseAction = function (run, actionId) {
+    if (!run || run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
+    const action = R.actions && R.actions[actionId];
+    if (!action) return { ok: false, error: 'Unknown action.' };
+    if (run.combat.player.nrg < (action.cost || 0)) return { ok: false, error: 'Not enough NRG.' };
+    if (action.target === 'enemy' && !aliveEnemies(run.combat).length) return { ok: false, error: 'There are no targets.' };
     return { ok: true };
   };
 
-  E.playCard = function (run, handUid, targetUid, fxEvents) {
-    if (run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
+  E.useAction = function (run, actionId, targetUid, outcome, fxEvents) {
+    if (!run || run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
+    const action = R.actions && R.actions[actionId];
+    if (!action) return { ok: false, error: 'Unknown action.' };
     const c = run.combat;
     const p = c.player;
-    const inst = p.hand.find(function (x) { return x.uid === handUid; });
-    if (!inst) return { ok: false, error: 'That card is not in your hand.' };
-    const def = cardView(inst);
-    if (def.unplayable) return { ok: false, error: 'That card cannot be played.' };
-    const cost = def.cost || 0;
-    if (p.nrg < cost) return { ok: false, error: 'Not enough NRG.' };
+    if (p.nrg < (action.cost || 0)) return { ok: false, error: 'Not enough NRG.' };
 
     let target = null;
-    if (def.target === 'enemy') {
+    if (action.target === 'enemy') {
       const alive = aliveEnemies(c);
       if (targetUid) target = alive.find(function (e) { return e.uid === targetUid; }) || null;
       if (!target && alive.length === 1) target = alive[0];
       if (!target) return { ok: false, error: 'Choose a target.' };
     }
 
-    p.hand = p.hand.filter(function (x) { return x.uid !== handUid; });
-    p.nrg -= cost;
-    run.stats.cardsPlayed += 1;
-    c.cardsPlayedThisTurn += 1;
-    addLog(run, 'You play ' + def.name + (inst.upgraded ? '+' : '') + '.');
+    p.nrg -= action.cost || 0;
+    run.stats.actionsUsed += 1;
+    c.actionsThisTurn += 1;
+    addLog(run, 'You use ' + action.name + '.');
 
     const prevFxCapture = fxCapture;
     if (Array.isArray(fxEvents)) fxCapture = { events: fxEvents, seq: 0, group: 0 };
     attachRun(run);
+    let hpLost = 0;
+    let hitCount = 0;
     try {
-      if (fxCapture && def.type === 'attack') fxBeginGroup();
-      if (def.type === 'attack') {
-        if (!c.flags.firstAttackUsed) {
-          c.flags.firstAttackUsed = true;
-          const cls = R.classes[run.classId];
-          if (cls.firstAttackBonus) c.flags.attackBonus = cls.firstAttackBonus;
-        }
+      if (fxCapture) fxBeginGroup();
+      if (!c.flags.firstAttackUsed) {
+        c.flags.firstAttackUsed = true;
+        const cls = R.classes[run.classId];
+        if (cls.firstAttackBonus) c.flags.attackBonus = cls.firstAttackBonus;
       }
 
-      resolveCard(run, def, inst, target);
-
-      if (def.type === 'attack') {
-        const shadow = getPower(c, 'shadowStep');
-        if (shadow) gainBlock(run, shadow.value);
-        const cuts = getPower(c, 'cuts');
-        if (cuts) {
-          const t = randomAliveEnemy(c);
-          if (t) {
-            damageEnemy(run, t, cuts.value, { isAttack: false, source: 'Thousand Cuts' });
-            addLog(run, 'Thousand Cuts deals ' + cuts.value + ' to ' + t.name + '.');
-          }
-        }
+      const damages = actionOutcomeDamage(action, outcome);
+      let bonus = c.flags.attackBonus;
+      c.flags.attackBonus = 0;
+      for (const dmg of damages) {
+        if (!target || !target.alive) break;
+        if (dmg <= 0) continue;
+        hitCount += 1;
+        hpLost += damageEnemy(run, target, dmg, { isAttack: true, bonus: bonus });
+        bonus = 0;
       }
 
-      if (def.type === 'power') {
-        /* Power cards are removed from play; their effects are registered in powers. */
-      } else if (def.exhaust) {
-        p.exhaust.push(inst);
-      } else {
-        p.discard.push(inst);
-      }
+      const cls = R.classes[run.classId];
+      if (cls.siphonBlock && hpLost > 0) gainBlock(run, cls.siphonBlock);
 
+      if (hpLost <= 0) addLog(run, action.name + ' does no damage.');
       settleCombat(run);
     } finally {
       detachRun(run);
       fxCapture = prevFxCapture;
     }
-    return { ok: true };
+    return { ok: true, damage: hpLost, hits: hitCount };
   };
 
   /* ------------------------------------------------------------------ */
@@ -1033,8 +842,6 @@
         p.statuses.regen -= 1;
       }
       decayTurnStatuses(p);
-      p.hand.forEach(function (card) { p.discard.push(card); });
-      p.hand = [];
       settleCombat(run);
       if (run.phase !== 'combat') return { ok: true };
 
@@ -1136,21 +943,6 @@
     const intel = kind === 'boss' ? 5 : kind === 'elite' ? 2 : 1;
     run.intelEarned += intel;
 
-    const weights = kind === 'boss' ? RARITY_WEIGHTS.boss : kind === 'elite' ? RARITY_WEIGHTS.elite : RARITY_WEIGHTS.combat;
-    const cardCount = 3 + (hasGear(run, 'manual') ? 1 : 0);
-    const cards = [];
-    const chosenIds = [];
-    let attempt = 0;
-    while (cards.length < cardCount && attempt < 80) {
-      attempt++;
-      const rarity = pickRarity(run, weights);
-      let pool = R.cardPool(run.classId, { rarity: rarity }).filter(function (id) { return chosenIds.indexOf(id) === -1; });
-      if (!pool.length) continue;
-      const id = U.rng.pick(run, pool);
-      cards.push(id);
-      chosenIds.push(id);
-    }
-
     let gears = [];
     if (kind === 'elite' || kind === 'boss') {
       const count = kind === 'boss' ? 3 : 2;
@@ -1163,7 +955,6 @@
       kind: kind,
       credits: credits,
       intel: intel,
-      cards: cards,
       gears: gears,
       turns: c.turn
     };
@@ -1173,17 +964,12 @@
     choices = choices || {};
     if (run.phase !== 'reward' || !run.rewards) return { ok: false, error: 'No rewards to claim.' };
     const rew = run.rewards;
-    let addedCard = null;
-    if (choices.cardId) {
-      if (rew.cards.indexOf(choices.cardId) === -1) return { ok: false, error: 'That card is not on offer.' };
-      addedCard = addCardToDeck(run, choices.cardId, false);
-    }
     if (choices.gearId) {
       if (rew.gears.indexOf(choices.gearId) === -1) return { ok: false, error: 'That gear is not on offer.' };
       if (!hasGear(run, choices.gearId)) run.gear.push(choices.gearId);
     }
     advanceAfterNode(run);
-    return { ok: true, addedCard: addedCard };
+    return { ok: true };
   };
 
   /* ------------------------------------------------------------------ */
@@ -1221,23 +1007,7 @@
   }
 
   function generateShop(run) {
-    const pool = R.cardPool(run.classId);
-    const picked = [];
     const weights = { common: 5, uncommon: 3, rare: 1 };
-    let guard = 0;
-    while (picked.length < 4 && guard < 80) {
-      guard++;
-      const rarity = pickRarity(run, weights);
-      const options = pool.filter(function (id) {
-        return R.cards[id].rarity === rarity && picked.indexOf(id) === -1;
-      });
-      if (!options.length) continue;
-      picked.push(U.rng.pick(run, options));
-    }
-    const cards = picked.map(function (id) {
-      return { cardId: id, price: priceFor(run, CARD_PRICE[R.cards[id].rarity]), sold: false };
-    });
-
     let gear = null;
     const unowned = R.gear.filter(function (g) { return !hasGear(run, g.id); });
     if (unowned.length) {
@@ -1249,26 +1019,12 @@
     }
 
     return {
-      cards: cards,
       gear: gear,
       services: {
-        heal: { price: priceFor(run, 35), used: false },
-        remove: { price: priceFor(run, 50), used: false },
-        upgrade: { price: priceFor(run, 60), used: false }
+        heal: { price: priceFor(run, 35), used: false }
       }
     };
   }
-
-  E.shopBuyCard = function (run, index) {
-    if (run.phase !== 'shop' || !run.shop) return { ok: false, error: 'No shop.' };
-    const item = run.shop.cards[index];
-    if (!item || item.sold) return { ok: false, error: 'Already sold.' };
-    if (run.credits < item.price) return { ok: false, error: 'Not enough CRED.' };
-    run.credits -= item.price;
-    item.sold = true;
-    addCardToDeck(run, item.cardId, false);
-    return { ok: true };
-  };
 
   E.shopBuyGear = function (run) {
     if (run.phase !== 'shop' || !run.shop) return { ok: false, error: 'No shop.' };
@@ -1294,35 +1050,6 @@
     return { ok: true };
   };
 
-  E.shopBuyRemove = function (run, uid) {
-    if (run.phase !== 'shop' || !run.shop) return { ok: false, error: 'No shop.' };
-    const svc = run.shop.services.remove;
-    if (svc.used) return { ok: false, error: 'Already used.' };
-    if (run.credits < svc.price) return { ok: false, error: 'Not enough CRED.' };
-    if (run.deck.length <= 1) return { ok: false, error: 'You cannot remove your last card.' };
-    const idx = run.deck.findIndex(function (c) { return c.uid === uid; });
-    if (idx === -1) return { ok: false, error: 'Card not found.' };
-    run.credits -= svc.price;
-    svc.used = true;
-    run.deck.splice(idx, 1);
-    return { ok: true };
-  };
-
-  E.shopBuyUpgrade = function (run, uid) {
-    if (run.phase !== 'shop' || !run.shop) return { ok: false, error: 'No shop.' };
-    const svc = run.shop.services.upgrade;
-    if (svc.used) return { ok: false, error: 'Already used.' };
-    if (run.credits < svc.price) return { ok: false, error: 'Not enough CRED.' };
-    const card = run.deck.find(function (c) { return c.uid === uid; });
-    if (!card) return { ok: false, error: 'Card not found.' };
-    if (card.upgraded) return { ok: false, error: 'Already upgraded.' };
-    if (!R.hasPlus(card.id)) return { ok: false, error: 'That card cannot be upgraded.' };
-    run.credits -= svc.price;
-    svc.used = true;
-    card.upgraded = true;
-    return { ok: true };
-  };
-
   E.leaveShop = function (run) {
     if (run.phase !== 'shop') return { ok: false, error: 'No shop.' };
     advanceAfterNode(run);
@@ -1341,17 +1068,6 @@
     return { ok: true };
   };
 
-  E.restUpgrade = function (run, uid) {
-    if (run.phase !== 'rest') return { ok: false, error: 'Not at a safehouse.' };
-    const card = run.deck.find(function (c) { return c.uid === uid; });
-    if (!card) return { ok: false, error: 'Card not found.' };
-    if (card.upgraded) return { ok: false, error: 'Already upgraded.' };
-    if (!R.hasPlus(card.id)) return { ok: false, error: 'That card cannot be upgraded.' };
-    card.upgraded = true;
-    advanceAfterNode(run);
-    return { ok: true };
-  };
-
   E.restSkip = function (run) {
     if (run.phase !== 'rest') return { ok: false, error: 'Not at a safehouse.' };
     advanceAfterNode(run);
@@ -1361,14 +1077,6 @@
   /* ------------------------------------------------------------------ */
   /* Events                                                              */
   /* ------------------------------------------------------------------ */
-  function addRandomCardByRarity(run, rarity) {
-    const pool = R.cardPool(run.classId, { rarity: rarity });
-    if (!pool.length) return null;
-    const id = U.rng.pick(run, pool);
-    addCardToDeck(run, id, false);
-    return id;
-  }
-
   function addRandomGear(run) {
     const pool = R.gear.filter(function (g) { return !hasGear(run, g.id); });
     if (!pool.length) return null;
@@ -1395,26 +1103,12 @@
         run.maxHp += eff.value;
         run.hp = Math.min(run.maxHp, run.hp + eff.value);
         lines.push('Max HP +' + eff.value + '.');
-      } else if (eff.op === 'addRandomCard') {
-        for (let i = 0; i < (eff.count || 1); i++) {
-          const id = addRandomCardByRarity(run, eff.rarity);
-          if (id) lines.push('Added ' + R.cards[id].name + ' to your deck.');
-          else lines.push('There was nothing usable.');
-        }
       } else if (eff.op === 'addRandomGear') {
         for (let i = 0; i < (eff.count || 1); i++) {
           const g = addRandomGear(run);
           if (g) lines.push('Acquired ' + g.name + '.');
           else lines.push('You find only scrap.');
         }
-      } else if (eff.op === 'upgradeRandom') {
-        const pool = U.rng.shuffle(run, run.deck.filter(function (c) { return !c.upgraded && R.hasPlus(c.id); }));
-        const picked = pool.slice(0, eff.count || 1);
-        picked.forEach(function (c) {
-          c.upgraded = true;
-          lines.push('Upgraded ' + R.cards[c.id].name + ' +.');
-        });
-        if (!picked.length) lines.push('Nothing could be improved.');
       } else {
         throw new Error('Unknown event effect: ' + eff.op);
       }
@@ -1485,7 +1179,7 @@
       actsCleared: run.stats.actsCleared,
       roomsCleared: run.stats.roomsCleared,
       enemiesKilled: run.stats.enemiesKilled,
-      cardsPlayed: run.stats.cardsPlayed,
+      actionsUsed: run.stats.actionsUsed,
       damageDealt: run.stats.damageDealt,
       damageTaken: run.stats.damageTaken,
       intel: run.intelEarned,
@@ -1526,12 +1220,7 @@
     return out;
   };
 
-  E.getCardView = function (inst) {
-    return cardView(inst);
-  };
-
   E.emptyStatuses = emptyStatuses;
-  E.addCardToDeck = addCardToDeck;
   E.startCombat = startCombat;
   E.generateShop = generateShop;
   E.advanceAfterNode = advanceAfterNode;

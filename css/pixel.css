@@ -1,6 +1,6 @@
 /* RECON — bright pixel-adventure skin.
- * Loaded after style.css; it repaints the shell and adds the blocky HUD.
- * Game logic, data and saves are unchanged.
+ * Loaded after style.css; it repaints the shell and adds the blocky HUD,
+ * cardless action palette, action-command bars, and hero weapon poses.
  */
 :root {
   --ink: #2d2431;
@@ -2734,3 +2734,373 @@ kbd {
 
 
 
+
+/* ---------- Cardless action palette (run HUD, top-left) ---------- */
+.action-panel {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 60;
+  display: grid;
+  grid-template-columns: repeat(2, 74px);
+  gap: 2px 4px;
+  width: max-content;
+  padding: 8px 10px 10px;
+  background-color: #3f4149;
+  background-image: repeating-conic-gradient(#4d5059 0% 25%, #34363e 0% 50%);
+  background-size: 20px 20px;
+  border: 3px solid var(--white);
+  outline: 3px solid var(--ink);
+  border-radius: 7px;
+  box-shadow: 0 6px 0 var(--ink), 0 0 0 7px rgba(45, 36, 49, 0.16);
+}
+.action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  width: 74px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fffdf0;
+  font-family: var(--font-body);
+  cursor: pointer;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.action-btn-label {
+  display: block;
+  max-width: 100%;
+  color: #fffdf0;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink), 1px 1px 0 var(--ink);
+  white-space: nowrap;
+}
+.action-btn-token {
+  position: relative;
+  display: block;
+  width: 58px;
+  height: 64px;
+  filter: drop-shadow(0 3px 0 rgba(24, 18, 30, 0.45));
+  transition: transform 100ms ease, filter 100ms ease;
+}
+.action-btn-token svg { display: block; width: 100%; height: 100%; }
+.action-cost {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--yellow);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 2px rgba(255, 253, 241, 0.75);
+}
+.action-btn:hover:not(:disabled) .action-btn-token { transform: translateY(-2px); filter: drop-shadow(0 5px 0 rgba(24, 18, 30, 0.45)) brightness(1.07); }
+.action-btn:hover:not(:disabled) .action-btn-label { color: #ffe27a; }
+.action-btn:active:not(:disabled) .action-btn-token { transform: translateY(1px); }
+.action-btn:focus-visible { outline: 2px solid #ffe27a; outline-offset: 3px; border-radius: 4px; }
+.action-btn.is-selected .action-btn-token { filter: drop-shadow(0 0 7px #ffef8f) drop-shadow(0 4px 0 rgba(24, 18, 30, 0.45)) brightness(1.1); }
+.action-btn.is-selected .action-btn-label { color: #ffe27a; }
+.action-btn.is-unavailable { cursor: default; opacity: 0.55; filter: saturate(0.5); }
+.action-btn.is-unavailable .action-btn-token { transition: none; }
+.action-btn.is-empty .action-cost { display: none; }
+
+/* The hand tray is gone; keep a single centered hint under the stage. */
+.combat-hint-area {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+}
+
+/* ---------- Hero action poses + held props ---------- */
+.hero-art { position: relative; }
+.hero-art.action-throw svg { animation: hero-action-throw 420ms ease-out !important; }
+.hero-art.action-catch svg { animation: hero-action-catch 360ms ease-out !important; }
+.hero-art.action-aim svg { animation: hero-action-aim 520ms ease-out forwards !important; }
+.hero-art.action-sword-ready svg { animation: hero-action-sword-ready 220ms ease-out forwards !important; }
+.hero-art.action-strike svg { animation: hero-action-strike 300ms ease-out !important; }
+@keyframes hero-action-throw {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(-3px) rotate(-7deg); }
+  70% { transform: translateY(0) rotate(5deg); }
+}
+@keyframes hero-action-catch {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  30% { transform: translateY(-4px) rotate(5deg) scale(1.015); }
+  60% { transform: translateY(1px) rotate(-4deg) scale(0.99); }
+}
+@keyframes hero-action-aim {
+  0% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(5px) rotate(-2deg); }
+  70% { transform: translateY(-3px) rotate(5deg); }
+  100% { transform: translateY(-2px) rotate(-5deg); }
+}
+@keyframes hero-action-sword-ready {
+  0% { transform: translateY(0) rotate(0deg) scale(1); }
+  100% { transform: translateY(2px) rotate(2deg) scale(0.99); }
+}
+@keyframes hero-action-strike {
+  0% { transform: translateY(0) rotate(0deg); }
+  45% { transform: translateY(-4px) rotate(-8deg); }
+  100% { transform: translateY(2px) rotate(7deg); }
+}
+.hero-prop {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 0 rgba(45, 36, 49, 0.35));
+  transform-origin: 50% 86%;
+}
+.hero-prop svg { display: block; width: 100%; height: 100%; }
+.hero-sword-prop {
+  right: -7%;
+  bottom: 24%;
+  height: 78%;
+  aspect-ratio: 64 / 160;
+  transform: rotate(24deg);
+  animation: prop-pop 220ms ease-out both;
+}
+.hero-sword-prop.is-swinging { animation: sword-swing 300ms ease-out both; }
+.hero-dynamite-prop {
+  right: -3%;
+  bottom: 48%;
+  height: 48%;
+  aspect-ratio: 1;
+  transform-origin: 55% 70%;
+}
+@keyframes prop-pop {
+  0% { opacity: 0; transform: translateY(16px) rotate(42deg) scale(0.8); }
+  100% { opacity: 1; transform: translateY(0) rotate(24deg) scale(1); }
+}
+@keyframes sword-swing {
+  0% { transform: rotate(24deg) translateY(0); }
+  55% { transform: rotate(-66deg) translateY(-6px); }
+  100% { transform: rotate(74deg) translateY(3px); }
+}
+
+/* ---------- Fixed-position action FX / command panels ---------- */
+.action-fx-layer { position: fixed; inset: 0; z-index: 75; pointer-events: none; overflow: hidden; }
+.fx-ball {
+  position: fixed;
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0 18%, #e3b4ff 19% 44%, #8f39c3 45% 72%, #5e1d88 73%);
+  box-shadow: 0 3px 0 rgba(45, 36, 49, 0.35), inset -3px -4px 0 rgba(45, 36, 49, 0.15);
+  will-change: transform;
+}
+.fx-dynamite {
+  position: fixed;
+  width: 58px;
+  height: 58px;
+  will-change: transform;
+}
+.fx-dynamite svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 4px 0 rgba(45, 36, 49, 0.3)); }
+.fx-boom {
+  position: fixed;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff4b8;
+  box-shadow: 0 0 0 8px #ffd24a, 0 0 0 17px rgba(255, 102, 74, 0.92), 0 0 0 27px rgba(255, 226, 122, 0.55), 0 0 0 40px rgba(255, 102, 74, 0.12);
+  animation: fx-boom 480ms ease-out forwards;
+  will-change: transform, opacity;
+}
+@keyframes fx-boom {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; }
+  55% { transform: translate(-50%, -50%) scale(1.1); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(1.75); opacity: 0; }
+}
+.action-command {
+  position: fixed;
+  z-index: 6;
+  padding: 8px 10px 9px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fffaf0 0%, #ffe6b8 100%);
+  color: var(--ink);
+  box-shadow: 0 0 0 3px var(--white), 0 6px 0 3px var(--shadow-ink);
+  pointer-events: none;
+}
+.command-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.command-title b {
+  display: inline-block;
+  padding: 2px 5px 1px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--yellow);
+  font-family: var(--font-display);
+  font-size: 7px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.command-title span { color: var(--ink); }
+.command-title em { margin-left: auto; color: var(--ink);font-family: var(--font-display); font-size: 8px; font-style: normal; line-height: 1.4; }
+.command-bar {
+  position: relative;
+  width: 100%;
+  height: 28px;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 5px;
+  background: #f7edcf;
+  box-shadow: inset 0 2px 0 rgba(45, 36, 49, 0.12);
+}
+.command-green {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(45deg, #3e9e48 0 6px, #58c15d 6px 12px);
+  border-left: 2px solid var(--ink);
+  border-right: 2px solid var(--ink);
+}
+.command-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  transform: translateX(-50%);
+  background: #ffe15d;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px var(--white);
+  z-index: 2;
+}
+.command-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  background: linear-gradient(90deg, #ffd45c, #ff9c2f);
+  transition: width 70ms linear;
+  z-index: 1;
+}
+.command-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(45, 36, 49, 0.6);
+  z-index: 2;
+}
+.command-tick b {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 2px;
+  background: rgba(255, 253, 241, 0.82);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.dynamite-command .command-tick:last-of-type b { left: auto; right: 0; transform: none; }
+.dynamite-command .command-tick:last-of-type { width: 3px; }
+.command-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+}
+.command-percent { font-family: var(--font-display); font-size: 8px; line-height: 1.4; }
+.command-readout .fineprint { color: var(--ink-soft); font-size: 11px; line-height: 1.2; }
+.command-bar + .command-readout { margin-top: 3px; }
+.dynamite-command.tier-two .command-fill { background: linear-gradient(90deg, #ffbd35, #ff7127); }
+.dynamite-command.tier-three .command-fill { background: linear-gradient(90deg, #ffd24a, #ff4c3d); }
+.action-command.is-holding .command-bar { box-shadow: inset 0 0 0 2px #55d65c; }
+html.action-lock, html.action-lock body { touch-action: none; user-select: none; -webkit-user-select: none; }
+
+/* Action chips in the loadout summary. */
+.loadout-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.loadout-action-chip {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 8px 3px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  background: #f3ead4;
+  color: var(--ink);
+  line-height: 1.1;
+}
+.loadout-action-chip b { font-family: var(--font-body); font-size: 13px; }
+.loadout-action-chip em { color: var(--ink-mute); font-family: var(--font-body); font-size: 11px; font-style: normal; line-height: 1.1; }
+.loadout-action-chip.tone-purple { background: #e4c5fb; }
+.loadout-action-chip.tone-magenta { background: #ffc3dc; }
+.loadout-action-chip.tone-orange { background: #ffe08c; }
+.loadout-action-chip.tone-cyan { background: #bdefff; }
+
+/* Keep the new hint tidy on small screens. */
+/* Run screens keep their headings below the new top-left action palette. */
+.run-screen .run-body:not(.combat-screen) { padding-top: 212px; }
+@media (max-width: 1360px), (max-height: 880px) {
+  .run-screen .run-body:not(.combat-screen) { padding-top: 204px; }
+}
+@media (max-width: 760px) {
+  .run-screen .run-body:not(.combat-screen) { padding-top: 176px; }
+  .action-panel {
+    top: 8px;
+    left: 8px;
+    grid-template-columns: repeat(2, 58px);
+    gap: 2px 3px;
+    padding: 5px 6px 7px;
+    background-size: 16px 16px;
+    border-width: 2px;
+    outline-width: 2px;
+    box-shadow: 0 4px 0 var(--ink), 0 0 0 4px rgba(45, 36, 49, 0.16);
+  }
+  .action-btn { width: 58px; }
+  .action-btn-label { font-size: 11px; text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
+  .action-btn-token { width: 46px; height: 51px; }
+  .action-cost { min-width: 16px; height: 16px; font-size: 10px; }
+  .combat-hint-area { align-items: stretch; }
+  .action-command { padding: 6px 7px 7px; border-width: 2px; }
+  .command-title { font-size: 12px; gap: 5px; }
+  .command-bar { height: 24px; border-width: 2px; }
+  .command-title b { font-size: 6px; }
+  .command-title em { font-size: 7px; }
+}
+@media (max-width: 480px) {
+  .run-screen .run-body:not(.combat-screen) { padding-top: 164px; }
+  .action-panel { grid-template-columns: repeat(2, 52px); padding: 4px 5px 6px; }
+  .action-btn { width: 52px; }
+  .action-btn-label { font-size: 10px; }
+  .action-btn-token { width: 42px; height: 47px; }
+  .action-btn.is-empty .action-btn-token,
+  .action-btn.is-unavailable .action-btn-token { opacity: 0.9; }
+  .command-title span { display: none; }
+  .command-title em { display: block; }
+}
