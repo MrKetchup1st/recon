@@ -6,7 +6,7 @@
 
 **A bright, blocky roguelike of infiltration, intel, and timed actions.**
 
-RECON is a free, single-player browser roguelike action game with a pixel-RPG look. Pick a class, a weapon, and a doctrine, then fight through three acts of turn-based combat against the filtered roster of the [Block Tales Enemy Index](https://block-tales.fandom.com/wiki/Enemy_Index) using three cardless, timing-based actions: Ball, Sword and Dynamite.
+RECON is a free, single-player browser roguelike action game with a pixel-RPG look. Pick a class, a weapon, and a doctrine, then fight through three acts of turn-based combat against the filtered roster of the [Block Tales Enemy Index](https://block-tales.fandom.com/wiki/Enemy_Index) using the cardless action palette: Sword and Dynamite (Other), plus Ball or Wraith's Launcher, and Cipher's Defense Down in the Strategies slot.
 
 It is a fan-made game inspired by the class / weapon structure of [RENPŌ on Roblox](https://www.roblox.com/games/128197406771552/RENP) and the enemies of Block Tales. Enemy names and HP values come from the Enemy Index; the sprites, attack patterns, terrain, action mechanics, UI and code are original to this project. The player uses a reference avatar supplied by the project owner. RECON is not affiliated with or endorsed by the creators of RENPŌ or Block Tales.
 
@@ -43,15 +43,15 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 
 ## What's inside
 
-- **4 classes** — Vanguard, Ghost, Cipher, and Wraith. Vanguard and Ghost are available immediately; Cipher and Wraith are unlocked with INTEL earned across runs.
+- **4 classes** — Vanguard (Defense 1), Ghost (first hit each fight +2), Cipher (Defense Down in Strategies), and Wraith (Launcher replaces Ball). Vanguard and Ghost are available immediately; Cipher and Wraith are unlocked with INTEL earned across runs.
 - **3 weapons and 3 doctrines** — each adds a permanent passive bonus, such as extra first-turn NRG, starting Strength, starting Block, or extra max HP.
-- **Three cardless actions** — Ball, Sword and Dynamite (shown as **Other**) are always available in combat from the top-left action palette. There are no decks, hands, draw piles, card rewards, or card shops. **Strategies** is present but empty for now.
+- **Class kits and cardless actions** — every operative gets Sword and Dynamite (shown as **Other**) from the top-left palette. The first slot is Ball, or Wraith's Launcher; Cipher's Strategies slot holds Defense Down. There are no decks, hands, draw piles, card rewards, or card shops. See [Class kits](#class-kits).
 - **115 Block Tales enemies** — 85 regular enemies, 13 elites and 17 bosses. Every enemy over 20 HP is a boss, and all 17 bosses have a second phase that changes their attack pattern and buffs them. Enemies over 51 HP are excluded. See [Enemy roster](#enemy-roster).
 - **11 gear items** — passive run-long effects such as extra first-turn NRG, Thorns, a starting frag grenade, or a once-per-run Emergency Beacon.
 - **7 events** — branching choices with CRED, healing, extra max HP and gear.
 - **Three-act runs** — two route choices per sector, elite fights, safehouses, Black Markets, and a boss at the end of every act drawn from the act's boss pool.
 - **Pixel-RPG presentation** — a low-resolution retro forest backdrop with dither-banded sky and rounded tree canopies, the classic upright noob avatar (yellow skin, red shirt, blue legs) shared by every operative, original side-view sprites for every enemy, a top-left category action palette, chunky checkered HUD panels, and pixel fonts throughout.
-- **Action commands** — Ball is a one-second throw with a timed bounce and catch-and-rethrow animation; Sword walks in and asks you to hold left click, then release in the green area; Dynamite picks up, aims, and fills a 2-second spam-click bar. Base damage is 1 for a plain Ball, 1 extra for a bounce, 1 or 2 for Sword, and 1 / 2 / 3 for Dynamite at 25% / 75% / 100%.
+- **Action commands** — Ball is a one-second throw with a timed bounce and catch-and-rethrow animation; Sword walks in and asks you to hold left click, then release in the green area; Dynamite picks up, aims, and fills a 2-second spam-click bar; Wraith's Launcher shoulders a rocket launcher, locks a reticle and fires a rocket with splash at the nearest enemies on both sides; Cipher's Strategies button runs a Defense Down scan. Base damage is 1 for a plain Ball, 1 extra for a bounce, 1 or 2 for Sword, 1 / 2 / 3 for Dynamite at 25% / 75% / 100%, and 2 + 1/1 for the Launcher.
 - **Enemy attacks** — hostiles walk toward their target with a stepping animation, stop in front, wait one second, then their hits land with damage numbers and HP / Block changes.
 - **Idle animations** — operatives and enemies sway, breathe, hover, pant and settle while they wait; each enemy archetype has its own idle motion.
 - **Meta progression** — INTEL is banked at the end of a run (win or lose) and spent to unlock classes. Unlocks persist locally.
@@ -75,23 +75,44 @@ Boss pools:
 
 Ignored because they are over 51 HP: Mutant (100), Supreme Mosquito (60), The Ancients (60), Frostmaw (80), Finn McCool (100) and Opticus the Magnificent (600). Entries that are not among the Enemy Index's 121 entries — for example Devious Dude, Shedletsky, Tutorial Terry, Test Dummy and Call allies — are not part of this roster.
 
-Enemy HP is exact and is no longer multiplied by an act scalar. All 115 enemies and all 17 bosses appear in the encounter tables; the old RECON enemy IDs were removed.
+Enemy HP is exact and is no longer multiplied by an act scalar. All 115 enemies and all 17 bosses appear in the encounter tables; the old RECON enemy IDs were removed. Some normal encounters now field three enemies, so the Launcher can hit a target with a living enemy on either side.
+
+## Class kits
+
+The original Bulwark/Predator/Scan/Siphon passives were replaced by these class abilities. Weapons, doctrines and gear still add their own bonuses.
+
+| Class | HP | Class ability |
+| --- | --- | --- |
+| **Vanguard** | 80 | **Bulwark — Defense 1.** Every enemy attack hit deals 1 less damage (minimum 0). Defense applies to attack hits, not Burn/Toxin ticks. |
+| **Ghost** | 72 | **Predator — first hit +2.** The first damaging hit of each fight deals +2 damage. It applies once per fight, not each turn or to every hit of a multi-hit action. |
+| **Cipher** | 58 | **Defense Down.** Cipher's **Strategies** button spends 1 NRG to apply Defense Down to all living enemies for 2 turns. Each hit against an affected enemy deals +1 damage. The status drops by 1 at the end of that enemy's turn. |
+| **Wraith** | 64 | **Launcher.** The Ball action is replaced by the Launcher (1 NRG). It deals 2 damage to the chosen target and 1 splash damage to the nearest living enemy on each side. The rocket fires immediately rather than using a click-timing command. |
+
+All four abilities are implemented in the pure engine and covered by tests. The Strategies slot stays empty on Vanguard, Ghost and Wraith.
+
+<p align="center">
+  <img src="docs/screenshots/launcher.webp" alt="Wraith aiming a shoulder-mounted rocket launcher at Mummy, with F'Ella and Skeleton as the two flanking splash targets" width="49%">
+  <img src="docs/screenshots/cipher.webp" alt="Cipher's Strategies ability has applied Defense Down to F'Ella, Mummy and Skeleton" width="49%">
+</p>
 
 ## How a run works
 
-1. **Build your loadout.** Class sets HP and a passive. Weapon and doctrine add permanent combat-start bonuses. Every operative deploys with the same three timed actions.
+1. **Build your loadout.** Class sets HP and a unique class ability. Weapon and doctrine add permanent combat-start bonuses. Every operative can use Sword and Dynamite; Wraith replaces Ball with the Launcher, and Cipher adds Defense Down to Strategies.
 2. **Choose a route.** Each act is seven sectors of two routes plus a boss. Elite rooms are dangerous but guarantee a gear choice. Safehouses heal or let you move on. Black Markets sell gear and healing.
-3. **Fight with timed actions.** Each turn you get 3 NRG. Ball, Sword and Dynamite each cost 1 NRG. With more than one enemy alive, choose an action and then click its target. **End Turn** with the button or `E`.
+3. **Fight with timed actions.** Each turn you get 3 NRG. Sword, Dynamite, Ball/Launcher and Defense Down each cost 1 NRG. With more than one enemy alive, targeted actions ask you to click a target, while Cipher's Strategies button applies to all enemies. **End Turn** with the button or `E`.
 4. **Get stronger.** Elite and boss fights offer gear choices; Black Markets and events provide more gear, CRED, healing, or max HP. There are no cards and no deckbuilding.
 5. **Kill the boss and descend.** Bosses offer gear and INTEL. Clearing an act restores 20% of max HP and grants +5 INTEL. Survive all three acts to complete the run.
 
 ### Combat details
 
-- **Ball:** deals 1 base damage. The ball takes 1 second to reach its target; click during that window to bounce it back, catch it, and throw it again for an extra 1 base damage.
+- **Ball:** deals 1 base damage. The ball takes 1 second to reach its target; click during that window to bounce it back, catch it, and throw it again for an extra 1 base damage. Vanguard, Ghost and Cipher use Ball; Wraith replaces it with the Launcher.
+- **Launcher (Wraith):** shoulders the launcher, locks a reticle on the chosen target, then fires a rocket. The target takes 2 base damage; the nearest living enemy on each side takes 1 splash damage. Strength, Weak, Vulnerable, Defense Down and each target's Block apply to the hits.
 - **Sword:** the operative walks in with a sword, then a bar appears under them. Hold left click and release while the marker is in the green area for 2 base damage; otherwise the Sword deals 1.
 - **Other (Dynamite):** the operative picks up a dynamite stick and aims. Spam left click for 2 seconds. Each click adds 10% to the bar. Reaching 25% deals 1 base damage, 75% deals 2, and 100% deals 3; filling less than 25% fizzles. The bar and timer are shown under the player.
+- **Strategies:** empty for Vanguard, Ghost and Wraith. For Cipher it is an active 1-NRG Defense Down ability: every living enemy gets 2 turns of Defense Down, which adds +1 damage to every attack hit and drops by 1 at the end of that enemy's turn.
+- **Defense:** Vanguard has 1 Defense, reducing each enemy attack hit by 1. It does not reduce Burn or Toxin ticks. **Defense Down** is the opposite effect for enemies: +1 damage per attack hit while active.
 - **NRG:** each action costs 1 NRG. NRG refills to 3 at the start of each turn; unused NRG is lost. Weapons, doctrines and gear can grant extra first-turn NRG.
-- **Strength** adds damage per action hit. **Dexterity** adds Block. **Weak** reduces attack damage; **Frail** reduces Block gained; **Vulnerable** increases damage taken. Base action damage is modified by these statuses.
+- **Strength** adds damage per action hit. **Dexterity** adds Block. **Weak** reduces attack damage; **Frail** reduces Block gained; **Vulnerable** increases damage taken; **Defense Down** adds +1 per hit. Base action damage is modified by these statuses.
 - **Burn** and **Toxin** ignore Block. Burn ticks at the end of the afflicted unit's turn; Toxin ticks at the start of its turn.
 - **Thorns** deals damage back when you take attack damage that gets through Block.
 - Enemy HP is used exactly from the Enemy Index; it is not multiplied by an act scalar. Enemy attack and Block values come from each hostile's move pattern.
@@ -104,11 +125,13 @@ Enemy HP is exact and is no longer multiplied by an act scalar. All 115 enemies 
 | Action | Mouse / touch | Keyboard |
 | --- | --- | --- |
 | Start, continue or begin a new run | Title-screen **Play** / **New** tiles | — |
-| Choose an action | Click **Ball**, **Sword**, or **Other** in the top-left palette | — |
+| Choose an action | Click **Ball** or **Launcher**, **Sword**, or **Other** in the top-left palette | — |
+| Cipher's Defense Down | Click **Strategies** in the top-left palette | — |
 | Ball action command | Click while the ball is in flight | — |
+| Launcher | Click **Launcher**, then choose a target; the rocket fires automatically | — |
 | Sword action command | Hold left click, release in the green area | — |
 | Dynamite action command | Spam left click while the bar is active | — |
-| Choose a target | Click an enemy after selecting an action (when more than one enemy is alive) | — |
+| Choose a target | Click an enemy after selecting a targeted action (when more than one enemy is alive) | — |
 | End turn | Click **End Turn** | `E` |
 | Cancel targeting / close dialog | — | `Esc` |
 | Open the run menu / gear / field manual | Top-right menu button, then **View Gear** or **Field Manual** | — |
@@ -137,14 +160,14 @@ Opening `index.html` directly also works, though a local server is recommended s
 ### Tests
 
 ```bash
-# Engine test suite (62 tests)
+# Engine test suite (73 tests)
 node tests/run-tests.js
 
 # Heuristic bot smoke run: 100 full runs through all classes/weapons/doctrines
 node tests/sim.js 100
 ```
 
-The engine tests cover map generation constraints, deterministic seeds, the 115-enemy roster and its HP/boss filter, every enemy move and boss phase, boss pools, action outcomes and damage rules, NRG and targeting, status timing, class/weapon/doctrine/gear passives, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
+The engine tests cover map generation constraints, deterministic seeds, the 115-enemy roster and its HP/boss filter, every enemy move and boss phase, boss pools, class action palettes and restrictions, Vanguard Defense, Ghost's first-hit bonus, Cipher's Defense Down, Wraith's Launcher and splash geometry, action outcomes and damage rules, NRG and targeting, status timing, weapon/doctrine/gear passives, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
 
 The simulation bot plays complete runs using only the cardless actions and assumes perfect action-command execution. Because the Block Tales HP values are much lower than the old RECON enemy roster, the perfect-command bot currently wins nearly every run with zero crashes; it is maintained as a crash/smoke check rather than a balance benchmark. A human player still has to time the commands and manage Block and gear.
 
@@ -156,7 +179,7 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 | --- | --- |
 | `index.html` | Static shell; loads the game scripts, theme, and bundled fonts. |
 | `js/util.js` | Deterministic seeded RNG and shared helpers. |
-| `js/actions.js` | The Ball, Sword and Dynamite action definitions and category palette. |
+| `js/actions.js` | Action definitions (Ball, Launcher, Sword, Dynamite, Defense Down) and class-specific palette slots. |
 | `js/enemies.js` | The filtered Block Tales enemy roster (names/HP), original move patterns, boss phases, pools, and encounter tables. |
 | `js/content.js` | Classes, weapons, doctrines, gear, events, acts, and UI metadata. |
 | `js/engine.js` | Pure game engine: run creation, maps, combat, timed action resolution, rewards, shop, events, meta. |

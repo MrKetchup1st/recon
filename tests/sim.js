@@ -17,7 +17,9 @@ function makeBotRng(seed) {
 const ACTION_OUTCOMES = {
   ball: { bounced: true },
   sword: { perfect: true },
-  other: { percent: 100 }
+  other: { percent: 100 },
+  launcher: {},
+  defense_down: {}
 };
 
 function incomingDamage(run) {
@@ -38,6 +40,7 @@ function actionBaseHits(actionId) {
   if (actionId === 'ball') return [1, 1];
   if (actionId === 'sword') return [2];
   if (actionId === 'other') return [3];
+  if (actionId === 'launcher') return [2];
   return [];
 }
 
@@ -45,10 +48,11 @@ function estimateActionDamage(run, actionId, enemy) {
   const c = run.combat;
   const p = c.player;
   const cls = R.classes[run.classId];
-  let bonus = c.flags.firstAttackUsed ? 0 : (cls.firstAttackBonus || 0);
+  let bonus = c.flags.firstHitUsed ? 0 : (cls.firstHitBonus || 0);
   const strength = (p.statuses && p.statuses.strength) || 0;
   const weak = (p.statuses && p.statuses.weak) || 0;
   const vuln = (enemy.statuses && enemy.statuses.vulnerable) || 0;
+  const defenseDown = (enemy.statuses && enemy.statuses.defenseDown) || 0;
   let total = 0;
   let block = enemy.block || 0;
   for (const base of actionBaseHits(actionId)) {
@@ -56,6 +60,7 @@ function estimateActionDamage(run, actionId, enemy) {
     bonus = 0;
     if (weak > 0) amount = Math.floor(amount * 0.75);
     if (vuln > 0) amount = Math.floor(amount * 1.5);
+    if (defenseDown > 0) amount += 1;
     const absorbed = Math.min(block, amount);
     block -= absorbed;
     total += amount - absorbed;
@@ -67,8 +72,16 @@ function pickAction(run) {
   const c = run.combat;
   const alive = c.enemies.filter(function (e) { return e.alive; });
   if (!alive.length) return null;
+
+  /* Cipher opens with Defense Down whenever any enemy is not yet marked. */
+  if (run.classId === 'cipher' && E.canUseAction(run, 'defense_down').ok &&
+      alive.some(function (e) { return !(e.statuses && e.statuses.defenseDown > 0); })) {
+    return { actionId: 'defense_down', targetUid: alive[0].uid, score: 9999 };
+  }
+
   let best = null;
   for (const actionId of Object.keys(ACTION_OUTCOMES)) {
+    if (actionId === 'defense_down') continue;
     const can = E.canUseAction(run, actionId);
     if (!can.ok) continue;
     for (const enemy of alive) {

@@ -2838,6 +2838,9 @@ kbd {
 .hero-art.action-aim svg { animation: hero-action-aim 520ms ease-out forwards !important; }
 .hero-art.action-sword-ready svg { animation: hero-action-sword-ready 220ms ease-out forwards !important; }
 .hero-art.action-strike svg { animation: hero-action-strike 300ms ease-out !important; }
+.hero-art.action-launcher-aim svg { animation: hero-action-launcher-aim 420ms ease-out forwards !important; }
+.hero-art.action-launcher-fire svg { animation: hero-action-launcher-fire 360ms ease-out !important; }
+.hero-art.action-scan svg { animation: hero-action-scan 560ms ease-in-out !important; }
 @keyframes hero-action-throw {
   0%, 100% { transform: translateY(0) rotate(0deg); }
   35% { transform: translateY(-3px) rotate(-7deg); }
@@ -2863,6 +2866,20 @@ kbd {
   45% { transform: translateY(-4px) rotate(-8deg); }
   100% { transform: translateY(2px) rotate(7deg); }
 }
+@keyframes hero-action-launcher-aim {
+  0% { transform: translateY(0) rotate(0deg) scale(1); }
+  100% { transform: translate(-3px, 3px) rotate(-4deg) scale(0.985); }
+}
+@keyframes hero-action-launcher-fire {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  30% { transform: translate(-9px, 2px) rotate(-3deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+@keyframes hero-action-scan {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  35% { transform: translateY(-2px) rotate(3deg) scale(1.02); }
+  70% { transform: translateY(2px) rotate(-2deg) scale(0.99); }
+}
 .hero-prop {
   position: absolute;
   z-index: 4;
@@ -2887,6 +2904,14 @@ kbd {
   aspect-ratio: 1;
   transform-origin: 55% 70%;
 }
+.hero-launcher-prop {
+  right: -15%;
+  bottom: 28%;
+  width: 118%;
+  aspect-ratio: 200 / 92;
+  transform-origin: 34% 68%;
+}
+.defense-badge { background: #ebe2ff; color: #4c3492; }
 @keyframes prop-pop {
   0% { opacity: 0; transform: translateY(16px) rotate(42deg) scale(0.8); }
   100% { opacity: 1; transform: translateY(0) rotate(24deg) scale(1); }
@@ -2925,6 +2950,88 @@ kbd {
   box-shadow: 0 0 0 8px #ffd24a, 0 0 0 17px rgba(255, 102, 74, 0.92), 0 0 0 27px rgba(255, 226, 122, 0.55), 0 0 0 40px rgba(255, 102, 74, 0.12);
   animation: fx-boom 480ms ease-out forwards;
   will-change: transform, opacity;
+}
+.fx-boom.splash {
+  width: 16px;
+  height: 16px;
+  box-shadow: 0 0 0 5px #ffd24a, 0 0 0 10px rgba(255, 102, 74, 0.9), 0 0 0 16px rgba(255, 226, 122, 0.35);
+  animation-duration: 380ms;
+}
+.fx-reticle {
+  position: fixed;
+  width: 70px;
+  height: 70px;
+  border: 3px dashed rgba(255, 246, 227, 0.95);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(45, 36, 49, 0.45), inset 0 0 0 12px rgba(255, 246, 227, 0.08);
+  transform: translate(-50%, -50%);
+  animation: fx-reticle 380ms ease-out both;
+  pointer-events: none;
+}
+.fx-reticle::before,
+.fx-reticle::after {
+  content: '';
+  position: absolute;
+  background: #fff6e3;
+  box-shadow: 0 0 0 1px rgba(45, 36, 49, 0.45);
+}
+.fx-reticle::before { left: 50%; top: -14%; width: 3px; height: 128%; transform: translateX(-50%); }
+.fx-reticle::after { top: 50%; left: -14%; height: 3px; width: 128%; transform: translateY(-50%); }
+@keyframes fx-reticle {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.45) rotate(-25deg); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+}
+.fx-launch-puff {
+  position: fixed;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 244, 216, 0.9) 0 20%, rgba(201, 213, 224, 0.55) 35%, rgba(201, 213, 224, 0) 70%);
+  transform: translate(-50%, -50%);
+  animation: fx-launch-puff 480ms ease-out forwards;
+  pointer-events: none;
+}
+@keyframes fx-launch-puff {
+  0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.25); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.3); }
+}
+.fx-rocket {
+  position: fixed;
+  width: 96px;
+  height: 40px;
+  filter: drop-shadow(0 4px 0 rgba(45, 36, 49, 0.25));
+  will-change: transform;
+  pointer-events: none;
+}
+.fx-rocket svg { display: block; width: 100%; height: 100%; }
+.fx-rocket::before {
+  content: '';
+  position: absolute;
+  right: 70%;
+  top: 50%;
+  width: 110px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, rgba(255, 246, 227, 0), rgba(255, 246, 227, 0.85) 55%, rgba(255, 202, 96, 0.9));
+  filter: blur(2px);
+  transform: translateY(-50%);
+  opacity: 0.8;
+}
+.fx-scan {
+  position: fixed;
+  width: 82px;
+  height: 82px;
+  border: 3px solid #8ff5ff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px rgba(36, 179, 213, 0.28), inset 0 0 0 10px rgba(143, 245, 255, 0.14);
+  transform: translate(-50%, -50%);
+  animation: fx-scan 700ms ease-out forwards;
+  pointer-events: none;
+}
+@keyframes fx-scan {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.25) rotate(0deg); }
+  70% { opacity: 0.85; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.55) rotate(90deg); }
 }
 @keyframes fx-boom {
   0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; }
@@ -3083,7 +3190,7 @@ html.action-lock, html.action-lock body { touch-action: none; user-select: none;
     box-shadow: 0 4px 0 var(--ink), 0 0 0 4px rgba(45, 36, 49, 0.16);
   }
   .action-btn { width: 58px; }
-  .action-btn-label { font-size: 11px; text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
+  .action-btn-label { font-size: 10px; text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
   .action-btn-token { width: 46px; height: 51px; }
   .action-cost { min-width: 16px; height: 16px; font-size: 10px; }
   .combat-hint-area { align-items: stretch; }
@@ -3097,7 +3204,7 @@ html.action-lock, html.action-lock body { touch-action: none; user-select: none;
   .run-screen .run-body:not(.combat-screen) { padding-top: 164px; }
   .action-panel { grid-template-columns: repeat(2, 52px); padding: 4px 5px 6px; }
   .action-btn { width: 52px; }
-  .action-btn-label { font-size: 10px; }
+  .action-btn-label { font-size: 9px; }
   .action-btn-token { width: 42px; height: 47px; }
   .action-btn.is-empty .action-btn-token,
   .action-btn.is-unavailable .action-btn-token { opacity: 0.9; }

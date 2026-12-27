@@ -39,4 +39,23 @@ function setEnemyTough(run, index, hp) {
   return e;
 }
 
-module.exports = { R: R, E: E, freshCombat: freshCombat, zeroStatuses: zeroStatuses, setEnemyTough: setEnemyTough };
+/* Clear one-shot start state and player statuses so a test can check exactly
+ * one mechanic. Class defense is left in place: use a class without defense
+ * (or pass opts.defense) when checking raw incoming damage. */
+function quietCombat(run, opts) {
+  opts = opts || {};
+  const c = run.combat;
+  c.player.block = opts.block != null ? opts.block : 0;
+  zeroStatuses(c.player);
+  c.flags.firstHitUsed = opts.firstHitUsed != null ? opts.firstHitUsed : true;
+  if (opts.defense != null) c.player.defense = opts.defense;
+}
+
+module.exports = {
+  R: R,
+  E: E,
+  freshCombat: freshCombat,
+  quietCombat: quietCombat,
+  zeroStatuses: zeroStatuses,
+  setEnemyTough: setEnemyTough
+};

@@ -22,26 +22,26 @@
     vanguard: {
       id: 'vanguard', name: 'Vanguard', role: 'The wall', glyph: 'V', color: '#f5b642', hp: 80, unlockCost: 0,
       blurb: 'Hold the corridor. Let them break on you.',
-      passive: { name: 'Bulwark', desc: 'Start each combat with 3 Block.' },
-      startBlock: 3
+      passive: { name: 'Bulwark', desc: 'Defense 1 — every incoming hit deals 1 less damage.' },
+      defense: 1
     },
     ghost: {
       id: 'ghost', name: 'Ghost', role: 'The knife', glyph: 'G', color: '#4fe3d0', hp: 72, unlockCost: 0,
       blurb: 'Be somewhere else when the shooting starts.',
-      passive: { name: 'Predator', desc: 'Your first action each turn deals +3 damage.' },
-      firstAttackBonus: 3
+      passive: { name: 'Predator', desc: 'The first hit of each fight deals +2 damage.' },
+      firstHitBonus: 2
     },
     cipher: {
       id: 'cipher', name: 'Cipher', role: 'The amplifier', glyph: 'C', color: '#7dd3fc', hp: 58, unlockCost: 25,
       blurb: 'Every system has a seam. Find it.',
-      passive: { name: 'Scan', desc: 'At the start of combat, apply 1 Vulnerable to all enemies.' },
-      startVulnerableAll: 1
+      passive: { name: 'Defense Down', desc: 'Strategies: apply Defense Down to all enemies for 2 turns. They take +1 damage per hit.' },
+      strategyAction: 'defense_down'
     },
     wraith: {
       id: 'wraith', name: 'Wraith', role: 'The long rot', glyph: 'W', color: '#a78bfa', hp: 64, unlockCost: 50,
       blurb: 'Patience is a weapon. So is time.',
-      passive: { name: 'Siphon', desc: 'Whenever your action deals HP damage, gain 1 Block.' },
-      siphonBlock: 1
+      passive: { name: 'Launcher', desc: 'Ball is replaced by the Launcher: 2 damage to the target, 1 damage to the closest enemy on each side.' },
+      ballAction: 'launcher'
     }
   };
 
@@ -171,6 +171,7 @@
     strength: { name: 'Strength', debuff: false, desc: 'Attacks deal +N damage per hit.' },
     dexterity: { name: 'Dexterity', debuff: false, desc: 'Gain +N Block whenever you gain Block.' },
     vulnerable: { name: 'Vulnerable', debuff: true, desc: 'Takes 50% more damage. Drops by 1 at the end of its turn.' },
+    defenseDown: { name: 'Defense Down', debuff: true, desc: 'Takes +1 damage per hit. Drops by 1 at the end of its turn.' },
     weak: { name: 'Weak', debuff: true, desc: 'Deals 25% less attack damage. Drops by 1 at the end of its turn.' },
     frail: { name: 'Frail', debuff: true, desc: 'Gains 25% less Block. Drops by 1 at the end of its turn.' },
     burn: { name: 'Burn', debuff: true, desc: 'At the end of its turn, takes N damage (ignores Block), then drops by 1.' },
@@ -194,6 +195,7 @@
     burn: { label: 'Burn', desc: 'At the end of its turn, takes damage equal to its stacks, ignoring Block, then drops by 1.' },
     toxin: { label: 'Toxin', desc: 'At the start of its turn, takes damage equal to its stacks, ignoring Block, then drops by 1.' },
     vulnerable: { label: 'Vulnerable', desc: 'Takes 50% more damage. Drops by 1 at the end of its turn.' },
+    defenseDown: { label: 'Defense Down', desc: 'Takes +1 damage per hit. Drops by 1 at the end of its turn.' },
     weak: { label: 'Weak', desc: 'Deals 25% less attack damage. Drops by 1 at the end of its turn.' },
     frail: { label: 'Frail', desc: 'Gains 25% less Block. Drops by 1 at the end of its turn.' },
     strength: { label: 'Strength', desc: 'Attacks deal +1 damage per hit for each stack.' },
@@ -203,7 +205,7 @@
     nrg: { label: 'NRG', desc: 'The energy used by actions. Refills to 3 at the start of your turn.' },
     heal: { label: 'Heal', desc: 'Restores HP, up to your maximum HP.' },
     hp: { label: 'HP', desc: 'Health points. A unit is defeated when its HP reaches 0.' },
-    debuff: { label: 'Debuff', desc: 'A negative status such as Weak, Vulnerable, Frail, Burn or Toxin.' }
+    debuff: { label: 'Debuff', desc: 'A negative status such as Weak, Vulnerable, Frail, Defense Down, Burn or Toxin.' }
   };
 
   R.nodeInfo = {

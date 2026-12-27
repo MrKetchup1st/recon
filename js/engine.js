@@ -15,8 +15,8 @@
   E.STAGES = STAGES;
   E.ACTS = ACTS;
 
-  const DEBUFFS = ['vulnerable', 'weak', 'frail', 'burn', 'toxin'];
-  const STATUS_KEYS = ['strength', 'dexterity', 'vulnerable', 'weak', 'frail', 'burn', 'toxin', 'regen', 'thorns'];
+  const DEBUFFS = ['vulnerable', 'defenseDown', 'weak', 'frail', 'burn', 'toxin'];
+  const STATUS_KEYS = ['strength', 'dexterity', 'vulnerable', 'defenseDown', 'weak', 'frail', 'burn', 'toxin', 'regen', 'thorns'];
   const GEAR_PRICE = { common: 85, uncommon: 115, rare: 145 };
 
   /* ------------------------------------------------------------------ */
@@ -48,7 +48,7 @@
   }
 
   function decayTurnStatuses(unit) {
-    ['vulnerable', 'weak', 'frail'].forEach(function (k) {
+    ['vulnerable', 'defenseDown', 'weak', 'frail'].forEach(function (k) {
       if (statusOf(unit, k) > 0) unit.statuses[k] -= 1;
     });
   }
@@ -370,13 +370,16 @@
     let v = Math.round(base * actScale(run).dmg) + statusOf(enemy, 'strength');
     if (statusOf(enemy, 'weak') > 0) v = Math.floor(v * 0.75);
     if (statusOf(run.combat.player, 'vulnerable') > 0) v = Math.floor(v * 1.5);
+    v -= (run.combat.player.defense || 0);
     return Math.max(0, v);
   }
 
   function startCombat(run, kind, enemyIds) {
+    const cls = R.classes[run.classId];
     const player = {
       hp: run.hp,
       block: 0,
+      defense: cls.defense || 0,
       nrg: 0,
       maxNrg: START_NRG,
       statuses: emptyStatuses(),
@@ -389,8 +392,7 @@
       enemies: [],
       flags: {
         firstTurnEnergy: 0,
-        firstAttackUsed: false,
-        attackBonus: 0
+        firstHitUsed: false
       },
       log: [],
       actionsThisTurn: 0,
@@ -441,11 +443,6 @@
     if (doctrine.startStrength) addStatus(p, 'strength', doctrine.startStrength);
     if (doctrine.startBlock) p.block += doctrine.startBlock;
 
-    if (cls.startBlock) p.block += cls.startBlock;
-    if (cls.startVulnerableAll) {
-      aliveEnemies(c).forEach(function (e) { addStatus(e, 'vulnerable', cls.startVulnerableAll); });
-    }
-
     for (const gearId of run.gear) {
       const gear = R.gearById[gearId];
       if (!gear) continue;
@@ -471,8 +468,6 @@
     c.turn += 1;
     if (!first) p.block = 0;
     p.nrg = START_NRG + (first ? (c.flags.firstTurnEnergy || 0) : 0);
-    c.flags.firstAttackUsed = false;
-    c.flags.attackBonus = 0;
     c.actionsThisTurn = 0;
 
     /* Toxin ticks at the start of the afflicted unit's turn. */
@@ -595,6 +590,7 @@
       if (statusOf(p, 'weak') > 0) amount = Math.floor(amount * 0.75);
     }
     if (statusOf(enemy, 'vulnerable') > 0) amount = Math.floor(amount * 1.5);
+    if (opts.isAttack && statusOf(enemy, 'defenseDown') > 0) amount += 1;
     amount = Math.max(0, amount);
     const incoming = amount;
     const hpBefore = enemy.hp;
@@ -699,16 +695,32 @@
       if (pct >= 25) return [1];
       return [0];
     }
+    if (action.id === 'launcher') return [2];
     return [];
   }
   E.actionOutcomeDamage = actionOutcomeDamage;
+
+  function actionAllowedForClass(action, run) {
+    if (!action.classes) return true;
+    return action.classes.indexOf(run.classId) !== -1;
+  }
+
+  function launcherSplashTargets(combat, target) {
+    const idx = combat.enemies.indexOf(target);
+    if (idx < 0) return [];
+    const left = combat.enemies.slice(0, idx).reverse().find(function (e) { return e.alive; }) || null;
+    const right = combat.enemies.slice(idx + 1).find(function (e) { return e.alive; }) || null;
+    return [left, right].filter(Boolean);
+  }
 
   E.canUseAction = function (run, actionId) {
     if (!run || run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
     const action = R.actions && R.actions[actionId];
     if (!action) return { ok: false, error: 'Unknown action.' };
+    if (!actionAllowedForClass(action, run)) return { ok: false, error: 'That action is not available to this class.' };
     if (run.combat.player.nrg < (action.cost || 0)) return { ok: false, error: 'Not enough NRG.' };
     if (action.target === 'enemy' && !aliveEnemies(run.combat).length) return { ok: false, error: 'There are no targets.' };
+    if (action.target === 'all' && !aliveEnemies(run.combat).length) return { ok: false, error: 'There are no targets.' };
     return { ok: true };
   };
 
@@ -716,6 +728,7 @@
     if (!run || run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
     const action = R.actions && R.actions[actionId];
     if (!action) return { ok: false, error: 'Unknown action.' };
+    if (!actionAllowedForClass(action, run)) return { ok: false, error: 'That action is not available to this class.' };
     const c = run.combat;
     const p = c.player;
     if (p.nrg < (action.cost || 0)) return { ok: false, error: 'Not enough NRG.' };
@@ -740,25 +753,39 @@
     let hitCount = 0;
     try {
       if (fxCapture) fxBeginGroup();
-      if (!c.flags.firstAttackUsed) {
-        c.flags.firstAttackUsed = true;
-        const cls = R.classes[run.classId];
-        if (cls.firstAttackBonus) c.flags.attackBonus = cls.firstAttackBonus;
-      }
-
-      const damages = actionOutcomeDamage(action, outcome);
-      let bonus = c.flags.attackBonus;
-      c.flags.attackBonus = 0;
-      for (const dmg of damages) {
-        if (!target || !target.alive) break;
-        if (dmg <= 0) continue;
-        hitCount += 1;
-        hpLost += damageEnemy(run, target, dmg, { isAttack: true, bonus: bonus });
-        bonus = 0;
-      }
-
       const cls = R.classes[run.classId];
-      if (cls.siphonBlock && hpLost > 0) gainBlock(run, cls.siphonBlock);
+
+      if (action.id === 'defense_down') {
+        const turns = action.statusTurns || 2;
+        const targets = aliveEnemies(c);
+        targets.forEach(function (e) { addStatus(e, 'defenseDown', turns); });
+        addLog(run, targets.length + ' ' + (targets.length === 1 ? 'enemy is' : 'enemies are') + ' marked with Defense Down.');
+        settleCombat(run);
+        return { ok: true, damage: 0, hits: 0 };
+      }
+
+      let hits;
+      if (action.id === 'launcher') {
+        const splash = launcherSplashTargets(c, target);
+        hits = [{ target: target, dmg: 2 }].concat(splash.map(function (e) { return { target: e, dmg: 1 }; }));
+        if (splash.length) {
+          addLog(run, 'Launcher splash hits ' + splash.map(function (e) { return e.name; }).join(' and ') + '.');
+        }
+      } else {
+        hits = actionOutcomeDamage(action, outcome).map(function (dmg) { return { target: target, dmg: dmg }; });
+      }
+
+      for (const hit of hits) {
+        if (!hit.target || !hit.target.alive) continue;
+        if (hit.dmg <= 0) continue;
+        let bonus = 0;
+        if (cls.firstHitBonus && !c.flags.firstHitUsed) {
+          c.flags.firstHitUsed = true;
+          bonus = cls.firstHitBonus;
+        }
+        hitCount += 1;
+        hpLost += damageEnemy(run, hit.target, hit.dmg, { isAttack: true, bonus: bonus });
+      }
 
       if (hpLost <= 0) addLog(run, action.name + ' does no damage.');
       settleCombat(run);

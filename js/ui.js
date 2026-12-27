@@ -139,6 +139,11 @@
     return '<span class="block-badge' + (value ? '' : ' zero') + '" title="Block absorbs incoming damage until your next turn.">' + ico('shield') + ' ' + value + '</span>';
   }
 
+  function defenseBadgeHTML(value) {
+    if (!value) return '';
+    return '<span class="block-badge defense-badge" title="Defense: every incoming hit deals ' + value + ' less damage.">DEF ' + value + '</span>';
+  }
+
   function statusPills(unit) {
     const list = E.getStatuses(unit);
     if (!list.length) return '';
@@ -293,13 +298,16 @@
     ball: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#7d2bb0" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#e0b4f2" stroke-width="2" stroke-dasharray="2 3"/><path d="M22 31c5-10 19-12 26-5" fill="none" stroke="#fff4e6" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="38" r="13" fill="#fff4e6" stroke="#201827" stroke-width="2.5"/><circle cx="28" cy="40" r="2.6" fill="#d16be8"/><path d="M38 28c3 2 5 5 6 8" fill="none" stroke="#e8c8f7" stroke-width="2.5" stroke-linecap="round"/></svg>',
     sword: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#b51d5b" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#f0b6d4" stroke-width="2" stroke-dasharray="2 3"/><path d="M43 15l7 7-26 27-8-8z" fill="#fff6e3" stroke="#201827" stroke-width="2.5"/><path d="M14 48l8 8M19 52l-3 3M27 44l7 7" fill="none" stroke="#ffd56b" stroke-width="4" stroke-linecap="round"/></svg>',
     other: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#e39a19" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#ffe0a0" stroke-width="2" stroke-dasharray="2 3"/><circle cx="22" cy="37" r="6" fill="none" stroke="#fff6e3" stroke-width="3"/><circle cx="32" cy="37" r="6" fill="none" stroke="#fff6e3" stroke-width="3"/><circle cx="42" cy="37" r="6" fill="none" stroke="#fff6e3" stroke-width="3"/><path d="M16 23l6 6M48 23l-6 6" stroke="#fff6e3" stroke-width="2.5" stroke-linecap="round"/></svg>',
+    launcher: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#5d2b99" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#e0b4f2" stroke-width="2" stroke-dasharray="2 3"/><path d="M14 50L45 22" stroke="#201827" stroke-width="14" stroke-linecap="round"/><path d="M14 50L45 22" stroke="#c9d5e0" stroke-width="9" stroke-linecap="round"/><path d="M45 22l12-6-3 14z" fill="#ffc83d" stroke="#201827" stroke-width="2.5" stroke-linejoin="round"/><circle cx="43" cy="24" r="3" fill="#ffefb0" stroke="#201827" stroke-width="2"/><path d="M32 39l-1 14" stroke="#201827" stroke-width="9" stroke-linecap="round"/><path d="M32 39l-1 14" stroke="#7a4a32" stroke-width="5" stroke-linecap="round"/><circle cx="48" cy="47" r="7" fill="none" stroke="#b8f1fb" stroke-width="2.5"/><path d="M48 37v5M48 52v5M38 47h5M53 47h5" stroke="#b8f1fb" stroke-width="2.5" stroke-linecap="round"/></svg>',
     strategies: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#24b3d5" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#b8f1fb" stroke-width="2" stroke-dasharray="2 3"/><rect x="18" y="20" width="28" height="25" rx="2" fill="none" stroke="#fff6e3" stroke-width="2.5"/><path d="M18 30h13v-10M31 30l7 7M38 37h8M27 45l7-7" fill="none" stroke="#fff6e3" stroke-width="2.5" stroke-linecap="round"/></svg>'
   };
 
   function actionPanelHTML(run) {
     const inCombat = run.phase === 'combat' && !!run.combat;
     const locked = state.busy || state.animating || !!state.modal;
-    const buttons = R.actionCategories.map(function (cat) {
+    const categories = R.actionCategoriesFor ? R.actionCategoriesFor(run.classId) : R.actionCategories;
+    const buttons = categories.map(function (cat) {
+      const actionId = cat.actionId || cat.id;
       const action = cat.actionId && R.actions[cat.actionId];
       const can = action && inCombat ? E.canUseAction(run, cat.actionId) : { ok: false };
       const available = cat.empty ? (inCombat && !locked) : (!!action && !locked && can.ok);
@@ -314,11 +322,11 @@
       if (action && !inCombat) title += ' (combat only)';
       if (action && inCombat && !can.ok && can.error) title += ' ' + can.error;
       return (
-        '<button type="button" class="' + classes.join(' ') + '" data-action="useAction" data-id="' + esc(cat.id) + '"' +
+        '<button type="button" class="' + classes.join(' ') + '" data-action="useAction" data-id="' + esc(actionId) + '"' +
           ' aria-label="' + esc(label + (action ? ' — ' + action.name : '')) + '" aria-pressed="' + (selected ? 'true' : 'false') + '"' +
           (available ? '' : ' disabled') + ' title="' + esc(title) + '">' +
           '<span class="action-btn-label">' + esc(label) + '</span>' +
-          '<span class="action-btn-token" data-tone="' + esc(cat.tone) + '">' + (ACTION_ART[cat.id] || '') + cost + '</span>' +
+          '<span class="action-btn-token" data-tone="' + esc(cat.tone) + '">' + (ACTION_ART[cat.actionId] || ACTION_ART[cat.id] || '') + cost + '</span>' +
         '</button>'
       );
     }).join('');
@@ -498,6 +506,7 @@
   function heroBadgesHTML(run) {
     const p = run.combat.player;
     let html = '';
+    html += defenseBadgeHTML(p.defense || 0);
     if (p.block > 0) html += blockBadgeHTML(p.block, false);
     html += statusPills(p);
     html += p.powers.map(function (pw) {
@@ -647,12 +656,12 @@
           '<div class="page-heading">' +
             '<p class="eyebrow">INSERTION PREP</p>' +
             '<h2>Build your operative</h2>' +
-            '<p class="lead">Choose a class, a weapon, and a doctrine. Every operative deploys with the same timed Ball, Sword and Dynamite actions, plus its class passive and loadout bonuses.</p>' +
+            '<p class="lead">Choose a class, a weapon, and a doctrine. Every operative deploys with Sword and Dynamite plus a class-specific kit: Ball, the Launcher or a Strategy.</p>' +
           '</div>' +
           '<div class="loadout-grid">' +
             '<div class="loadout-main">' +
               '<section class="builder-step">' +
-                '<div class="step-head"><span class="step-num">1</span><span class="step-title">Class</span><span class="step-desc">Sets your HP and passive.</span></div>' +
+                '<div class="step-head"><span class="step-num">1</span><span class="step-title">Class</span><span class="step-desc">Sets your HP and class ability.</span></div>' +
                 '<div class="option-grid class-grid">' + classCards + '</div>' +
               '</section>' +
               '<section class="builder-step">' +
@@ -673,15 +682,16 @@
                 '<span class="summary-label">Operative</span>' +
                 '<div class="summary-statline">' +
                   '<span><b>' + maxHp + '</b>HP' + (weapon.maxHp ? ' (incl. +' + weapon.maxHp + ')' : '') + '</span>' +
+                  (cls.defense ? '<span><b>' + cls.defense + '</b>DEF</span>' : '') +
                   '<span><b>3</b>NRG / turn</span>' +
-                  '<span><b>3</b>actions available</span>' +
+                  '<span><b>' + R.actionCategoriesFor(lo.classId).filter(function (c) { return !!c.actionId; }).length + '</b>actions available</span>' +
                 '</div>' +
               '</div>' +
-              '<div class="summary-block"><span class="summary-label">Passive</span><div class="summary-value"><strong>' + esc(cls.passive.name) + '</strong> — ' + esc(cls.passive.desc) + '</div></div>' +
+              '<div class="summary-block"><span class="summary-label">Class ability</span><div class="summary-value"><strong>' + esc(cls.passive.name) + '</strong> — ' + esc(cls.passive.desc) + '</div></div>' +
               '<div class="summary-block"><span class="summary-label">Weapon</span><div class="summary-value"><strong>' + esc(weapon.name) + '</strong> — ' + esc(weapon.bonus) + '</div></div>' +
               '<div class="summary-block"><span class="summary-label">Doctrine</span><div class="summary-value"><strong>' + esc(doctrine.name) + '</strong> — ' + esc(doctrine.bonus) + '</div></div>' +
               '<div class="summary-block"><span class="summary-label">Action kit</span><div class="loadout-actions">' +
-                R.actionCategories.filter(function (c) { return !!c.actionId; }).map(function (c) {
+                R.actionCategoriesFor(lo.classId).filter(function (c) { return !!c.actionId; }).map(function (c) {
                   const a = R.actions[c.actionId];
                   return '<span class="loadout-action-chip tone-' + c.tone + '"><b>' + esc(c.label) + '</b><em>' + esc(a.name) + ' · ' + a.cost + ' NRG</em></span>';
                 }).join('') +
@@ -1175,11 +1185,13 @@
   function helpModal() {
     const rules = [
       ['Turns', 'You get 3 NRG each turn. Use the actions in the top-left panel, then end your turn with E. Unspent NRG disappears.'],
-      ['Targets', 'When more than one enemy is alive, pick an action and then click its target. With one enemy alive the action starts immediately.'],
-      ['Ball', 'Throw the ball for 1 damage. It takes 1 second to arrive — click during that window to bounce it back, catch it and throw it again for +1 damage.'],
+      ['Targets', 'When more than one enemy is alive, targeted actions (Ball, Launcher, Sword, Dynamite) ask you to click a target first. With one enemy alive they start immediately. Strategies applies without choosing a target.'],
+      ['Ball', 'Throw the ball for 1 damage. It takes 1 second to arrive — click during that window to bounce it back, catch it and throw it again for +1 damage. Wraith replaces Ball with the Launcher.'],
+      ['Launcher', 'Wraith fires a rocket launcher at the chosen target for 2 damage. The closest enemy on each side of the target takes 1 splash damage. The rocket fires immediately after you pick the target.'],
       ['Sword', 'The operative walks in with the sword. Hold left click and release while the marker is in the green area to deal 2 damage; otherwise it deals 1.'],
       ['Dynamite', 'Other is a stick of dynamite. Pick it up, aim, then spam left click for 2 seconds. Each click adds 10% to the bar: 25% deals 1, 75% deals 2, 100% deals 3. Below 25% it fizzles.'],
-      ['Strategies', 'The Strategies category is empty for now.'],
+      ['Strategies', 'Cipher’s Strategies button applies Defense Down to all enemies for 2 turns. Other operatives have no strategies yet.'],
+      ['Class abilities', 'Vanguard has 1 Defense: every incoming enemy hit deals 1 less damage. Ghost’s first hit in each fight deals +2 damage. Cipher uses Defense Down from Strategies. Wraith’s Ball is replaced by the Launcher.'],
       ['NRG', 'Every action costs 1 NRG. Weapons, doctrines and gear can add NRG on the first turn.'],
       ['Block', 'Block absorbs incoming attack damage before HP. It is removed at the start of your turn. Dexterity adds to Block gained; Frail reduces it.'],
       ['Burn & Toxin', 'Burn and Toxin deal damage that ignores Block. Burn ticks at the end of the afflicted unit’s turn; Toxin ticks at the start.'],
@@ -1693,9 +1705,13 @@
   const SWORD_GREEN_START = 0.62;
   const SWORD_GREEN_END = 0.84;
   const DYNAMITE_TIME_MS = 2000;
-  const HERO_ACTION_CLASSES = ['action-throw', 'action-catch', 'action-aim', 'action-sword-ready', 'action-strike'];
+  const LAUNCHER_AIM_MS = 420;
+  const LAUNCHER_FLIGHT_MS = 520;
+  const HERO_ACTION_CLASSES = ['action-throw', 'action-catch', 'action-aim', 'action-sword-ready', 'action-strike', 'action-launcher-aim', 'action-launcher-fire', 'action-scan'];
   const ACTION_SWORD_SVG = '<svg viewBox="0 0 64 160" aria-hidden="true"><polygon points="32,5 47,34 47,103 17,103 17,34" fill="#eef8ff" stroke="#2d2431" stroke-width="5" stroke-linejoin="miter"/><rect x="25" y="23" width="9" height="76" fill="#ffffff"/><rect x="37" y="42" width="7" height="34" fill="#c6e2f5"/><rect x="7" y="101" width="50" height="15" rx="4" fill="#ffc53d" stroke="#2d2431" stroke-width="5"/><rect x="25" y="116" width="14" height="34" rx="4" fill="#7a4a32" stroke="#2d2431" stroke-width="5"/></svg>';
   const ACTION_DYNAMITE_SVG = '<svg viewBox="0 0 96 96" aria-hidden="true"><rect x="27" y="35" width="30" height="54" rx="6" transform="rotate(24 42 62)" fill="#d83b3f" stroke="#2d2431" stroke-width="5"/><rect x="30" y="48" width="24" height="7" transform="rotate(24 42 52)" fill="#f6d36a"/><rect x="32" y="70" width="20" height="7" transform="rotate(24 42 74)" fill="#8e1e26"/><path d="M57 40c4-10 12-16 22-20" fill="none" stroke="#2d2431" stroke-width="4" stroke-linecap="round"/><circle cx="80" cy="19" r="5" fill="#ffe36b" stroke="#ff8a1f" stroke-width="2"/></svg>';
+  const ACTION_LAUNCHER_SVG = '<svg viewBox="0 0 200 92" aria-hidden="true"><rect x="12" y="26" width="112" height="34" rx="16" fill="#788596" stroke="#201827" stroke-width="6"/><rect x="22" y="32" width="70" height="8" fill="#b9c4d0"/><rect x="24" y="48" width="52" height="5" fill="#3f4858"/><rect x="112" y="20" width="68" height="46" rx="14" fill="#aab6c3" stroke="#201827" stroke-width="6"/><rect x="120" y="28" width="42" height="8" fill="#e2e9f0"/><rect x="120" y="50" width="38" height="8" fill="#697587"/><rect x="170" y="28" width="20" height="30" rx="7" fill="#2d2431" stroke="#201827" stroke-width="6"/><circle cx="183" cy="43" r="7" fill="#ffc83d" stroke="#201827" stroke-width="3"/><rect x="72" y="10" width="48" height="18" rx="4" fill="#3d4757" stroke="#201827" stroke-width="5"/><rect x="80" y="1" width="24" height="13" rx="3" fill="#ff8f5a" stroke="#201827" stroke-width="5"/><rect x="88" y="5" width="8" height="6" fill="#fff1a8"/><path d="M49 61h28l-5 27H55Z" fill="#3c3a4f" stroke="#201827" stroke-width="6" stroke-linejoin="round"/><path d="M60 65l-7 20" fill="none" stroke="#8f9bad" stroke-width="4" stroke-linecap="round"/><circle cx="86" cy="62" r="4" fill="#ffc83d" stroke="#201827" stroke-width="3"/><rect x="26" y="12" width="44" height="17" rx="8" fill="#7b8798" stroke="#201827" stroke-width="5"/><path d="M68 31c10-14 28-18 48-18" fill="none" stroke="#201827" stroke-width="5" stroke-linecap="round"/></svg>';
+  const ACTION_ROCKET_SVG = '<svg viewBox="0 0 96 40" aria-hidden="true"><path d="M18 20 36 7h28l20 13-20 13H36Z" fill="#d7e1ec" stroke="#201827" stroke-width="5" stroke-linejoin="round"/><path d="M18 20 36 7v26Z" fill="#ff5d6c" stroke="#201827" stroke-width="5" stroke-linejoin="round"/><path d="M84 20 68 8v24Z" fill="#ffc83d" stroke="#201827" stroke-width="5" stroke-linejoin="round"/><circle cx="52" cy="20" r="5" fill="#2d2431"/><circle cx="52" cy="20" r="2" fill="#fff1a8"/><path d="M31 8 15 2l6 18-6 18 16-6" fill="#aab6c3" stroke="#201827" stroke-width="4" stroke-linejoin="round"/></svg>';
 
   function actionDomBox(el) {
     if (!el) return null;
@@ -2128,6 +2144,140 @@
     return hit.ok;
   }
 
+  async function playLauncherAction(targetUid) {
+    const targetArt = enemyTargetArt(targetUid);
+    const heroArt = heroArtElement();
+    if (!targetArt || !heroArt) throw new Error('Target unavailable.');
+    const layer = actionLayer();
+    const targetBox = actionDomBox(targetArt);
+
+    const launcher = document.createElement('div');
+    launcher.className = 'hero-prop hero-launcher-prop';
+    launcher.innerHTML = ACTION_LAUNCHER_SVG;
+    heroArt.appendChild(launcher);
+    launcher.animate([
+      { opacity: 0, transform: 'translate(34px, 44px) rotate(14deg) scale(0.72)' },
+      { opacity: 1, transform: 'translate(0px, 0px) rotate(0deg) scale(1)' }
+    ], { duration: 300, easing: 'ease-out', fill: 'both' });
+
+    const reticle = document.createElement('span');
+    reticle.className = 'fx-reticle';
+    reticle.style.left = targetBox.cx + 'px';
+    reticle.style.top = (targetBox.top + targetBox.height * 0.42) + 'px';
+    layer.appendChild(reticle);
+
+    setHeroAction('action-launcher-aim');
+    updateActionHint('Target locked — fire!');
+    sfx('select');
+    await waitMs(LAUNCHER_AIM_MS);
+
+    const heroBox = actionDomBox(heroArt);
+    const from = { x: heroBox.left + heroBox.width * 0.66, y: heroBox.top + heroBox.height * 0.34 };
+    const to = { x: targetBox.cx, y: targetBox.top + targetBox.height * 0.42 };
+    reticle.remove();
+    setHeroAction('action-launcher-fire', 420);
+    updateActionHint('Rocket away!');
+    sfx('attack');
+    launcher.animate([
+      { transform: 'translate(0px, 0px) rotate(0deg)' },
+      { transform: 'translate(-13px, -3px) rotate(-1.5deg)', offset: 0.35 },
+      { transform: 'translate(0px, 0px) rotate(0deg)' }
+    ], { duration: 360, easing: 'ease-out' });
+
+    const puff = document.createElement('span');
+    puff.className = 'fx-launch-puff';
+    puff.style.left = from.x + 'px';
+    puff.style.top = from.y + 'px';
+    layer.appendChild(puff);
+
+    const rocket = document.createElement('span');
+    rocket.className = 'fx-rocket';
+    rocket.innerHTML = ACTION_ROCKET_SVG;
+    rocket.style.left = (from.x - 46) + 'px';
+    rocket.style.top = (from.y - 20) + 'px';
+    layer.appendChild(rocket);
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const flight = rocket.animate([
+      { transform: 'translate(0px, 0px)' },
+      { transform: 'translate(' + (dx * 0.55) + 'px, ' + (dy * 0.55 - 12) + 'px)', offset: 0.55 },
+      { transform: 'translate(' + dx + 'px, ' + dy + 'px)' }
+    ], { duration: LAUNCHER_FLIGHT_MS, easing: 'linear', fill: 'both' });
+    await flight.finished.catch(function () {});
+    rocket.remove();
+
+    const boom = document.createElement('span');
+    boom.className = 'fx-boom';
+    boom.style.left = to.x + 'px';
+    boom.style.top = to.y + 'px';
+    layer.appendChild(boom);
+
+    /* The engine splashes to the nearest living enemy on each side. Mirror
+     * that geometry with small booms on the same flanking targets. */
+    const targetUnit = foeElement(targetUid);
+    const liveUnits = Array.from(document.querySelectorAll('.foe:not(.dead)'));
+    const targetIdx = liveUnits.indexOf(targetUnit);
+    const splashUnits = targetIdx >= 0
+      ? [liveUnits[targetIdx - 1], liveUnits[targetIdx + 1]].filter(Boolean)
+      : [];
+    splashUnits.forEach(function (unit, i) {
+      const art = unit.querySelector('.foe-art') || unit;
+      const box = actionDomBox(art);
+      window.setTimeout(function () {
+        if (!document.body.contains(layer)) return;
+        const small = document.createElement('span');
+        small.className = 'fx-boom splash';
+        small.style.left = box.cx + 'px';
+        small.style.top = (box.top + box.height * 0.46) + 'px';
+        layer.appendChild(small);
+        window.setTimeout(function () { if (small.parentNode) small.parentNode.removeChild(small); }, 500);
+      }, 90 + i * 70);
+    });
+
+    sfx('enemy');
+    updateActionHint('Direct hit!');
+    await waitMs(150);
+    const applied = await applyPlayerActionOutcome('launcher', targetUid, {});
+    await waitMs(160);
+    return applied.ok;
+  }
+
+  async function playDefenseDownAction() {
+    const targetArts = runAliveEnemyArts();
+    if (!targetArts.length) throw new Error('Target unavailable.');
+    const layer = actionLayer();
+    const rings = [];
+    targetArts.forEach(function (art) {
+      const box = actionDomBox(art);
+      const ring = document.createElement('span');
+      ring.className = 'fx-scan';
+      ring.style.left = box.cx + 'px';
+      ring.style.top = (box.top + box.height * 0.44) + 'px';
+      layer.appendChild(ring);
+      rings.push(ring);
+    });
+    setHeroAction('action-scan', 560);
+    updateActionHint('Defense Down!');
+    sfx('power');
+    await waitMs(360);
+    const applied = await applyPlayerActionOutcome('defense_down', null, {});
+    await waitMs(130);
+    rings.forEach(function (ring) { if (ring.parentNode) ring.parentNode.removeChild(ring); });
+    return applied.ok;
+  }
+
+  function runAliveEnemyArts() {
+    const run = state.run;
+    if (!run || !run.combat) return [];
+    const arts = [];
+    run.combat.enemies.forEach(function (e) {
+      if (!e.alive) return;
+      const art = enemyTargetArt(e.uid);
+      if (art) arts.push(art);
+    });
+    return arts;
+  }
+
   function enemyTargetArt(uid) {
     const unit = foeElement(uid);
     return unit ? (unit.querySelector('.foe-art') || unit) : null;
@@ -2140,6 +2290,8 @@
       if (actionId === 'ball') applied = await playBallAction(targetUid);
       else if (actionId === 'sword') applied = await playSwordAction(targetUid);
       else if (actionId === 'other') applied = await playDynamiteAction(targetUid);
+      else if (actionId === 'launcher') applied = await playLauncherAction(targetUid);
+      else if (actionId === 'defense_down') applied = await playDefenseDownAction();
     } catch (err) {
       console.error(err);
       showToast('Unexpected error while resolving that action.', true);
@@ -2147,6 +2299,8 @@
     } finally {
       clearActionLayer();
       clearHeroAction();
+      const heroArt = heroArtElement();
+      if (heroArt) Array.from(heroArt.querySelectorAll('.hero-prop')).forEach(function (prop) { prop.remove(); });
       document.documentElement.classList.remove('action-lock');
       state.animating = false;
       state.actionHint = null;
@@ -2163,6 +2317,8 @@
     if (actionId === 'ball') return 'Click during the 1-second flight to bounce the ball back!';
     if (actionId === 'sword') return 'Walk in, hold left click and release in the green!';
     if (actionId === 'other') return 'Pick up the dynamite and spam click for 2 seconds!';
+    if (actionId === 'launcher') return 'Launcher locking on!';
+    if (actionId === 'defense_down') return 'Scanning for weaknesses!';
     return null;
   }
 
