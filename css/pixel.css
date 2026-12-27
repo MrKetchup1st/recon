@@ -3147,7 +3147,6 @@ kbd {
 .command-bar + .command-readout { margin-top: 3px; }
 .dynamite-command.tier-two .command-fill { background: linear-gradient(90deg, #ffbd35, #ff7127); }
 .dynamite-command.tier-three .command-fill { background: linear-gradient(90deg, #ffd24a, #ff4c3d); }
-.action-command.is-holding .command-bar { box-shadow: inset 0 0 0 2px #55d65c; }
 html.action-lock, html.action-lock body { touch-action: none; user-select: none; -webkit-user-select: none; }
 
 /* Action chips in the loadout summary. */

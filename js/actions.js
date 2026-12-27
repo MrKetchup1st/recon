@@ -28,7 +28,7 @@
       cost: 1,
       target: 'enemy',
       tone: 'magenta',
-      desc: 'Walk in with the sword and hold the attack bar. Release while the marker is in the green area for 2 damage; otherwise deal 1.'
+      desc: 'Walk in with the sword and tap when the marker is in the green area for 2 damage; otherwise deal 1.'
     },
     other: {
       id: 'other',

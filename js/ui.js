@@ -1188,7 +1188,7 @@
       ['Targets', 'When more than one enemy is alive, targeted actions (Ball, Launcher, Sword, Dynamite) ask you to click a target first. With one enemy alive they start immediately. Strategies applies without choosing a target.'],
       ['Ball', 'Throw the ball for 1 damage. It takes 1 second to arrive — click during that window to bounce it back, catch it and throw it again for +1 damage. Wraith replaces Ball with the Launcher.'],
       ['Launcher', 'Wraith fires a rocket launcher at the chosen target for 2 damage. The closest enemy on each side of the target takes 1 splash damage. The rocket fires immediately after you pick the target.'],
-      ['Sword', 'The operative walks in with the sword. Hold left click and release while the marker is in the green area to deal 2 damage; otherwise it deals 1.'],
+      ['Sword', 'The operative walks in with the sword. Tap or click when the marker is in the green area to deal 2 damage; otherwise it deals 1.'],
       ['Dynamite', 'Other is a stick of dynamite. Pick it up, aim, then spam left click for 2 seconds. Each click adds 10% to the bar: 25% deals 1, 75% deals 2, 100% deals 3. Below 25% it fizzles.'],
       ['Strategies', 'Cipher’s Strategies button applies Defense Down to all enemies for 2 turns. Other operatives have no strategies yet.'],
       ['Class abilities', 'Vanguard has 1 Defense: every incoming enemy hit deals 1 less damage. Ghost’s first hit in each fight deals +2 damage. Cipher uses Defense Down from Strategies. Wraith’s Ball is replaced by the Launcher.'],
@@ -1806,7 +1806,7 @@
       const greenLeft = (SWORD_GREEN_START * 100).toFixed(1);
       const greenWidth = ((SWORD_GREEN_END - SWORD_GREEN_START) * 100).toFixed(1);
       cmd.innerHTML =
-        '<div class="command-title"><b>SWORD</b><span>Hold left click. Release in the green.</span></div>' +
+        '<div class="command-title"><b>SWORD</b><span>Tap when the marker is in the green.</span></div>' +
         '<div class="command-bar sword-bar">' +
           '<span class="command-green" style="left:' + greenLeft + '%;width:' + greenWidth + '%"></span>' +
           '<span class="command-marker" style="left:0%"></span>' +
@@ -1818,7 +1818,6 @@
       const events = new AbortController();
       const startAt = performance.now();
       let pct = 0;
-      let holding = false;
       let done = false;
       let rafId = 0;
 
@@ -1835,12 +1834,6 @@
       }
       function onDown(ev) {
         if (done || ev.button !== 0) return;
-        holding = true;
-        cmd.classList.add('is-holding');
-      }
-      function onUp() {
-        if (done || !holding) return;
-        holding = false;
         const nowPct = Math.max(0, Math.min(1, (performance.now() - startAt) / SWORD_SWEEP_MS));
         finish(nowPct >= SWORD_GREEN_START && nowPct <= SWORD_GREEN_END);
       }
@@ -1859,11 +1852,9 @@
       }
 
       global.addEventListener('pointerdown', onDown, true);
-      global.addEventListener('pointerup', onUp, true);
       global.addEventListener('pointercancel', onCancel, true);
       events.signal.addEventListener('abort', function () {
         global.removeEventListener('pointerdown', onDown, true);
-        global.removeEventListener('pointerup', onUp, true);
         global.removeEventListener('pointercancel', onCancel, true);
       });
       sfx('select');
@@ -2059,7 +2050,7 @@
       if (lunge.moved) await waitMs(ATTACK_LUNGE_MS);
       stopWalking(lunge);
       setHeroAction('action-sword-ready');
-      updateActionHint('Hold left click and release when the marker is in the green!');
+      updateActionHint('Tap when the marker is in the green!');
       await waitMs(80);
       const perfect = await swordCommand();
       updateActionHint(perfect ? 'Perfect timing!' : 'Missed the green — base hit.');
@@ -2315,7 +2306,7 @@
 
   function initialActionHint(actionId) {
     if (actionId === 'ball') return 'Click during the 1-second flight to bounce the ball back!';
-    if (actionId === 'sword') return 'Walk in, hold left click and release in the green!';
+    if (actionId === 'sword') return 'Walk in, then tap when the marker hits the green!';
     if (actionId === 'other') return 'Pick up the dynamite and spam click for 2 seconds!';
     if (actionId === 'launcher') return 'Launcher locking on!';
     if (actionId === 'defense_down') return 'Scanning for weaknesses!';
