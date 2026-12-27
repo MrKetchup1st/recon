@@ -21,7 +21,7 @@ function freshCombat(opts) {
   run.gear = (opts.gear || []).slice();
   run.gearState = {};
   run.node = { type: opts.kind || 'combat' };
-  E.startCombat(run, opts.kind || 'combat', opts.enemies || ['drone']);
+  E.startCombat(run, opts.kind || 'combat', opts.enemies || ['nooblet']);
   return run;
 }
 

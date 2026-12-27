@@ -237,7 +237,14 @@
   E.generateActMap = generateActMap;
 
   function pickEncounter(run, kind) {
-    if (kind === 'boss') return R.encounters.boss[run.act].slice();
+    if (kind === 'boss') {
+      /* Each act has a pool of boss-rank enemies; pick one per run. */
+      const bosses = R.encounters.boss[run.act];
+      let bossId = U.rng.pick(run, bosses);
+      if (bosses.length > 1 && bossId === run.lastEncounterId) bossId = U.rng.pick(run, bosses);
+      run.lastEncounterId = bossId;
+      return [bossId];
+    }
     const pool = kind === 'elite' ? R.encounters.elite[run.act] : R.encounters.normal[run.act];
     let pick = U.rng.pick(run, pool);
     let id = pick.join(',');

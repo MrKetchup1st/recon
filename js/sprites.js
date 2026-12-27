@@ -460,19 +460,12 @@
   /* ------------------------------------------------------------------ */
   /* Registry                                                            */
   /* ------------------------------------------------------------------ */
-  const ARCH = {
-    drone: 'drone', trooper: 'trooper', hound: 'hound', riot: 'riot', warden: 'mech', captain: 'captain',
-    gatekeeper: 'gatekeeper', shock: 'shock', skirmisher: 'assassin', vent: 'turret', cryo: 'hound',
-    sentry: 'turret', bulwark: 'mech', cinder: 'mech', overseer: 'overseer', praetorian: 'praetorian',
-    leech: 'crawler', shade: 'assassin', prime: 'drone', blackout: 'mech', titan: 'mech', director: 'director'
-  };
-
   function enemy(defId) {
     const def = R.enemies[defId];
     if (!def) return '';
-    const art = ARCH[defId] || (def.tag === 'boss' ? 'gatekeeper' : def.tag === 'elite' ? 'captain' : 'trooper');
+    const art = def.art || (def.tag === 'boss' ? 'gatekeeper' : def.tag === 'elite' ? 'captain' : 'trooper');
     switch (art) {
-      case 'drone': return drone(def, defId === 'prime');
+      case 'drone': return drone(def);
       case 'hound': return hound(def);
       case 'mech': return mech(def);
       case 'turret': return turret(def);
@@ -494,7 +487,13 @@
   R.sprites = {
     classSVG: function (classId) { return hero(classId); },
     enemySVG: function (defId) { return enemy(defId); },
-    enemyArt: function (defId) { return ARCH[defId] || 'trooper'; },
+    enemyArt: function (defId) {
+      const def = R.enemies[defId];
+      if (def && def.art) return def.art;
+      if (def && def.tag === 'boss') return 'gatekeeper';
+      if (def && def.tag === 'elite') return 'captain';
+      return 'trooper';
+    },
     lighten: lighten,
     darken: darken
   };

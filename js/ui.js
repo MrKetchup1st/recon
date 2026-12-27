@@ -8,6 +8,7 @@
   const SAVE_KEY = 'recon.save.v1';
   const SAVE_VERSION = 1;
   const ROMAN = ['0', 'I', 'II', 'III'];
+  const TAG_LABELS = { normal: 'HOSTILE', elite: 'ELITE', boss: 'BOSS' };
   const ICON_STROKE = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
   const ATTACK_LUNGE_MS = 400;
   const ATTACK_WINDUP_MS = 1000;
@@ -387,7 +388,7 @@
   }
 
   function titleActorsHTML(classId) {
-    const foeIds = ['trooper', 'drone', 'hound'];
+    const foeIds = R.titleFoes || ['nooblet', 'banished_knight', 'cruel_king'];
     const foes = foeIds.map(function (id) {
       const def = R.enemies[id];
       return (
@@ -1096,7 +1097,7 @@
     const title = s.victory ? 'Extraction complete' : (s.abandoned ? 'Run abandoned' : 'Operative down');
     const eyebrow = s.victory ? 'MISSION COMPLETE' : 'SIGNAL LOST';
     const lead = s.victory
-      ? 'The Director is down. The spire goes quiet, and for the first time in a long time, the channel is clear.'
+      ? 'The last guardian is down. The spire goes quiet, and for the first time in a long time, the channel is clear.'
       : 'The spire keeps its secrets. What you learned, you keep.';
     const stats = [
       ['ACTS CLEARED', s.actsCleared + ' / 3'],
@@ -1183,10 +1184,11 @@
       ['Block', 'Block absorbs incoming attack damage before HP. It is removed at the start of your turn. Dexterity adds to Block gained; Frail reduces it.'],
       ['Burn & Toxin', 'Burn and Toxin deal damage that ignores Block. Burn ticks at the end of the afflicted unit’s turn; Toxin ticks at the start.'],
       ['Elites & gear', 'Elite and boss rooms guarantee a gear choice. Gear is passive and lasts the whole run.'],
+      ['Hostiles', 'The roster uses Block Tales Enemy Index enemies at 51 HP or below. Enemies over 20 HP are bosses; the official bosses below that line fill the elite slots.'],
       ['Shops & CRED', 'CRED is earned from fights and spent at Black Markets on gear and healing.'],
       ['Safehouses', 'A safehouse lets you heal 30% of max HP or move on.'],
       ['Meta', 'INTEL earned during a run is banked when the run ends. Spend it at the loadout screen to unlock Cipher and Wraith. Unlocks persist locally.'],
-      ['Bosses', 'Each act ends with a boss. Some bosses change their pattern at low HP — read the new intents and adjust.']
+      ['Bosses', 'Each act ends with one boss drawn from an act-specific pool. Every boss changes its pattern at low HP — read the new intents and adjust.']
     ];
     const statusRules = Object.keys(R.statusInfo).map(function (key) {
       const s = R.statusInfo[key];
@@ -1198,7 +1200,7 @@
         return '<div class="rule"><h4>' + esc(r[0]) + '</h4><p>' + esc(r[1]) + '</p></div>';
       }).join('') + '</div>' +
       '<h3>Status effects</h3><div class="help-rules">' + statusRules + '</div>' +
-      '<p class="help-note">Hover or tap statuses, intents and gear for details. RECON is an original game inspired by RENPŌ’s class / weapon / affinity structure; its actions, enemies, setting and code are its own.</p>',
+      '<p class="help-note">Hover or tap statuses, intents and gear for details. RECON is a fan-made game inspired by RENPŌ’s class / weapon / affinity structure and the Block Tales Enemy Index; its action mechanics, original sprites, setting and code are its own.</p>',
       'modal-lg');
   }
 

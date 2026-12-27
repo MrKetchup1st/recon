@@ -6,12 +6,12 @@
 
 **A bright, blocky roguelike of infiltration, intel, and timed actions.**
 
-RECON is a free, single-player browser roguelike action game with a pixel-RPG look. Pick a class, a weapon, and a doctrine, then fight through three acts of turn-based combat against the security forces of a hostile spire using three cardless, timing-based actions: Ball, Sword and Dynamite.
+RECON is a free, single-player browser roguelike action game with a pixel-RPG look. Pick a class, a weapon, and a doctrine, then fight through three acts of turn-based combat against the filtered roster of the [Block Tales Enemy Index](https://block-tales.fandom.com/wiki/Enemy_Index) using three cardless, timing-based actions: Ball, Sword and Dynamite.
 
-It is an original game inspired by the class / weapon structure of [RENPŌ on Roblox](https://www.roblox.com/games/128197406771552/RENP). Its pixel-adventure presentation draws on classic blocky Roblox RPGs. The player uses a reference avatar supplied by the project owner; enemies, terrain, UI, names, and code are original to RECON.
+It is a fan-made game inspired by the class / weapon structure of [RENPŌ on Roblox](https://www.roblox.com/games/128197406771552/RENP) and the enemies of Block Tales. Enemy names and HP values come from the Enemy Index; the sprites, attack patterns, terrain, action mechanics, UI and code are original to this project. The player uses a reference avatar supplied by the project owner. RECON is not affiliated with or endorsed by the creators of RENPŌ or Block Tales.
 
 <p align="center">
-  <img src="docs/screenshots/title.webp" alt="RECON title screen: a retro low-resolution pixel forest with round trees, a large cream RECON logo with a sword, the icon menu palette, an upright classic red-shirt blue-trousers Roblox-style Vanguard avatar facing three side-profile enemies, and a green checkered character HUD" width="100%">
+  <img src="docs/screenshots/title.webp" alt="RECON title screen: a retro low-resolution pixel forest with round trees, a large cream RECON logo with a sword, the icon menu palette, an upright classic red-shirt blue-trousers Roblox-style Vanguard avatar facing Nooblet (2 HP), Banished Knight (12 HP) and Cruel King (30 HP), and a green checkered character HUD" width="100%">
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 
 <p align="center">
   <img src="docs/screenshots/loadout.webp" alt="Build your operative: choose Vanguard, Ghost, Cipher or Wraith, a weapon and a doctrine" width="49%">
-  <img src="docs/screenshots/combat.webp" alt="Turn-based action combat on a pixel forest stage with the top-left Ball, Sword, Other and Strategies action categories" width="49%">
+  <img src="docs/screenshots/combat.webp" alt="Turn-based action combat against Tree Golem and F'Ella on a pixel forest stage with the top-left Ball, Sword, Other and Strategies action categories" width="49%">
 </p>
 <p align="center">
   <img src="docs/screenshots/map.webp" alt="Choose your route across sectors on a bright pixel route board" width="49%">
@@ -35,7 +35,10 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
   <img src="docs/screenshots/rest.webp" alt="A safehouse offering heal or move-on choices" width="49%">
 </p>
 <p align="center">
-  <img src="docs/screenshots/actions.webp" alt="A Sword action in progress: the operative has walked in with a sword and a large hold-and-release green-bar action command is showing under the player" width="100%">
+  <img src="docs/screenshots/actions.webp" alt="A Sword action in progress against Ancient Knight: the operative has walked in with a sword and a large hold-and-release green-bar action command is showing under the player" width="100%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/boss.webp" alt="Act II boss fight against Cruel King, showing the BOSS tag, 30/30 HP, and the top-left action palette" width="100%">
 </p>
 
 ## What's inside
@@ -43,16 +46,36 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **4 classes** — Vanguard, Ghost, Cipher, and Wraith. Vanguard and Ghost are available immediately; Cipher and Wraith are unlocked with INTEL earned across runs.
 - **3 weapons and 3 doctrines** — each adds a permanent passive bonus, such as extra first-turn NRG, starting Strength, starting Block, or extra max HP.
 - **Three cardless actions** — Ball, Sword and Dynamite (shown as **Other**) are always available in combat from the top-left action palette. There are no decks, hands, draw piles, card rewards, or card shops. **Strategies** is present but empty for now.
-- **22 enemies** — 13 standard hostiles, 6 elites, and 3 act bosses. All three bosses have a second phase that changes their attack pattern and buffs them.
+- **115 Block Tales enemies** — 85 regular enemies, 13 elites and 17 bosses. Every enemy over 20 HP is a boss, and all 17 bosses have a second phase that changes their attack pattern and buffs them. Enemies over 51 HP are excluded. See [Enemy roster](#enemy-roster).
 - **11 gear items** — passive run-long effects such as extra first-turn NRG, Thorns, a starting frag grenade, or a once-per-run Emergency Beacon.
 - **7 events** — branching choices with CRED, healing, extra max HP and gear.
-- **Three-act runs** — two route choices per sector, elite fights, safehouses, Black Markets, and a boss at the end of every act.
+- **Three-act runs** — two route choices per sector, elite fights, safehouses, Black Markets, and a boss at the end of every act drawn from the act's boss pool.
 - **Pixel-RPG presentation** — a low-resolution retro forest backdrop with dither-banded sky and rounded tree canopies, the classic upright noob avatar (yellow skin, red shirt, blue legs) shared by every operative, original side-view sprites for every enemy, a top-left category action palette, chunky checkered HUD panels, and pixel fonts throughout.
 - **Action commands** — Ball is a one-second throw with a timed bounce and catch-and-rethrow animation; Sword walks in and asks you to hold left click, then release in the green area; Dynamite picks up, aims, and fills a 2-second spam-click bar. Base damage is 1 for a plain Ball, 1 extra for a bounce, 1 or 2 for Sword, and 1 / 2 / 3 for Dynamite at 25% / 75% / 100%.
 - **Enemy attacks** — hostiles walk toward their target with a stepping animation, stop in front, wait one second, then their hits land with damage numbers and HP / Block changes.
 - **Idle animations** — operatives and enemies sway, breathe, hover, pant and settle while they wait; each enemy archetype has its own idle motion.
 - **Meta progression** — INTEL is banked at the end of a run (win or lose) and spent to unlock classes. Unlocks persist locally.
 - **Auto-save** — the current run, gear, credits, and unlocks are saved after each action, so you can close the tab and continue later.
+
+## Enemy roster
+
+The roster is built from the 121 enemy entries listed in the [Block Tales Enemy Index](https://block-tales.fandom.com/wiki/Enemy_Index). Keeping every entry at 51 HP or below leaves **115 enemies**: 85 regular enemies, 13 elites and 17 bosses. Enemy names and HP are taken from the wiki; sprites and move patterns are original RECON interpretations designed for the cardless actions.
+
+- **17 bosses** — every included enemy with more than 20 HP. Each act draws one boss from its own pool, and every boss has a second phase. `Cruel King` is the Act II boss shown in the screenshot above.
+- **13 elites** — these are the official Block Tales bosses at or below 20 HP, kept in the existing elite rooms rather than being demoted to regular enemies: Spiky Killbot (2), Blue Noob (6), Red Noob (7), Supreme Ant (10), Banished Knight (12), Purple Noob (14), Sentient Statue (14), The Left Hand (15), The Right Hand (15), Temple Guardian (15), Green Noob (16), Turkey (20) and Komodo Dragon (20). The hands are indexed separately from the 15 HP Temple Guardian head.
+- **85 regular enemies** — every other included entry, distributed through the normal encounter tables.
+
+Boss pools:
+
+| Act | Boss pool (HP) |
+| --- | --- |
+| I — The Perimeter | Robur (25), Slasher (30), Azuri (30), Bigfoot (30), The Great Flocci (30), Noobador (30) |
+| II — The Interior | Cruel King (30), Greed (34), Reginald (40), Griefer (40), Solitude (40), Captain Trotter (40) |
+| III — The Core | Bubonic Plant (40), Toothy Deer (40), Fear (50), Blackrock King (50), Hatred (50) |
+
+Ignored because they are over 51 HP: Mutant (100), Supreme Mosquito (60), The Ancients (60), Frostmaw (80), Finn McCool (100) and Opticus the Magnificent (600). Entries that are not among the Enemy Index's 121 entries — for example Devious Dude, Shedletsky, Tutorial Terry, Test Dummy and Call allies — are not part of this roster.
+
+Enemy HP is exact and is no longer multiplied by an act scalar. All 115 enemies and all 17 bosses appear in the encounter tables; the old RECON enemy IDs were removed.
 
 ## How a run works
 
@@ -71,7 +94,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **Strength** adds damage per action hit. **Dexterity** adds Block. **Weak** reduces attack damage; **Frail** reduces Block gained; **Vulnerable** increases damage taken. Base action damage is modified by these statuses.
 - **Burn** and **Toxin** ignore Block. Burn ticks at the end of the afflicted unit's turn; Toxin ticks at the start of its turn.
 - **Thorns** deals damage back when you take attack damage that gets through Block.
-- Enemy HP, damage and Block are scaled to fit the 1–3 base damage action economy; later acts still harden every hostile.
+- Enemy HP is used exactly from the Enemy Index; it is not multiplied by an act scalar. Enemy attack and Block values come from each hostile's move pattern.
 - Enemy intent is always visible in a speech bubble above each hostile. Hover or tap statuses, intents, and gear for full descriptions.
 - When an enemy attacks, it walks in front of its target with a stepping animation, stops, waits one second, and then the hit lands. Player hits use the same floating damage numbers and HP / Block changes.
 - Full rules, status explanations, and tips are in the in-game **Field Manual**.
@@ -114,16 +137,16 @@ Opening `index.html` directly also works, though a local server is recommended s
 ### Tests
 
 ```bash
-# Engine test suite (61 tests)
+# Engine test suite (62 tests)
 node tests/run-tests.js
 
 # Heuristic bot smoke run: 100 full runs through all classes/weapons/doctrines
 node tests/sim.js 100
 ```
 
-The engine tests cover map generation constraints, deterministic seeds, action outcomes and damage rules, NRG and targeting, every enemy move and boss phase, status timing, class/weapon/doctrine/gear passives, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
+The engine tests cover map generation constraints, deterministic seeds, the 115-enemy roster and its HP/boss filter, every enemy move and boss phase, boss pools, action outcomes and damage rules, NRG and targeting, status timing, class/weapon/doctrine/gear passives, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
 
-The simulation bot plays complete runs using only the cardless actions and assumes perfect action-command execution. Across a 400-run sample it completes about 71% of runs with no crashes. It is there to catch crashes and give a rough balance signal; it is not a player-skill benchmark.
+The simulation bot plays complete runs using only the cardless actions and assumes perfect action-command execution. Because the Block Tales HP values are much lower than the old RECON enemy roster, the perfect-command bot currently wins nearly every run with zero crashes; it is maintained as a crash/smoke check rather than a balance benchmark. A human player still has to time the commands and manage Block and gear.
 
 A GitHub Actions workflow runs both checks on every push and pull request.
 
@@ -134,7 +157,7 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 | `index.html` | Static shell; loads the game scripts, theme, and bundled fonts. |
 | `js/util.js` | Deterministic seeded RNG and shared helpers. |
 | `js/actions.js` | The Ball, Sword and Dynamite action definitions and category palette. |
-| `js/enemies.js` | Enemy stat blocks, move patterns, boss phases, and encounter tables. |
+| `js/enemies.js` | The filtered Block Tales enemy roster (names/HP), original move patterns, boss phases, pools, and encounter tables. |
 | `js/content.js` | Classes, weapons, doctrines, gear, events, acts, and UI metadata. |
 | `js/engine.js` | Pure game engine: run creation, maps, combat, timed action resolution, rewards, shop, events, meta. |
 | `js/sprites.js` | Original blocky side-view enemy sprites generated as inline SVG, plus the shared inline-SVG frame for the reference player avatar. |
@@ -152,9 +175,10 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 
 ## Inspiration, originality, and credits
 
-- **Inspiration:** RECON is inspired by RENPŌ's structure — choosing a class, a weapon, and a doctrine; using NRG; building DEF; and fighting through roguelike acts. It is a fan-inspired original game and is **not affiliated with, endorsed by, or connected to** Igblu Studio or Roblox.
-- **Visual direction:** The bright, blocky pixel-RPG look and the classic noob player avatar draw on classic Roblox adventures such as Block Tales. The top-left category palette is based on a layout reference supplied by the project owner and redrawn with original icons. No official assets, logos, fonts, or audio from Block Tales, Roblox, or RENPŌ are included.
-- **Original content:** All actions, enemies, bosses, gear, events, names, UI, icons, enemy and boss sprites, terrain, sound effects, and code in this repository are original to this project. The player avatar is based on a reference image supplied by the project owner.
+- **Inspiration:** RECON is inspired by RENPŌ's structure — choosing a class, a weapon, and a doctrine; using NRG; building DEF; and fighting through roguelike acts. Its enemy roster draws on the [Block Tales Enemy Index](https://block-tales.fandom.com/wiki/Enemy_Index). This is a fan-made project and is **not affiliated with, endorsed by, or connected to** Igblu Studio, Roblox, or the creators of Block Tales.
+- **Enemy data:** Enemy names and HP values are sourced from the Block Tales Enemy Index; the page lists 121 entries, from which this project keeps the 115 at 51 HP or below. Entries above 51 HP are omitted. The filtered names/HP and the index-source labels used for matching are recorded in `js/enemies.js`.
+- **Visual direction:** The bright, blocky pixel-RPG look and the classic noob player avatar draw on classic Roblox adventures such as Block Tales. The top-left category palette is based on a layout reference supplied by the project owner and redrawn with original icons. No official Block Tales images, sprites, logos, textures, fonts, or audio are included; all enemy sprites and move patterns are original RECON interpretations.
+- **Original content:** All action mechanics, gear, events, UI, icons, enemy and boss sprites, move patterns, terrain, sound effects, and code in this repository are original to this project, apart from the enemy names/HP noted above and the player avatar (based on a reference image supplied by the project owner).
 - **Fonts:** [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) and [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) are bundled under the [SIL Open Font License 1.1](assets/fonts/OFL-PressStart2P.txt). The license files are [OFL-PressStart2P.txt](assets/fonts/OFL-PressStart2P.txt) and [OFL-PixelifySans.txt](assets/fonts/OFL-PixelifySans.txt).
 - **Engine/art:** The interface uses CSS and inline SVG. Enemy sprites are generated by `js/sprites.js`; the player avatar is a cropped reference image in `assets/player-noob.png`; the forest backdrop is an original low-resolution pixel illustration in `assets/retro-forest.png`. Sound effects are generated procedurally at runtime.
 

@@ -9,13 +9,13 @@
     { name: 'The Core', tag: 'ACT III', blurb: 'The control spire. End this.', hue: '#ff5d6c' }
   ];
 
-  /* The cardless actions deal 1-3 base damage instead of the old card
-   * numbers, so enemy HP, damage and Block are scaled down to match. Later
-   * acts still harden every hostile on top of its own stat block. */
+  /* Enemy HP now comes directly from the Block Tales Enemy Index, so the
+   * roster is no longer scaled by act. Difficulty rises through the boss
+   * pools and the player's own gear/loadout progression. */
   R.actScaling = [
-    { hp: 0.65, dmg: 0.65 },
-    { hp: 0.70, dmg: 0.70 },
-    { hp: 0.75, dmg: 0.75 }
+    { hp: 1, dmg: 1 },
+    { hp: 1, dmg: 1 },
+    { hp: 1, dmg: 1 }
   ];
 
   R.classes = {
