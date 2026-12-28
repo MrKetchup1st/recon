@@ -31,7 +31,7 @@
       timing: 'tap',
       windowScale: 1,
       closestOnly: true,
-      desc: 'Walk in with the sword and tap when the marker is in the green area for 2 damage; otherwise deal 1. Only targets the closest enemy.'
+      desc: 'Walk in with the sword and tap when the marker is in the green area for 3 damage; otherwise deal 2. Only targets the closest enemy.'
     },
     other: {
       id: 'other',
@@ -90,7 +90,7 @@
       windowScale: 0.5,
       closestOnly: true,
       moveCard: true,
-      desc: 'A heavier stab with half the Sword’s green window. Tap in the green for 3 damage; otherwise deal 2. Only targets the closest enemy.'
+      desc: 'A stab with half the Sword’s green window. Tap in the green for 3 damage; otherwise deal 2. Only targets the closest enemy.'
     },
     rocket_boots: {
       id: 'rocket_boots',
@@ -117,7 +117,7 @@
       timing: 'tap',
       windowScale: 1,
       moveCard: true,
-      desc: 'Throw the sword at any enemy, even one behind others. Tap in the green for 1 damage; if the tap misses, the sword misses and deals 0.'
+      desc: 'Throw the sword at any enemy, even one behind others. Tap in the green for 2 damage, 1 less than a perfect Sword hit; if the tap misses, the sword misses and deals 0.'
     },
     fireball: {
       id: 'fireball',
@@ -155,7 +155,7 @@
       closestOnly: true,
       moveCard: true,
       poisonTurns: 2,
-      desc: 'Tap in the green for 1 damage and 2 turns of Poison; otherwise deal 0. Deals 1 less than Sword and only targets the closest enemy.'
+      desc: 'Tap in the green for 2 damage and 2 turns of Poison; otherwise deal 1. Deals 1 less than Sword and only targets the closest enemy.'
     }
   };
 

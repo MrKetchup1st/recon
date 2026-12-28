@@ -805,8 +805,9 @@ test('run state stays JSON-serialisable after actions', function () {
 test('action timing table follows thresholds and rounding', function () {
   assert.deepEqual(E.actionOutcomeDamage(R.actions.ball, { bounced: false }), [1]);
   assert.deepEqual(E.actionOutcomeDamage(R.actions.ball, { bounced: true }), [1, 1]);
-  assert.deepEqual(E.actionOutcomeDamage(R.actions.sword, { perfect: false }), [1]);
-  assert.deepEqual(E.actionOutcomeDamage(R.actions.sword, { perfect: true }), [2]);
+  assert.deepEqual(E.actionOutcomeDamage(R.actions.sword, { perfect: false }), [2]);
+  assert.deepEqual(E.actionOutcomeDamage(R.actions.sword, { perfect: true }), [3]);
+  assert.deepEqual(E.actionOutcomeDamage(R.actions.sword, {}), [2]);
   assert.deepEqual(E.actionOutcomeDamage(R.actions.launcher, {}), [2]);
   assert.deepEqual(E.actionOutcomeDamage(R.actions.defense_down, {}), []);
   assert.deepEqual(E.actionOutcomeDamage(R.actions.linebounce, {}), [2], 'linebounce primary representation');
@@ -816,12 +817,12 @@ test('action timing table follows thresholds and rounding', function () {
   assert.deepEqual(E.actionOutcomeDamage(R.actions.rocket_boots, { perfect: true }), [1]);
   assert.deepEqual(E.actionOutcomeDamage(R.actions.rocket_boots, { perfect: false }), [0]);
   assert.deepEqual(E.actionOutcomeDamage(R.actions.rocket_boots, {}), [0]);
-  assert.deepEqual(E.actionOutcomeDamage(R.actions.sword_toss, { perfect: true }), [1]);
+  assert.deepEqual(E.actionOutcomeDamage(R.actions.sword_toss, { perfect: true }), [2]);
   assert.deepEqual(E.actionOutcomeDamage(R.actions.sword_toss, { perfect: false }), [0]);
   assert.deepEqual(E.actionOutcomeDamage(R.actions.sword_toss, {}), [0]);
-  assert.deepEqual(E.actionOutcomeDamage(R.actions.infect, { perfect: true }), [1]);
-  assert.deepEqual(E.actionOutcomeDamage(R.actions.infect, { perfect: false }), [0]);
-  assert.deepEqual(E.actionOutcomeDamage(R.actions.infect, {}), [0]);
+  assert.deepEqual(E.actionOutcomeDamage(R.actions.infect, { perfect: true }), [2]);
+  assert.deepEqual(E.actionOutcomeDamage(R.actions.infect, { perfect: false }), [1]);
+  assert.deepEqual(E.actionOutcomeDamage(R.actions.infect, {}), [1]);
   assert.deepEqual(E.actionOutcomeDamage(R.actions.fireball, {}), []);
   assert.deepEqual(E.actionOutcomeDamage(R.actions.focus, {}), []);
   const otherCases = [
@@ -988,7 +989,7 @@ test('Sword, Power Stab and Infect can only target the closest living enemy; Swo
 
   res = E.useAction(run, 'sword', e0.uid, { perfect: true });
   assert.ok(res.ok);
-  assert.equal(e0.hp, 48);
+  assert.equal(e0.hp, 47);
   assert.equal(e1.hp, 50);
   assert.equal(e2.hp, 50);
   assert.equal(run.combat.player.sp, spBefore, 'Sword is free');
@@ -1003,7 +1004,7 @@ test('Sword, Power Stab and Infect can only target the closest living enemy; Swo
 
   res = E.useAction(run, 'power_stab', e0.uid, { perfect: true });
   assert.ok(res.ok);
-  assert.equal(e0.hp, 45);
+  assert.equal(e0.hp, 44);
   assert.equal(run.combat.player.sp, spBefore - 1);
   assert.equal(run.combat.movesThisTurn, 1);
 
@@ -1015,7 +1016,7 @@ test('Sword, Power Stab and Infect can only target the closest living enemy; Swo
   assert.equal(run.combat.movesThisTurn, 0);
   res = E.useAction(run, 'infect', e0.uid, { perfect: true });
   assert.ok(res.ok);
-  assert.equal(e0.hp, 44);
+  assert.equal(e0.hp, 42);
   assert.equal(e0.statuses.poison, 2);
   assert.equal(run.combat.player.sp, 2);
   assert.equal(run.combat.movesThisTurn, 1);
@@ -1023,7 +1024,7 @@ test('Sword, Power Stab and Infect can only target the closest living enemy; Swo
   resetTurn(run, { sp: 3 });
   res = E.useAction(run, 'sword_toss', e2.uid, { perfect: true });
   assert.ok(res.ok, 'Sword Toss can reach past the closest enemy');
-  assert.equal(e2.hp, 49);
+  assert.equal(e2.hp, 48);
   assert.equal(e1.hp, 50);
   assert.equal(run.combat.player.sp, 3);
   assert.equal(run.combat.movesThisTurn, 1);
@@ -1038,13 +1039,13 @@ test('Sword, Power Stab and Infect can only target the closest living enemy; Swo
   assert.equal(res.error, 'That move can only target the closest enemy.');
   res = E.useAction(run, 'sword', e1.uid, { perfect: true });
   assert.ok(res.ok);
-  assert.equal(e1.hp, 48);
-  assert.equal(e2.hp, 49);
+  assert.equal(e1.hp, 47);
+  assert.equal(e2.hp, 48);
 });
 
 test('SP carries over, regenerates on turns 3/5/7 and moves reset every turn', function () {
   const run = freshCombat({ classId: 'vanguard', weaponId: 'knife', doctrineId: 'training_wheel', enemies: ['helmet_noob'] });
-  const e = run.combat.enemies[0];
+  const e = setEnemyTough(run, 0, 50);
   e.pattern = ['b'];
   e.moveIndex = 0;
   quietCombat(run, { sp: 1 });
@@ -1249,15 +1250,15 @@ test('staged Ball bounce respects Predator and rejects dead targets', function (
   assert.equal(E.useBallBounce(run, e.uid).ok, false);
 });
 
-test('Sword deals 1 or 2 damage by timing and is free', function () {
+test('Sword deals 2 or 3 damage by timing and is free', function () {
   let run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
   let e = setEnemyTough(run, 0, 50);
   quietCombat(run);
   let res = E.useAction(run, 'sword', e.uid, { perfect: false });
   assert.ok(res.ok);
-  assert.equal(res.damage, 1);
+  assert.equal(res.damage, 2);
   assert.equal(res.hits, 1);
-  assert.equal(e.hp, 49);
+  assert.equal(e.hp, 48);
   assert.equal(run.combat.player.sp, 3);
   assert.equal(run.combat.movesThisTurn, 1);
 
@@ -1266,9 +1267,9 @@ test('Sword deals 1 or 2 damage by timing and is free', function () {
   quietCombat(run);
   res = E.useAction(run, 'sword', e.uid, { perfect: true });
   assert.ok(res.ok);
-  assert.equal(res.damage, 2);
+  assert.equal(res.damage, 3);
   assert.equal(res.hits, 1);
-  assert.equal(e.hp, 48);
+  assert.equal(e.hp, 47);
   assert.equal(run.combat.player.sp, 3);
 });
 
@@ -1327,8 +1328,8 @@ test('Ghost first-hit bonus applies once per combat to the first damaging hit', 
   assert.equal(run.combat.movesThisTurn, 1);
 
   res = E.useAction(run, 'sword', e.uid, { perfect: true });
-  assert.equal(res.damage, 2, 'later actions get no Predator bonus');
-  assert.equal(e.hp, 44);
+  assert.equal(res.damage, 3, 'later actions get no Predator bonus');
+  assert.equal(e.hp, 43);
   assert.equal(run.combat.movesThisTurn, 2);
 
   E.endTurn(run);
@@ -1337,8 +1338,8 @@ test('Ghost first-hit bonus applies once per combat to the first damaging hit', 
   assert.equal(run.combat.flags.firstHitUsed, true, 'the bonus does not reset each turn');
   e.block = 0;
   res = E.useAction(run, 'sword', e.uid, { perfect: true });
-  assert.equal(res.damage, 2, 'still no Predator bonus on later turns');
-  assert.equal(e.hp, 42);
+  assert.equal(res.damage, 3, 'still no Predator bonus on later turns');
+  assert.equal(e.hp, 40);
 });
 
 test('Ghost first-hit bonus skips zero-damage actions', function () {
@@ -1357,8 +1358,8 @@ test('Ghost first-hit bonus skips zero-damage actions', function () {
 
   res = E.useAction(run, 'sword', e.uid, { perfect: true });
   assert.ok(res.ok);
-  assert.equal(res.damage, 4, '2 base + 2 Predator');
-  assert.equal(e.hp, 46);
+  assert.equal(res.damage, 5, '3 base + 2 Predator');
+  assert.equal(e.hp, 45);
   assert.equal(run.combat.flags.firstHitUsed, true);
   assert.equal(run.combat.movesThisTurn, 2);
 });
@@ -1527,15 +1528,15 @@ test('Cipher Defense Down adds +1 per hit after Vulnerable and before Block', fu
   e.statuses.defenseDown = 4;
   resetTurn(run);
   res = E.useAction(run, 'sword', e.uid, { perfect: true });
-  assert.equal(res.damage, 3, '4 stacks still add only +1 per hit');
-  assert.equal(e.hp, 43);
+  assert.equal(res.damage, 4, '3 base + 1 Defense Down; 4 stacks still add only +1 per hit');
+  assert.equal(e.hp, 42);
 
   e.statuses.vulnerable = 1;
   e.statuses.defenseDown = 1;
   resetTurn(run);
   res = E.useAction(run, 'ball', e.uid, { bounced: false });
   assert.equal(res.damage, 2, 'floor(1 * 1.5) = 1, then Defense Down adds +1');
-  assert.equal(e.hp, 41);
+  assert.equal(e.hp, 40);
 
   e.statuses.vulnerable = 0;
   e.statuses.defenseDown = 1;
@@ -1543,7 +1544,7 @@ test('Cipher Defense Down adds +1 per hit after Vulnerable and before Block', fu
   resetTurn(run);
   res = E.useAction(run, 'ball', e.uid, { bounced: false });
   assert.equal(res.damage, 0, 'Defense Down adds before Block, which absorbs all 2');
-  assert.equal(e.hp, 41);
+  assert.equal(e.hp, 40);
   assert.equal(e.block, 0);
   assert.equal(run.combat.player.sp, 2, 'only Defense Down cost SP');
 });
@@ -3307,7 +3308,7 @@ test('the removed breach, bastion and phantom doctrines are rejected by createRu
   }
 });
 
-test('Sword Toss can target any enemy, dealing 1 on a perfect tap and 0 on a miss', function () {
+test('Sword Toss can target any enemy, dealing 2 on a perfect tap and 0 on a miss', function () {
   const run = freshCombat({ classId: 'vanguard', enemies: ['nooblet', 'sharp_nooblet', 'cultist_noob'] });
   const e0 = setEnemyTough(run, 0, 50);
   const e1 = setEnemyTough(run, 1, 50);
@@ -3324,9 +3325,9 @@ test('Sword Toss can target any enemy, dealing 1 on a perfect tap and 0 on a mis
 
   let res = E.useAction(run, 'sword_toss', e2.uid, { perfect: true });
   assert.ok(res.ok);
-  assert.equal(res.damage, 1);
+  assert.equal(res.damage, 2);
   assert.equal(res.hits, 1);
-  assert.equal(e2.hp, 49);
+  assert.equal(e2.hp, 48);
   assert.equal(e0.hp, 50);
   assert.equal(e1.hp, 50);
   assert.equal(run.combat.player.sp, spBefore, 'Sword Toss is free');
@@ -3339,7 +3340,7 @@ test('Sword Toss can target any enemy, dealing 1 on a perfect tap and 0 on a mis
   assert.equal(res.hits, 0);
   assert.equal(e0.hp, 50);
   assert.equal(e1.hp, 50);
-  assert.equal(e2.hp, 49);
+  assert.equal(e2.hp, 48);
   assert.equal(run.combat.player.sp, spBefore);
   assert.equal(run.combat.movesThisTurn, 1);
   assert.match(run.combat.log.join(' '), /does no damage/);
@@ -3368,9 +3369,9 @@ test('Infect targets only the closest enemy and applies Poison only on a perfect
 
   res = E.useAction(run, 'infect', e0.uid, { perfect: false });
   assert.ok(res.ok);
-  assert.equal(res.damage, 0);
-  assert.equal(res.hits, 0);
-  assert.equal(e0.hp, 50);
+  assert.equal(res.damage, 1);
+  assert.equal(res.hits, 1);
+  assert.equal(e0.hp, 49);
   assert.equal(e0.statuses.poison, 0, 'a miss applies no Poison');
   assert.equal(e1.statuses.poison, 0);
   assert.equal(run.combat.player.sp, 2, 'Infect costs 1 SP even on a miss');
@@ -3379,9 +3380,9 @@ test('Infect targets only the closest enemy and applies Poison only on a perfect
   resetTurn(run, { sp: 3 });
   res = E.useAction(run, 'infect', e0.uid, { perfect: true });
   assert.ok(res.ok);
-  assert.equal(res.damage, 1);
+  assert.equal(res.damage, 2);
   assert.equal(res.hits, 1);
-  assert.equal(e0.hp, 49);
+  assert.equal(e0.hp, 47);
   assert.equal(e0.statuses.poison, 2);
   assert.equal(e1.statuses.poison, 0, 'Poison only lands on the chosen closest target');
   assert.equal(run.combat.player.sp, 2);
@@ -3815,8 +3816,8 @@ test('every action executes for allowed classes and is rejected for others', fun
   const cases = [
     { action: 'ball', outcome: { bounced: false }, hits: 1 },
     { action: 'ball', outcome: { bounced: true }, hits: 2 },
-    { action: 'sword', outcome: { perfect: false }, hits: 1 },
-    { action: 'sword', outcome: { perfect: true }, hits: 1 },
+    { action: 'sword', outcome: { perfect: false }, hits: 1, damage: 2 },
+    { action: 'sword', outcome: { perfect: true }, hits: 1, damage: 3 },
     { action: 'other', outcome: { percent: 0 }, hits: 0 },
     { action: 'other', outcome: { percent: 25 }, hits: 1 },
     { action: 'other', outcome: { percent: 75 }, hits: 1 },
@@ -3829,11 +3830,11 @@ test('every action executes for allowed classes and is rejected for others', fun
     { action: 'rocket_boots', outcome: { perfect: false }, hits: 0, damage: 0 },
     { action: 'rocket_boots', outcome: { perfect: true }, hits: 1, damage: 1, burns: true },
     { action: 'sword_toss', outcome: { perfect: false }, hits: 0, damage: 0 },
-    { action: 'sword_toss', outcome: { perfect: true }, hits: 1, damage: 1 },
+    { action: 'sword_toss', outcome: { perfect: true }, hits: 1, damage: 2 },
     { action: 'fireball', outcome: {}, hits: 0, damage: 0, burnsAll: true },
     { action: 'focus', outcome: {}, hits: 0, damage: 0, moves: E.MAX_MOVES, endedTurn: true },
-    { action: 'infect', outcome: { perfect: false }, hits: 0, damage: 0 },
-    { action: 'infect', outcome: { perfect: true }, hits: 1, damage: 1, poisons: true }
+    { action: 'infect', outcome: { perfect: false }, hits: 1, damage: 1, noPoison: true },
+    { action: 'infect', outcome: { perfect: true }, hits: 1, damage: 2, poisons: true }
   ];
   for (const classId of R.classIds) {
     for (const spec of cases) {
@@ -3889,6 +3890,7 @@ test('every action executes for allowed classes and is rejected for others', fun
         assert.equal(other.statuses.burn, 2, label + ' second target Burn');
       }
       if (spec.poisons) assert.equal(target.statuses.poison, 2, label + ' Poison');
+      if (spec.noPoison) assert.equal(target.statuses.poison, 0, label + ' no Poison on a miss');
     }
   }
 });

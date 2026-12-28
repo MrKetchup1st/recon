@@ -736,7 +736,7 @@
   function actionOutcomeDamage(action, outcome) {
     outcome = outcome || {};
     if (action.id === 'ball') return outcome.bounced ? [BALL_HIT_DAMAGE, BALL_BOUNCE_DAMAGE] : [BALL_HIT_DAMAGE];
-    if (action.id === 'sword') return [outcome.perfect ? 2 : 1];
+    if (action.id === 'sword') return [outcome.perfect ? 3 : 2];
     if (action.id === 'other') {
       const pct = Math.max(0, Math.min(100, Math.round(Number(outcome.percent) || 0)));
       if (pct >= 100) return [3];
@@ -748,8 +748,8 @@
     if (action.id === 'linebounce') return [2];
     if (action.id === 'power_stab') return [outcome.perfect ? 3 : 2];
     if (action.id === 'rocket_boots') return [outcome.perfect ? 1 : 0];
-    if (action.id === 'sword_toss') return [outcome.perfect ? 1 : 0];
-    if (action.id === 'infect') return [outcome.perfect ? 1 : 0];
+    if (action.id === 'sword_toss') return [outcome.perfect ? 2 : 0];
+    if (action.id === 'infect') return [outcome.perfect ? 2 : 1];
     if (action.id === 'fireball' || action.id === 'focus') return [];
     return [];
   }

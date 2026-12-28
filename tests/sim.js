@@ -52,14 +52,14 @@ function incomingDamage(run) {
 
 function actionBaseHits(actionId) {
   if (actionId === 'ball') return [1, 1];
-  if (actionId === 'sword') return [2];
+  if (actionId === 'sword') return [3];
   if (actionId === 'other') return [3];
   if (actionId === 'launcher') return [2];
   if (actionId === 'linebounce') return [2];
   if (actionId === 'power_stab') return [3];
   if (actionId === 'rocket_boots') return [1];
-  if (actionId === 'sword_toss') return [1];
-  if (actionId === 'infect') return [1];
+  if (actionId === 'sword_toss') return [2];
+  if (actionId === 'infect') return [2];
   return [];
 }
 
