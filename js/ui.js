@@ -16,6 +16,7 @@
   const ATTACK_HIT_GAP_MS = 85;
   const ATTACK_IMPACT_HOLD_MS = 90;
   const ATTACK_GROUP_GAP_MS = 75;
+  const ENEMY_PRE_APPROACH_MS = 260;
   const TURN_LEAD_MS = 220;
 
   const state = {
@@ -23,13 +24,14 @@
     run: null,
     settings: { sound: true },
     screen: 'title',
-    loadout: { classId: 'vanguard', weaponId: 'knife', doctrineId: 'bastion' },
+    loadout: { classId: 'vanguard', weaponId: 'knife', doctrineId: 'training_wheel', starterCardId: 'sword_toss' },
     modal: null,
     rewardPick: { ref: null, gearId: null, gearSkipped: false },
     selectedAction: null,
     actionHint: null,
     busy: false,
     animating: false,
+    blockWindow: null,
     endSummary: null
   };
 
@@ -281,8 +283,11 @@
         state.loadout.classId = saved.loadout.classId;
         state.loadout.weaponId = saved.loadout.weaponId;
         state.loadout.doctrineId = saved.loadout.doctrineId;
+        if (R.starterCardIds && R.starterCardIds.indexOf(saved.loadout.starterCardId) !== -1) {
+          state.loadout.starterCardId = saved.loadout.starterCardId;
+        }
       }
-      if (saved.run && saved.run.v === 3 && R.classes[saved.run.classId] && R.weapons[saved.run.weaponId] && R.doctrines[saved.run.doctrineId] && validPhase(saved.run.phase)) {
+      if (saved.run && saved.run.v === 4 && R.classes[saved.run.classId] && R.weapons[saved.run.weaponId] && R.doctrines[saved.run.doctrineId] && validPhase(saved.run.phase)) {
         state.run = saved.run;
         if (state.run.phase === 'victory' || state.run.phase === 'defeat') {
           let summary = state.run.summary;
@@ -480,7 +485,8 @@
     if (state.run) return runCardConfig(state.run);
     const weapon = R.weapons[state.loadout.weaponId];
     const cls = R.classes[state.loadout.classId];
-    const maxHp = cls.hp + (weapon.maxHp || 0);
+    const doctrine = R.doctrines[state.loadout.doctrineId] || {};
+    const maxHp = cls.hp + (weapon.maxHp || 0) + (doctrine.maxHp || 0);
     const sp = E.startingSp({
       weaponId: state.loadout.weaponId,
       doctrineId: state.loadout.doctrineId,
@@ -644,8 +650,8 @@
     const lo = state.loadout;
     const cls = R.classes[lo.classId];
     const weapon = R.weapons[lo.weaponId];
-    const doctrine = R.doctrines[lo.doctrineId];
-    const maxHp = cls.hp + (weapon.maxHp || 0);
+    const doctrine = R.doctrines[lo.doctrineId] || {};
+    const maxHp = cls.hp + (weapon.maxHp || 0) + (doctrine.maxHp || 0);
 
     const classCards = R.classIds.map(function (id) {
       const c = R.classes[id];
@@ -705,6 +711,51 @@
       );
     }).join('');
 
+    const starterGlyphs = { sword_toss: '↗', fireball: '●', focus: '◎', infect: '☣' };
+    const starterCardCards = lo.doctrineId === 'card_choice'
+      ? '<div class="starter-card-picker">' +
+          '<div class="starter-card-head">Choose 1 of 4 starting cards.</div>' +
+          '<div class="option-grid starter-grid">' +
+            (R.starterCardIds || []).map(function (id) {
+              const a = R.actions[id];
+              if (!a) return '';
+              const selected = lo.starterCardId === id;
+              const category = a.category === 'strategies' ? 'Strategy' : a.category === 'ball' ? 'Ball' : 'Sword';
+              return (
+                '<div class="option-card option-compact starter-option' + (selected ? ' selected' : '') + '">' +
+                  '<button type="button" class="option-main" data-action="pickStarterCard" data-id="' + id + '" aria-pressed="' + (selected ? 'true' : 'false') + '">' +
+                    '<span class="option-top">' +
+                      '<span class="emblem" style="--cc:' + a.tone + '">' + esc(starterGlyphs[id] || '✦') + '</span>' +
+                      '<span class="option-titles"><span class="option-name">' + esc(a.name) + '</span><span class="option-role">' + category + ' · ' + (a.spCost ? a.spCost + ' SP' : 'FREE') + '</span></span>' +
+                      (selected ? '<span class="option-check">STARTING</span>' : '') +
+                    '</span>' +
+                    '<span class="option-blurb">' + esc(a.desc) + '</span>' +
+                  '</button>' +
+                '</div>'
+              );
+            }).join('') +
+          '</div>' +
+        '</div>'
+      : '';
+    const startingCard = R.actions[lo.starterCardId];
+    const kitActions = R.actionCategoriesFor(lo.classId).map(function (cat) {
+      if (cat.actionId && R.actions[cat.actionId]) {
+        return { label: cat.label, action: R.actions[cat.actionId], tone: cat.tone };
+      }
+      if (cat.id === 'strategies') {
+        if (cls.strategyAction && R.actions[cls.strategyAction]) {
+          return { label: 'Strategies', action: R.actions[cls.strategyAction], tone: cat.tone };
+        }
+        if (startingCard && startingCard.category === 'strategies') {
+          return { label: 'Strategies', action: startingCard, tone: cat.tone };
+        }
+      }
+      return null;
+    }).filter(function (entry) { return !!entry; });
+    if (lo.doctrineId === 'card_choice' && startingCard && !kitActions.some(function (entry) { return entry.action.id === startingCard.id; })) {
+      kitActions.push({ label: startingCard.category === 'strategies' ? 'Strategies' : startingCard.category === 'ball' ? 'Ball' : 'Sword', action: startingCard, tone: startingCard.tone });
+    }
+
     return (
       '<div class="screen loadout-screen">' +
         '<header class="subpage-top">' +
@@ -718,7 +769,7 @@
           '<div class="page-heading">' +
             '<p class="eyebrow">INSERTION PREP</p>' +
             '<h2>Build your operative</h2>' +
-            '<p class="lead">Choose a class, a weapon, and a doctrine. Every operative gets free Sword and Ball basic attacks, makes 2 moves a turn, and uses SP for special moves. Elite fights can drop new move cards.</p>' +
+            '<p class="lead">Choose a class, a weapon, and a doctrine. Every operative starts at 15 HP, gets free Sword and Ball basic attacks, makes 2 moves a turn, blocks enemy attacks with a timed SPACE/tap, and uses SP for special moves. Train, pick HP+, or pick one of four starting cards. Elite fights can drop new move cards.</p>' +
           '</div>' +
           '<div class="loadout-grid">' +
             '<div class="loadout-main">' +
@@ -731,8 +782,9 @@
                 '<div class="option-grid three">' + weaponCards + '</div>' +
               '</section>' +
               '<section class="builder-step">' +
-                '<div class="step-head"><span class="step-num">3</span><span class="step-title">Doctrine</span><span class="step-desc">Opens each combat with an edge.</span></div>' +
+                '<div class="step-head"><span class="step-num">3</span><span class="step-title">Doctrine</span><span class="step-desc">Choose a training aid, more HP, or a starting card.</span></div>' +
                 '<div class="option-grid three">' + doctrineCards + '</div>' +
+                starterCardCards +
               '</section>' +
             '</div>' +
             '<aside class="summary-panel panel" aria-label="Loadout summary">' +
@@ -743,7 +795,7 @@
               '<div class="summary-block">' +
                 '<span class="summary-label">Operative</span>' +
                 '<div class="summary-statline">' +
-                  '<span><b>' + maxHp + '</b>HP' + (weapon.maxHp ? ' (incl. +' + weapon.maxHp + ')' : '') + '</span>' +
+                  '<span><b>' + maxHp + '</b>HP' + ((weapon.maxHp || doctrine.maxHp) ? ' (incl. +' + ((weapon.maxHp || 0) + (doctrine.maxHp || 0)) + ')' : '') + '</span>' +
                   (cls.defense ? '<span><b>' + cls.defense + '</b>DEF</span>' : '') +
                   '<span><b>2</b>moves / turn</span>' +
                   '<span><b>' + E.MAX_SP + '</b>max SP</span>' +
@@ -751,11 +803,15 @@
               '</div>' +
               '<div class="summary-block"><span class="summary-label">Class ability</span><div class="summary-value"><strong>' + esc(cls.passive.name) + '</strong> — ' + esc(cls.passive.desc) + '</div></div>' +
               '<div class="summary-block"><span class="summary-label">Weapon</span><div class="summary-value"><strong>' + esc(weapon.name) + '</strong> — ' + esc(weapon.bonus) + '</div></div>' +
-              '<div class="summary-block"><span class="summary-label">Doctrine</span><div class="summary-value"><strong>' + esc(doctrine.name) + '</strong> — ' + esc(doctrine.bonus) + '</div></div>' +
+              '<div class="summary-block"><span class="summary-label">Doctrine</span><div class="summary-value"><strong>' + esc(doctrine.name) + '</strong> — ' + esc(doctrine.bonus) +
+                (lo.doctrineId === 'card_choice' && startingCard
+                  ? '<div class="summary-starting">Starting card: <strong>' + esc(startingCard.name) + '</strong> — ' + esc(startingCard.desc) + '</div>'
+                  : '') +
+                '</div></div>' +
               '<div class="summary-block"><span class="summary-label">Action kit</span><div class="loadout-actions">' +
-                R.actionCategoriesFor(lo.classId).filter(function (c) { return !!c.actionId; }).map(function (c) {
-                  const a = R.actions[c.actionId];
-                  return '<span class="loadout-action-chip tone-' + c.tone + '"><b>' + esc(c.label) + '</b><em>' + esc(a.name) + ' · ' + (a.spCost ? a.spCost + ' SP' : 'FREE') + '</em></span>';
+                kitActions.map(function (entry) {
+                  const a = entry.action;
+                  return '<span class="loadout-action-chip tone-' + entry.tone + '"><b>' + esc(entry.label) + '</b><em>' + esc(a.name) + ' · ' + (a.spCost ? a.spCost + ' SP' : 'FREE') + '</em></span>';
                 }).join('') +
               '</div></div>' +
               '<div class="summary-actions">' +
@@ -1274,9 +1330,11 @@
   function helpModal() {
     const rules = [
       ['Turns', 'You get 2 moves each turn. After your second move, the enemies act automatically. The End Turn button or E lets you pass the rest of the turn early.'],
-      ['SP', 'Special points, max 3. Start each combat with the SP granted by your weapon, doctrine and gear (base 0). SP carries over turns, and you gain 1 SP at the start of turns 3, 5, 7… Basic Sword and Ball cost 0 SP; Launcher and other special moves cost 1 SP; Dynamite costs 2 SP.'],
-      ['Move menus', 'Click Ball/Launcher, Sword or Other in the top-left panel to open a menu containing only that category’s moves. Pick a move, then a target if needed. Move cards you find appear in their category menu. Strategies applies directly.'],
-      ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Sword and Power Stab can only target the closest living enemy. Linebounce and Strategies hit without choosing a target.'],
+      ['SP', 'Special points, max 3. Start each combat with the SP granted by your weapon and gear (base 0). SP carries over turns, and you gain 1 SP at the start of turns 3, 5, 7… Sword, Ball, Sword Toss and Focus cost 0 SP; linebounce, Power Stab, Rocket Boots, Fireball, Infect and Defense Down cost 1 SP; Dynamite costs 2 SP.'],
+      ['Move menus', 'Click Ball/Launcher, Sword, Other or Strategies in the top-left panel to open a menu containing only that category’s moves. Pick a move, then a target if needed. Move cards appear in their category menu.'],
+      ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Sword, Power Stab and Infect can only target the closest living enemy. Sword Toss can target any enemy, including one behind others. Linebounce, Fireball, Focus and Defense Down need no target.'],
+      ['Blocking', 'Enemy attacks show a block window: 0.5s for instant rushes, 0.6s for stand-off rushes, 0.8s for jump slams. Press SPACE or tap the hero during the window to block that enemy action’s attack damage. Debuffs from the move still apply. Training Wheel puts a red ! above you only while the window is open; without it, you must time the block from the attack animation. You start with 15 HP.'],
+      ['Doctrines', 'Training Wheel reveals the block window with a red !. HP+ adds 10 max HP. Card Choice starts you with one of four cards: Sword Toss, Fireball, Focus or Infect.'],
       ['Ball', 'The first hit lands for 1 damage after a 1-second flight. Click during that flight to bounce it back, catch it and throw it again; the second hit also deals 1 damage. Wraith replaces Ball with the Launcher.'],
       ['Launcher', 'Wraith fires a rocket launcher at the chosen target for 2 damage. The closest enemy on each side of the target takes 1 splash damage. The rocket fires immediately after you pick the target.'],
       ['Sword', 'The operative walks in with the sword. Tap or click when the marker is in the green area to deal 2 damage; otherwise it deals 1. Only targets the closest enemy. Basic Sword costs 0 SP.'],
@@ -1284,10 +1342,15 @@
       ['Linebounce', 'Move card. Bounce through every living enemy, hitting each one once for 2 damage in turn. A lone enemy takes only 2 damage. Costs 1 SP; no target choice.'],
       ['Power Stab', 'Move card. The green window is half the size of Sword’s. Tap in the green for 3 damage; otherwise deal 2. Only targets the closest enemy. Costs 1 SP.'],
       ['Rocket Boots', 'Move card. Uses the same green window as Sword. Tap in the green for 1 damage and 2 turns of Burn; otherwise deal 0. Costs 1 SP.'],
-      ['Strategies', 'Cipher’s Strategies button spends 1 SP to apply Defense Down to all enemies for 2 turns. Other operatives have no strategies yet.'],
+      ['Sword Toss', 'Move card. Pick any enemy, then use the Sword timing. A perfect tap throws it for 1 damage; a miss makes the sword miss for 0. Costs 0 SP.'],
+      ['Infect', 'Move card. Closest enemy only; uses the Sword timing. A perfect tap deals 1 damage and 2 turns of Poison; a miss deals 0 and applies no Poison. Costs 1 SP.'],
+      ['Fireball', 'Move card. A ball card that ignites every living enemy with 2 turns of Burn. It deals no direct damage. Costs 1 SP.'],
+      ['Focus', 'Strategy move card. Trade the rest of your turn for 1 SP. Focus ends your turn immediately. Costs 0 SP.'],
+      ['Strategies', 'The Strategies menu holds Cipher’s Defense Down and any owned Strategy cards. Defense Down costs 1 SP and affects all enemies for 2 turns.'],
       ['Class abilities', 'Vanguard has 1 Defense: every incoming enemy hit deals 1 less damage. Ghost’s first hit in each fight deals +2 damage. Cipher uses Defense Down from Strategies. Wraith’s Ball is replaced by the Launcher.'],
-      ['Block', 'Block absorbs incoming attack damage before HP. It is removed at the start of your turn. Dexterity adds to Block gained; Frail reduces it.'],
-      ['Burn & Toxin', 'Burn deals 1 damage at the end of the afflicted unit’s turn, ignoring Block, for its remaining number of turns. Toxin deals its stacks at the start of the turn, ignoring Block.'],
+      ['Block points', 'Block points absorb incoming attack damage before HP. They are removed at the start of your turn. Dexterity adds to Block gained; Frail reduces it. Active blocking is a separate timed action and does not spend these points.'],
+      ['Burn, Poison & Toxin', 'Burn deals 1 damage at the end of the afflicted unit’s turn, ignoring Block, for its remaining number of turns. Poison deals 1 damage at the start of its turn for its remaining number of turns. Toxin deals its stacks at the start of the turn, ignoring Block.'],
+      ['Enemy attacks', 'Enemies use three attack styles: instant rushes, stand-off rushes and jump slams, with 0.5s, 0.6s and 0.8s block windows. Some enemy attacks also inflict Weak, Vulnerable, Frail, Burn or Toxin.'],
       ['Elites & gear', 'Elite and boss rooms guarantee a gear choice. Elites also drop one random unowned move card your class can use; claim rewards to learn it. Gear and move cards last the whole run.'],
       ['Hostiles', 'The roster uses Block Tales Enemy Index enemies at 51 HP or below. Enemies over 20 HP are bosses; the official bosses below that line fill the elite slots.'],
       ['Shops & CRED', 'CRED is earned from fights and spent at Black Markets on gear and healing.'],
@@ -1827,6 +1890,213 @@
     }
   }
 
+  function blockIndicatorEnabled() {
+    const run = state.run;
+    const doctrine = run && R.doctrines ? R.doctrines[run.doctrineId] : null;
+    return !!(doctrine && doctrine.blockIndicator);
+  }
+
+  function showBlockGuard() {
+    const heroArt = heroArtElement();
+    if (!heroArt) return;
+    const layer = actionLayer();
+    const box = actionDomBox(heroArt);
+    if (!box) return;
+    const ring = document.createElement('span');
+    ring.className = 'fx-block-guard';
+    ring.style.left = box.cx + 'px';
+    ring.style.top = (box.top + box.height * 0.5) + 'px';
+    layer.appendChild(ring);
+    setTimeout(function () { if (ring.parentNode) ring.parentNode.removeChild(ring); }, 460);
+  }
+
+  function showBlockAlert() {
+    const heroArt = heroArtElement();
+    if (!heroArt) return null;
+    const layer = actionLayer();
+    const box = actionDomBox(heroArt);
+    if (!box) return null;
+    const alert = document.createElement('span');
+    alert.className = 'fx-block-alert';
+    alert.textContent = '!';
+    alert.title = 'Block now! Press SPACE or tap the hero.';
+    alert.setAttribute('aria-hidden', 'true');
+    alert.style.left = box.cx + 'px';
+    alert.style.top = Math.max(34, box.top - 34) + 'px';
+    layer.appendChild(alert);
+    return alert;
+  }
+
+  function waitForBlockWindow(windowMs, uid) {
+    return new Promise(function (resolve) {
+      let alert = blockIndicatorEnabled() ? showBlockAlert() : null;
+      let done = false;
+      let blocked = false;
+      const ref = {
+        uid: uid,
+        startedAt: typeof performance !== 'undefined' ? performance.now() : Date.now(),
+        duration: windowMs,
+        blocked: false,
+        indicator: !!alert
+      };
+      state.blockWindow = ref;
+
+      function removeAlert() {
+        if (alert && alert.parentNode) alert.parentNode.removeChild(alert);
+        alert = null;
+      }
+      function finish() {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        document.removeEventListener('keydown', onKey, true);
+        document.removeEventListener('pointerdown', onPointer, true);
+        removeAlert();
+        if (state.blockWindow === ref) state.blockWindow = null;
+        resolve(blocked);
+      }
+      function attempt(ev) {
+        if (done || blocked) return;
+        blocked = true;
+        ref.blocked = true;
+        if (ev) {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        }
+        removeAlert();
+        showBlockGuard();
+        updateActionHint('Blocked!');
+        sfx('block');
+      }
+      function onKey(ev) {
+        if (ev.repeat) return;
+        if (ev.code === 'Space' || ev.key === ' ' || ev.key === 'Spacebar') attempt(ev);
+      }
+      function onPointer(ev) {
+        const target = ev.target;
+        if (target && target.closest && (target.closest('.fx-block-alert') || target.closest('.hero-unit'))) {
+          attempt(ev);
+        }
+      }
+
+      document.addEventListener('keydown', onKey, true);
+      document.addEventListener('pointerdown', onPointer, true);
+      const timer = setTimeout(finish, Math.max(1, windowMs));
+    });
+  }
+
+  function enemyAttackGeometry(uid) {
+    const actor = attackActorDom('enemy', uid);
+    const heroArt = heroArtElement();
+    if (!actor || !actor.art || !heroArt) return null;
+    const targetBox = spriteContentBox(heroArt);
+    const actorBox = spriteContentBox(actor.art);
+    if (!targetBox || !actorBox) return null;
+    const targetOnLeft = targetBox.center < actorBox.center;
+    const gap = Math.max(8, Math.min(18, (global.innerWidth || 1000) * 0.012));
+    const fullDx = targetOnLeft
+      ? (targetBox.right + gap) - actorBox.left
+      : (targetBox.left - gap) - actorBox.right;
+    if (!fullDx || Math.abs(fullDx) < 1) return null;
+    return {
+      actor: actor,
+      art: actor.art,
+      heroArt: heroArt,
+      fullDx: fullDx,
+      standoffDx: fullDx * 0.58
+    };
+  }
+
+  async function beginEnemyAttackMotion(uid, preview) {
+    const runAtStart = state.run;
+    const styleId = preview.attackStyle || 'rush';
+    const windowMs = Math.max(1, preview.blockMs || (R.attackStyles && R.attackStyles[styleId] && R.attackStyles[styleId].blockMs) || 600);
+    const geometry = enemyAttackGeometry(uid);
+    if (!geometry) {
+      const blocked = await waitForBlockWindow(windowMs, uid);
+      return { blocked: blocked, motion: null };
+    }
+
+    const actor = geometry.actor;
+    const art = geometry.art;
+    if (actor.unit) actor.unit.classList.add('is-attacking');
+    if (actor.side) actor.side.classList.add('is-attacking');
+    art.classList.add('lunging');
+    updateActionHint('Incoming attack — press SPACE or tap the hero to block!');
+    sfx('enemy');
+
+    if (styleId !== 'instant') {
+      art.classList.add('walking');
+      art.style.setProperty('--walk-ms', ENEMY_PRE_APPROACH_MS + 'ms');
+      art.style.transition = 'transform ' + ENEMY_PRE_APPROACH_MS + 'ms cubic-bezier(0.2, 0.75, 0.3, 1)';
+      void art.offsetWidth;
+      art.style.transform = 'translate(' + geometry.standoffDx.toFixed(2) + 'px, 0px)';
+      await waitMs(ENEMY_PRE_APPROACH_MS);
+      art.classList.remove('walking');
+      art.style.setProperty('--walk-ms', '');
+      art.style.transition = 'none';
+      await waitMs(70);
+    }
+
+    if (state.run !== runAtStart) {
+      /* The run changed while approaching; drop the animation cleanly. */
+      art.style.transition = '';
+      art.style.transform = '';
+      art.classList.remove('lunging', 'walking');
+      if (actor.unit) actor.unit.classList.remove('is-attacking');
+      if (actor.side) actor.side.classList.remove('is-attacking');
+      return { blocked: false, motion: null };
+    }
+
+    const blockPromise = waitForBlockWindow(windowMs, uid);
+    const startDx = styleId === 'instant' ? 0 : geometry.standoffDx;
+    let frames;
+    let easing;
+    if (styleId === 'slam') {
+      frames = [
+        { transform: 'translate(' + startDx.toFixed(2) + 'px, 0px)' },
+        { transform: 'translate(' + ((geometry.standoffDx + geometry.fullDx) / 2).toFixed(2) + 'px, -90px)', offset: 0.52 },
+        { transform: 'translate(' + geometry.fullDx.toFixed(2) + 'px, 0px)' }
+      ];
+      easing = 'ease-in-out';
+    } else {
+      frames = [
+        { transform: 'translate(' + startDx.toFixed(2) + 'px, 0px)' },
+        { transform: 'translate(' + geometry.fullDx.toFixed(2) + 'px, 0px)' }
+      ];
+      easing = styleId === 'instant' ? 'ease-in' : 'cubic-bezier(0.35, 0.05, 0.75, 0.55)';
+    }
+    const motionAnim = art.animate(frames, { duration: windowMs, easing: easing, fill: 'forwards' });
+    const results = await Promise.all([blockPromise, motionAnim.finished.catch(function () {})]);
+    const blocked = !!results[0];
+    art.style.transition = '';
+    art.style.transform = 'translate(' + geometry.fullDx.toFixed(2) + 'px, 0px)';
+    motionAnim.cancel();
+    return {
+      blocked: blocked,
+      motion: { geometry: geometry, styleId: styleId, windowMs: windowMs }
+    };
+  }
+
+  async function finishEnemyAttackMotion(motion) {
+    if (!motion || !motion.geometry) return;
+    const geometry = motion.geometry;
+    const actor = geometry.actor;
+    const art = geometry.art;
+    if (art && art.isConnected) {
+      art.style.transition = 'transform ' + ATTACK_RETURN_MS + 'ms ease-in';
+      void art.offsetWidth;
+      art.style.transform = 'translate(0px, 0px)';
+      await waitMs(ATTACK_RETURN_MS);
+      art.style.transition = '';
+      art.style.transform = '';
+      art.style.removeProperty('--walk-ms');
+      art.classList.remove('lunging', 'walking');
+    }
+    if (actor && actor.unit) actor.unit.classList.remove('is-attacking');
+    if (actor && actor.side) actor.side.classList.remove('is-attacking');
+  }
+
   /* ------------------------------------------------------------------ */
   /* Action commands                                                    */
   /* ------------------------------------------------------------------ */
@@ -2233,11 +2503,19 @@
       if (lunge.moved) await waitMs(ATTACK_LUNGE_MS);
       stopWalking(lunge);
       setHeroAction('action-sword-ready');
-      updateActionHint(actionId === 'power_stab' ? 'Tap when the marker is in the smaller green window!' : 'Tap when the marker is in the green!');
+      updateActionHint(
+        actionId === 'power_stab' ? 'Tap when the marker is in the smaller green window!' :
+        actionId === 'infect' ? 'Tap in the green to poison the closest enemy!' :
+        'Tap when the marker is in the green!'
+      );
       await waitMs(80);
       const window = timingWindowForAction(action);
       const perfect = await tapCommand({ label: action.name, greenStart: window.start, greenEnd: window.end });
-      updateActionHint(perfect ? 'Perfect timing!' : 'Missed the green — base hit.');
+      updateActionHint(
+        actionId === 'infect'
+          ? (perfect ? 'Perfect — poison applied!' : 'Missed the green — no poison, no damage.')
+          : (perfect ? 'Perfect timing!' : 'Missed the green — base hit.')
+      );
       setHeroAction('action-strike', 300);
       sword.animate([
         { transform: 'rotate(18deg) translateY(0px)' },
@@ -2246,6 +2524,7 @@
       ], { duration: 300, easing: 'ease-out' });
       await waitMs(135);
       const hit = await applyPlayerActionOutcome(actionId || 'sword', targetUid, { perfect: perfect });
+      if (actionId === 'infect' && !perfect) floatAt(targetArt, 'MISS', 'dmg');
       applied = hit.ok;
       await waitMs(70);
     } finally {
@@ -2254,6 +2533,117 @@
       if (sword.parentNode) sword.parentNode.removeChild(sword);
     }
     return applied;
+  }
+
+  async function playSwordTossAction(targetUid) {
+    const action = R.actions.sword_toss;
+    const targetArt = (function () {
+      const unit = foeElement(targetUid);
+      return unit ? (unit.querySelector('.foe-art') || unit) : null;
+    })();
+    const heroArt = heroArtElement();
+    if (!targetArt || !heroArt) throw new Error('Target unavailable.');
+
+    const sword = document.createElement('div');
+    sword.className = 'hero-prop hero-sword-prop';
+    sword.innerHTML = ACTION_SWORD_SVG;
+    heroArt.appendChild(sword);
+    let applied = false;
+    try {
+      setHeroAction('action-sword-ready');
+      updateActionHint('Tap in the green to throw the sword!');
+      await waitMs(80);
+      const window = timingWindowForAction(action);
+      const perfect = await tapCommand({ label: action.name, greenStart: window.start, greenEnd: window.end });
+      updateActionHint(perfect ? 'Perfect — throw!' : 'Missed the green — the sword will miss!');
+      setHeroAction('action-throw', 420);
+      sfx('attack');
+      const layer = actionLayer();
+      const from = actionHandPoint(actionDomBox(heroArt));
+      const targetBox = actionDomBox(targetArt);
+      const to = { x: targetBox.cx, y: targetBox.top + targetBox.height * 0.35 };
+      const missTo = { x: Math.min((global.innerWidth || 1200) - 40, to.x + 170), y: to.y - 70 };
+      const dest = perfect ? to : missTo;
+      if (sword.parentNode) sword.parentNode.removeChild(sword);
+      const flying = document.createElement('div');
+      flying.className = 'fx-sword-toss';
+      flying.innerHTML = ACTION_SWORD_SVG;
+      layer.appendChild(flying);
+      flying.style.left = from.x + 'px';
+      flying.style.top = from.y + 'px';
+      const dx = dest.x - from.x;
+      const dy = dest.y - from.y;
+      const flight = flying.animate([
+        { transform: 'translate(0px, 0px) rotate(0deg)' },
+        { transform: 'translate(' + (dx * 0.5) + 'px, ' + (dy * 0.5 - 64) + 'px) rotate(280deg)', offset: 0.5 },
+        { transform: 'translate(' + dx + 'px, ' + dy + 'px) rotate(620deg)' }
+      ], { duration: perfect ? 340 : 380, easing: 'ease-in', fill: 'both' });
+      await flight.finished.catch(function () {});
+      flying.remove();
+      if (!perfect) floatAt(targetArt, 'MISS', 'dmg');
+      const hit = await applyPlayerActionOutcome('sword_toss', targetUid, { perfect: perfect });
+      applied = hit.ok;
+      await waitMs(70);
+    } finally {
+      clearHeroAction();
+      if (sword.parentNode) sword.parentNode.removeChild(sword);
+    }
+    return applied;
+  }
+
+  async function playFireballAction() {
+    const targetArts = runAliveEnemyArts();
+    if (!targetArts.length) throw new Error('Target unavailable.');
+    const heroArt = heroArtElement();
+    if (!heroArt) throw new Error('Target unavailable.');
+    const layer = actionLayer();
+    const from = actionHandPoint(actionDomBox(heroArt));
+    const boxes = targetArts.map(function (art) { return actionDomBox(art); }).filter(Boolean);
+    const to = {
+      x: boxes.reduce(function (total, box) { return total + box.cx; }, 0) / Math.max(1, boxes.length),
+      y: boxes.reduce(function (total, box) { return total + box.top + box.height * 0.42; }, 0) / Math.max(1, boxes.length)
+    };
+    setHeroAction('action-throw', 420);
+    updateActionHint('Fireball!');
+    sfx('attack');
+    const fireball = document.createElement('span');
+    fireball.className = 'fx-fireball';
+    layer.appendChild(fireball);
+    const flight = animateBallFlight(fireball, from, to, 500);
+    await flight.finished.catch(function () {});
+    fireball.remove();
+    const boom = document.createElement('span');
+    boom.className = 'fx-boom';
+    boom.style.left = to.x + 'px';
+    boom.style.top = to.y + 'px';
+    layer.appendChild(boom);
+    sfx('enemy');
+    const hit = await applyPlayerActionOutcome('fireball', null, {});
+    targetArts.forEach(function (art) {
+      if (art && art.isConnected) floatAt(art, 'BURN', 'dmg');
+    });
+    await waitMs(180);
+    if (boom.parentNode) boom.parentNode.removeChild(boom);
+    return hit.ok;
+  }
+
+  async function playFocusAction() {
+    const heroArt = heroArtElement();
+    if (!heroArt) throw new Error('Operative unavailable.');
+    setHeroAction('action-aim');
+    updateActionHint('Focus — trade this turn for 1 SP.');
+    await waitMs(420);
+    const resolved = resolvePlayerAction('focus', null, {});
+    if (!resolved.ok) return false;
+    if (resolved.result.spGained) {
+      floatAt(heroArt, '+1 SP', 'heal');
+      sfx('reward');
+    } else {
+      floatAt(heroArt, 'SP FULL', 'dmg');
+      sfx('error');
+    }
+    await waitMs(360);
+    return true;
   }
 
   async function playRocketBootsAction(targetUid) {
@@ -2544,6 +2934,10 @@
       if (actionId === 'ball') applied = await playBallAction(targetUid);
       else if (actionId === 'sword') applied = await playSwordAction(targetUid, 'sword');
       else if (actionId === 'power_stab') applied = await playSwordAction(targetUid, 'power_stab');
+      else if (actionId === 'infect') applied = await playSwordAction(targetUid, 'infect');
+      else if (actionId === 'sword_toss') applied = await playSwordTossAction(targetUid);
+      else if (actionId === 'fireball') applied = await playFireballAction();
+      else if (actionId === 'focus') applied = await playFocusAction();
       else if (actionId === 'rocket_boots') applied = await playRocketBootsAction(targetUid);
       else if (actionId === 'linebounce') applied = await playLinebounceAction();
       else if (actionId === 'other') applied = await playDynamiteAction(targetUid);
@@ -2583,6 +2977,10 @@
     if (actionId === 'linebounce') return 'Linebounce!';
     if (actionId === 'power_stab') return 'Tap when the marker is in the smaller green window!';
     if (actionId === 'rocket_boots') return 'Tap when the marker is in the green!';
+    if (actionId === 'sword_toss') return 'Pick any enemy, then tap in the green to throw!';
+    if (actionId === 'infect') return 'Tap in the green to poison the closest enemy!';
+    if (actionId === 'fireball') return 'Fireball — ignite them all!';
+    if (actionId === 'focus') return 'Focus — trade this turn for 1 SP.';
     return null;
   }
 
@@ -2768,35 +3166,79 @@
     const before = captureSnapshot();
     state.selectedAction = null;
     state.actionHint = null;
+    state.blockWindow = null;
     state.busy = true;
     sfx('endturn');
     render();
 
-    let fxEvents = [];
+    let allFxEvents = [];
     let failed = false;
     try {
       await waitMs(TURN_LEAD_MS);
-      if (!state.run || state.run.phase !== 'combat') {
+      if (!state.run || state.run !== run || run.phase !== 'combat') {
         state.busy = false;
         render();
         return;
       }
-      try {
-        E.endTurn(state.run, fxEvents);
-      } catch (err) {
-        failed = true;
-        console.error(err);
-        showToast('Unexpected error while resolving the enemy turn.', true);
+
+      E.beginEnemyTurn(run, []);
+      if (run.phase === 'combat') {
+        const c = run.combat;
+        const enemyUids = c.enemies.filter(function (e) { return e.alive; }).map(function (e) { return e.uid; });
+        for (const uid of enemyUids) {
+          if (run.phase !== 'combat' || !state.run || state.run !== run) break;
+          const enemy = c.enemies.find(function (e) { return e.uid === uid; });
+          if (!enemy || !enemy.alive) continue;
+          const preview = E.enemyTurnPreview(run, uid);
+          let blocked = false;
+          let motion = null;
+          const dots = enemy.statuses
+            ? (enemy.statuses.toxin || 0) + ((enemy.statuses.poison || 0) > 0 ? 1 : 0)
+            : 0;
+          const willDieBeforeActing = dots >= enemy.hp;
+          if (preview && preview.hasAttack && !willDieBeforeActing) {
+            const attack = await beginEnemyAttackMotion(uid, preview);
+            blocked = !!attack.blocked;
+            motion = attack.motion || null;
+          }
+          if (run.phase !== 'combat' || !state.run || state.run !== run) {
+            if (motion) await finishEnemyAttackMotion(motion);
+            break;
+          }
+
+          const stepFx = [];
+          E.enemyTurnStep(run, uid, blocked, stepFx);
+          allFxEvents = allFxEvents.concat(stepFx);
+          if (motion) {
+            if (blocked) {
+              const heroArt = heroArtElement();
+              if (heroArt) floatAt(heroArt, 'BLOCKED', 'block');
+            } else {
+              await showAttackEvents(stepFx);
+              await waitMs(ATTACK_IMPACT_HOLD_MS);
+            }
+            await finishEnemyAttackMotion(motion);
+          } else if (stepFx.length) {
+            await showAttackEvents(stepFx);
+            await waitMs(ATTACK_IMPACT_HOLD_MS);
+          }
+          await waitMs(ATTACK_GROUP_GAP_MS);
+          if (run.phase !== 'combat' || c.player.hp <= 0) break;
+        }
+        if (run.phase === 'combat' && c.player.hp > 0) {
+          E.finishEnemyTurn(run);
+        }
       }
-      if (!failed) await animateEnemyTurnFx(fxEvents);
     } catch (err) {
       failed = true;
       console.error(err);
       showToast('Unexpected error while resolving the enemy turn.', true);
     } finally {
+      state.blockWindow = null;
       state.busy = false;
     }
-    const adjusted = failed ? before : adjustSnapshotForAttackFx(before, fxEvents);
+    state.actionHint = null;
+    const adjusted = failed ? before : adjustSnapshotForAttackFx(before, allFxEvents);
     const ended = postAction(adjusted);
     if (!ended && state.run && state.run.phase === 'reward') sfx('reward');
   }
@@ -2934,12 +3376,28 @@
         sfx('select');
         render();
         return;
-      case 'pickDoctrine':
-        state.loadout.doctrineId = el.dataset.id;
+      case 'pickDoctrine': {
+        const id = el.dataset.id;
+        if (!R.doctrines[id]) return;
+        state.loadout.doctrineId = id;
+        if (R.doctrines[id].startingCard && (!state.loadout.starterCardId || R.starterCardIds.indexOf(state.loadout.starterCardId) === -1)) {
+          state.loadout.starterCardId = R.starterCardIds[0];
+        }
         saveState();
         sfx('select');
         render();
         return;
+      }
+      case 'pickStarterCard': {
+        const id = el.dataset.id;
+        if (!R.starterCardIds || R.starterCardIds.indexOf(id) === -1) return;
+        if (state.loadout.doctrineId !== 'card_choice') return;
+        state.loadout.starterCardId = id;
+        saveState();
+        sfx('select');
+        render();
+        return;
+      }
       case 'unlockClass': {
         const id = el.dataset.id;
         const res = E.unlockClass(state.meta, id);
@@ -2961,8 +3419,11 @@
           showToast('That class is still locked.', true);
           return;
         }
+        if (lo.doctrineId === 'card_choice' && (!lo.starterCardId || R.starterCardIds.indexOf(lo.starterCardId) === -1)) {
+          lo.starterCardId = R.starterCardIds[0];
+        }
         const seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-        state.run = E.createRun({ classId: lo.classId, weaponId: lo.weaponId, doctrineId: lo.doctrineId, seed: seed });
+        state.run = E.createRun({ classId: lo.classId, weaponId: lo.weaponId, doctrineId: lo.doctrineId, starterCardId: lo.starterCardId, seed: seed });
         state.screen = 'run';
         state.modal = null;
         state.selectedAction = null;

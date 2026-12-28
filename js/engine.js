@@ -21,8 +21,8 @@
   E.STAGES = STAGES;
   E.ACTS = ACTS;
 
-  const DEBUFFS = ['vulnerable', 'defenseDown', 'weak', 'frail', 'burn', 'toxin'];
-  const STATUS_KEYS = ['strength', 'dexterity', 'vulnerable', 'defenseDown', 'weak', 'frail', 'burn', 'toxin', 'regen', 'thorns'];
+  const DEBUFFS = ['vulnerable', 'defenseDown', 'weak', 'frail', 'burn', 'poison', 'toxin'];
+  const STATUS_KEYS = ['strength', 'dexterity', 'vulnerable', 'defenseDown', 'weak', 'frail', 'burn', 'poison', 'toxin', 'regen', 'thorns'];
   const GEAR_PRICE = { common: 85, uncommon: 115, rare: 145 };
 
   /* ------------------------------------------------------------------ */
@@ -114,28 +114,36 @@
     opts = opts || {};
     const classId = opts.classId || 'vanguard';
     const weaponId = opts.weaponId || 'knife';
-    const doctrineId = opts.doctrineId || 'breach';
+    const doctrineId = opts.doctrineId || 'training_wheel';
     const cls = R.classes[classId];
     const weapon = R.weapons[weaponId];
     const doctrine = R.doctrines[doctrineId];
     if (!cls) throw new Error('Unknown class: ' + classId);
     if (!weapon) throw new Error('Unknown weapon: ' + weaponId);
     if (!doctrine) throw new Error('Unknown doctrine: ' + doctrineId);
+    const starterIds = R.starterCardIds || [];
+    const starterCardId = doctrine.startingCard
+      ? (opts.starterCardId || starterIds[0] || null)
+      : null;
+    if (starterCardId && starterIds.indexOf(starterCardId) === -1) {
+      throw new Error('Unknown starting card: ' + starterCardId);
+    }
     const seed = opts.seed != null ? (opts.seed >>> 0) : ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
 
     const run = {
-      v: 3,
+      v: 4,
       seed: seed,
       rngState: seed || 1,
       classId: classId,
       weaponId: weaponId,
       doctrineId: doctrineId,
+      starterCardId: starterCardId,
       act: 0,
       hp: 0,
-      maxHp: cls.hp + (weapon.maxHp || 0),
+      maxHp: cls.hp + (weapon.maxHp || 0) + (doctrine.maxHp || 0),
       credits: START_CREDITS,
       gear: [],
-      moves: [],
+      moves: starterCardId ? [starterCardId] : [],
       gearState: {},
       nextUid: 1,
       phase: 'map',
@@ -502,6 +510,11 @@
       hurtPlayer(run, amt, { ignoreBlock: true });
       addLog(run, 'Toxin deals ' + amt + ' to you.');
     }
+    if (p.hp > 0 && statusOf(p, 'poison') > 0) {
+      p.statuses.poison -= 1;
+      hurtPlayer(run, 1, { ignoreBlock: true });
+      addLog(run, 'Poison deals 1 to you.');
+    }
     settleCombat(run);
     if (run.phase !== 'combat') return;
 
@@ -725,6 +738,9 @@
     if (action.id === 'linebounce') return [2];
     if (action.id === 'power_stab') return [outcome.perfect ? 3 : 2];
     if (action.id === 'rocket_boots') return [outcome.perfect ? 1 : 0];
+    if (action.id === 'sword_toss') return [outcome.perfect ? 1 : 0];
+    if (action.id === 'infect') return [outcome.perfect ? 1 : 0];
+    if (action.id === 'fireball' || action.id === 'focus') return [];
     return [];
   }
   E.actionOutcomeDamage = actionOutcomeDamage;
@@ -819,6 +835,28 @@
         return { ok: true, damage: 0, hits: 0 };
       }
 
+      if (action.id === 'focus') {
+        c.movesThisTurn = MOVES_PER_TURN;
+        const spGained = p.sp < MAX_SP ? 1 : 0;
+        if (spGained) {
+          p.sp = Math.min(MAX_SP, p.sp + 1);
+          addLog(run, 'Focus trades the rest of your turn for 1 SP.');
+        } else {
+          addLog(run, 'Focus finds no room for more SP.');
+        }
+        settleCombat(run);
+        return { ok: true, damage: 0, hits: 0, spGained: spGained, endedTurn: true };
+      }
+
+      if (action.id === 'fireball') {
+        const turns = action.burnTurns || 2;
+        const targets = aliveEnemies(c);
+        targets.forEach(function (e) { addStatus(e, 'burn', turns); });
+        addLog(run, 'Fireball ignites ' + targets.length + (targets.length === 1 ? ' enemy' : ' enemies') + ' for ' + turns + ' turns.');
+        settleCombat(run);
+        return { ok: true, damage: 0, hits: 0, burned: targets.length };
+      }
+
       let hits;
       if (action.id === 'linebounce') {
         const targets = aliveEnemies(c);
@@ -850,6 +888,11 @@
       if (action.id === 'rocket_boots' && outcome && outcome.perfect && target && target.alive) {
         addStatus(target, 'burn', action.burnTurns || 2);
         addLog(run, target.name + ' is burning for ' + (action.burnTurns || 2) + ' turns.');
+        appliedBurn = true;
+      }
+      if (action.id === 'infect' && outcome && outcome.perfect && target && target.alive) {
+        addStatus(target, 'poison', action.poisonTurns || 2);
+        addLog(run, target.name + ' is poisoned for ' + (action.poisonTurns || 2) + ' turns.');
         appliedBurn = true;
       }
 
@@ -939,7 +982,8 @@
   /* ------------------------------------------------------------------ */
   /* Enemy turn                                                          */
   /* ------------------------------------------------------------------ */
-  function executeEnemyAction(run, enemy) {
+  function executeEnemyAction(run, enemy, opts) {
+    opts = opts || {};
     const c = run.combat;
     const p = c.player;
     const def = R.enemies[enemy.defId];
@@ -950,9 +994,14 @@
     addLog(run, enemy.name + ' uses ' + move.name + '.');
     if (fxCapture) fxBeginGroup();
 
+    if (opts.blocked && move.effects.some(function (eff) { return eff.op === 'atk'; })) {
+      addLog(run, 'You block ' + enemy.name + '’s attack.');
+    }
+
     for (const eff of move.effects) {
       if (!enemy.alive || p.hp <= 0) break;
       if (eff.op === 'atk') {
+        if (opts.blocked) continue;
         const hits = eff.hits || 1;
         const dmg = enemyAttackDamage(run, enemy, eff.value);
         for (let h = 0; h < hits; h++) {
@@ -991,71 +1040,167 @@
     }
   }
 
-  E.endTurn = function (run, fxEvents) {
-    if (run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
+  function beginEnemyTurnInternal(run) {
     const c = run.combat;
     const p = c.player;
+    triggerEndPowers(run);
+    if (allDead(c)) {
+      settleCombat(run);
+      return { ok: true };
+    }
+
+    if (statusOf(p, 'burn') > 0) {
+      p.statuses.burn -= 1;
+      hurtPlayer(run, 1, { ignoreBlock: true });
+      addLog(run, 'Burn deals 1 to you.');
+    }
+    if (p.hp > 0 && statusOf(p, 'regen') > 0) {
+      healPlayer(run, p.statuses.regen);
+      p.statuses.regen -= 1;
+    }
+    decayTurnStatuses(p);
+    settleCombat(run);
+    return { ok: true };
+  }
+
+  function enemyStartTicks(run, enemy) {
+    enemy.block = 0;
+
+    if (statusOf(enemy, 'toxin') > 0) {
+      const amt = enemy.statuses.toxin;
+      enemy.statuses.toxin -= 1;
+      trueDamageEnemy(run, enemy, amt, null);
+      addLog(run, 'Toxin deals ' + amt + ' to ' + enemy.name + '.');
+      if (!enemy.alive) {
+        settleCombat(run);
+        return false;
+      }
+    }
+    if (statusOf(enemy, 'poison') > 0) {
+      enemy.statuses.poison -= 1;
+      trueDamageEnemy(run, enemy, 1, null);
+      addLog(run, 'Poison deals 1 to ' + enemy.name + '.');
+      if (!enemy.alive) {
+        settleCombat(run);
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function enemyTurnStepInternal(run, enemyUid, blocked) {
+    const c = run.combat;
+    const p = c.player;
+    const enemy = c.enemies.find(function (e) { return e.uid === enemyUid; });
+    if (!enemy || !enemy.alive) return { ok: true, skipped: true, enemyAlive: false };
+    if (!enemyStartTicks(run, enemy)) {
+      return { ok: true, skipped: true, enemyAlive: false, phase: run.phase };
+    }
+
+    executeEnemyAction(run, enemy, { blocked: !!blocked });
+    settleCombat(run);
+    if (run.phase !== 'combat') return { ok: true, skipped: false, enemyAlive: enemy.alive, phase: run.phase };
+    if (p.hp <= 0) return { ok: true, skipped: false, enemyAlive: enemy.alive, phase: run.phase };
+    if (!enemy.alive) {
+      settleCombat(run);
+      return { ok: true, skipped: false, enemyAlive: false, phase: run.phase };
+    }
+
+    if (statusOf(enemy, 'burn') > 0) {
+      enemy.statuses.burn -= 1;
+      trueDamageEnemy(run, enemy, 1, null);
+      addLog(run, 'Burn deals 1 to ' + enemy.name + '.');
+    }
+    if (enemy.alive) decayTurnStatuses(enemy);
+    settleCombat(run);
+    return { ok: true, skipped: false, enemyAlive: enemy.alive, phase: run.phase };
+  }
+
+  function finishEnemyTurnInternal(run) {
+    if (run.phase === 'combat' && run.combat.player.hp > 0) startPlayerTurn(run, false);
+    return { ok: true };
+  }
+
+  E.beginEnemyTurn = function (run, fxEvents) {
+    if (!run || run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
     const prevFxCapture = fxCapture;
     if (Array.isArray(fxEvents)) fxCapture = { events: fxEvents, seq: 0, group: 0 };
     attachRun(run);
     try {
-      triggerEndPowers(run);
-      if (allDead(c)) {
-        settleCombat(run);
-        return { ok: true };
-      }
+      return beginEnemyTurnInternal(run);
+    } finally {
+      detachRun(run);
+      fxCapture = prevFxCapture;
+    }
+  };
 
-      if (statusOf(p, 'burn') > 0) {
-        p.statuses.burn -= 1;
-        hurtPlayer(run, 1, { ignoreBlock: true });
-        addLog(run, 'Burn deals 1 to you.');
-      }
-      if (p.hp > 0 && statusOf(p, 'regen') > 0) {
-        healPlayer(run, p.statuses.regen);
-        p.statuses.regen -= 1;
-      }
-      decayTurnStatuses(p);
-      settleCombat(run);
-      if (run.phase !== 'combat') return { ok: true };
+  E.enemyTurnStep = function (run, enemyUid, blocked, fxEvents) {
+    if (!run || run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
+    const prevFxCapture = fxCapture;
+    if (Array.isArray(fxEvents)) fxCapture = { events: fxEvents, seq: 0, group: 0 };
+    attachRun(run);
+    try {
+      return enemyTurnStepInternal(run, enemyUid, blocked);
+    } finally {
+      detachRun(run);
+      fxCapture = prevFxCapture;
+    }
+  };
 
-      for (const enemy of c.enemies.slice()) {
-        if (!enemy.alive) continue;
-        enemy.block = 0;
+  E.finishEnemyTurn = function (run) {
+    if (!run || run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
+    attachRun(run);
+    try {
+      return finishEnemyTurnInternal(run);
+    } finally {
+      detachRun(run);
+    }
+  };
 
-        if (statusOf(enemy, 'toxin') > 0) {
-          const amt = enemy.statuses.toxin;
-          enemy.statuses.toxin -= 1;
-          trueDamageEnemy(run, enemy, amt, null);
-          addLog(run, 'Toxin deals ' + amt + ' to ' + enemy.name + '.');
-          if (!enemy.alive) {
-            settleCombat(run);
-            if (run.phase !== 'combat') break;
-            continue;
-          }
-        }
+  E.enemyTurnPreview = function (run, enemyUid) {
+    if (!run || run.phase !== 'combat' || !run.combat) return null;
+    const enemy = run.combat.enemies.find(function (e) { return e.uid === enemyUid; });
+    if (!enemy || !enemy.alive) return null;
+    const def = R.enemies[enemy.defId];
+    if (!def) return null;
+    const moveId = enemy.pattern[enemy.moveIndex % enemy.pattern.length];
+    const move = def.moves[moveId];
+    if (!move) return null;
+    const styleId = def.attackStyle || 'rush';
+    const style = (R.attackStyles && R.attackStyles[styleId]) || { blockMs: 600, name: 'Rush' };
+    return {
+      uid: enemy.uid,
+      moveId: moveId,
+      name: move.name,
+      effects: move.effects,
+      hasAttack: move.effects.some(function (eff) { return eff.op === 'atk'; }),
+      attackStyle: styleId,
+      blockMs: style.blockMs,
+      styleName: style.name,
+      toxin: statusOf(enemy, 'toxin'),
+      poison: statusOf(enemy, 'poison'),
+      hp: enemy.hp
+    };
+  };
 
-        executeEnemyAction(run, enemy);
-        settleCombat(run);
-        if (run.phase !== 'combat') break;
-        if (p.hp <= 0) break;
-        if (run.phase !== 'combat') break;
-        if (!enemy.alive) {
-          settleCombat(run);
+  E.endTurn = function (run, fxEvents) {
+    if (run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
+    const prevFxCapture = fxCapture;
+    if (Array.isArray(fxEvents)) fxCapture = { events: fxEvents, seq: 0, group: 0 };
+    attachRun(run);
+    try {
+      beginEnemyTurnInternal(run);
+      if (run.phase === 'combat') {
+        const c = run.combat;
+        for (const enemy of c.enemies.slice()) {
           if (run.phase !== 'combat') break;
-          continue;
+          if (!enemy.alive) continue;
+          enemyTurnStepInternal(run, enemy.uid, false);
+          if (run.phase !== 'combat') break;
+          if (c.player.hp <= 0) break;
         }
-
-        if (statusOf(enemy, 'burn') > 0) {
-          enemy.statuses.burn -= 1;
-          trueDamageEnemy(run, enemy, 1, null);
-          addLog(run, 'Burn deals 1 to ' + enemy.name + '.');
-        }
-        if (enemy.alive) decayTurnStatuses(enemy);
-        settleCombat(run);
-        if (run.phase !== 'combat') break;
+        if (run.phase === 'combat' && c.player.hp > 0) finishEnemyTurnInternal(run);
       }
-
-      if (run.phase === 'combat' && p.hp > 0) startPlayerTurn(run, false);
     } finally {
       detachRun(run);
       fxCapture = prevFxCapture;

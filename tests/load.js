@@ -14,7 +14,8 @@ function freshCombat(opts) {
   const run = E.createRun({
     classId: opts.classId || 'vanguard',
     weaponId: opts.weaponId || 'knife',
-    doctrineId: opts.doctrineId || 'phantom',
+    doctrineId: opts.doctrineId || 'training_wheel',
+    starterCardId: opts.starterCardId,
     seed: opts.seed != null ? opts.seed : 1234,
     now: 0
   });

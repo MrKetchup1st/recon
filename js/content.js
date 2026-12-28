@@ -20,25 +20,25 @@
 
   R.classes = {
     vanguard: {
-      id: 'vanguard', name: 'Vanguard', role: 'The wall', glyph: 'V', color: '#f5b642', hp: 80, unlockCost: 0,
+      id: 'vanguard', name: 'Vanguard', role: 'The wall', glyph: 'V', color: '#f5b642', hp: 15, unlockCost: 0,
       blurb: 'Hold the corridor. Let them break on you.',
       passive: { name: 'Bulwark', desc: 'Defense 1 — every incoming hit deals 1 less damage.' },
       defense: 1
     },
     ghost: {
-      id: 'ghost', name: 'Ghost', role: 'The knife', glyph: 'G', color: '#4fe3d0', hp: 72, unlockCost: 0,
+      id: 'ghost', name: 'Ghost', role: 'The knife', glyph: 'G', color: '#4fe3d0', hp: 15, unlockCost: 0,
       blurb: 'Be somewhere else when the shooting starts.',
       passive: { name: 'Predator', desc: 'The first hit of each fight deals +2 damage.' },
       firstHitBonus: 2
     },
     cipher: {
-      id: 'cipher', name: 'Cipher', role: 'The amplifier', glyph: 'C', color: '#7dd3fc', hp: 58, unlockCost: 25,
+      id: 'cipher', name: 'Cipher', role: 'The amplifier', glyph: 'C', color: '#7dd3fc', hp: 15, unlockCost: 25,
       blurb: 'Every system has a seam. Find it.',
       passive: { name: 'Defense Down', desc: 'Strategies: apply Defense Down to all enemies for 2 turns. They take +1 damage per hit.' },
       strategyAction: 'defense_down'
     },
     wraith: {
-      id: 'wraith', name: 'Wraith', role: 'The long rot', glyph: 'W', color: '#a78bfa', hp: 64, unlockCost: 50,
+      id: 'wraith', name: 'Wraith', role: 'The long rot', glyph: 'W', color: '#a78bfa', hp: 15, unlockCost: 50,
       blurb: 'Patience is a weapon. So is time.',
       passive: { name: 'Launcher', desc: 'Ball is replaced by the Launcher: 2 damage to the target, 1 damage to the closest enemy on each side.' },
       ballAction: 'launcher'
@@ -64,22 +64,23 @@
   };
 
   R.doctrines = {
-    breach: {
-      id: 'breach', name: 'Assault Doctrine', glyph: '✦', color: '#ff8f5a',
-      bonus: 'Start each combat with 1 Strength.',
-      startStrength: 1
+    training_wheel: {
+      id: 'training_wheel', name: 'Training Wheel', glyph: '!', color: '#ff6b5a',
+      bonus: 'Shows a red ! above you during each block window. Blocking also works without it, but the timing is hidden.',
+      blockIndicator: true
     },
-    bastion: {
-      id: 'bastion', name: 'Bastion Doctrine', glyph: '✚', color: '#f5b642',
-      bonus: 'Start each combat with 4 Block.',
-      startBlock: 4
+    hp_plus: {
+      id: 'hp_plus', name: 'HP+', glyph: '♥', color: '#f5b642',
+      bonus: 'Gain 10 additional max HP.',
+      maxHp: 10
     },
-    phantom: {
-      id: 'phantom', name: 'Phantom Doctrine', glyph: '◌', color: '#4fe3d0',
-      bonus: 'Start each combat with 1 SP.',
-      startSp: 1
+    card_choice: {
+      id: 'card_choice', name: 'Card Choice', glyph: '✦', color: '#4fe3d0',
+      bonus: 'Choose 1 of 4 starting move cards: Sword Toss, Fireball, Focus, or Infect.',
+      startingCard: true
     }
   };
+  R.starterCardIds = ['sword_toss', 'fireball', 'focus', 'infect'];
 
   R.gear = [
     { id: 'ration', name: 'Ration Pack', rarity: 'common', postCombatHeal: 4, desc: 'Heal 4 HP after each combat.' },
@@ -175,6 +176,7 @@
     weak: { name: 'Weak', debuff: true, desc: 'Deals 25% less attack damage. Drops by 1 at the end of its turn.' },
     frail: { name: 'Frail', debuff: true, desc: 'Gains 25% less Block. Drops by 1 at the end of its turn.' },
     burn: { name: 'Burn', debuff: true, desc: 'At the end of its turn, takes 1 damage (ignores Block), then drops by 1. The number is its remaining turns.' },
+    poison: { name: 'Poison', debuff: true, desc: 'At the start of its turn, takes 1 damage (ignores Block), then drops by 1. The number is its remaining turns.' },
     toxin: { name: 'Toxin', debuff: true, desc: 'At the start of its turn, takes N damage (ignores Block), then drops by 1.' },
     regen: { name: 'Regen', debuff: false, desc: 'At the end of its turn, heals N HP, then drops by 1.' },
     thorns: { name: 'Thorns', debuff: false, desc: 'When hit by an attack that deals HP damage, deals N damage back, ignoring Block.' }
@@ -193,6 +195,7 @@
     block: { label: 'Block', desc: 'Absorbs incoming attack damage. Removed at the start of your next turn.' },
     damage: { label: 'Damage', desc: 'Reduces HP. Block absorbs damage before HP unless an effect ignores Block.' },
     burn: { label: 'Burn', desc: 'At the end of its turn, takes 1 damage, ignoring Block, then drops by 1. The number is its remaining turns.' },
+    poison: { label: 'Poison', desc: 'At the start of its turn, takes 1 damage, ignoring Block, then drops by 1. The number is its remaining turns.' },
     toxin: { label: 'Toxin', desc: 'At the start of its turn, takes damage equal to its stacks, ignoring Block, then drops by 1.' },
     vulnerable: { label: 'Vulnerable', desc: 'Takes 50% more damage. Drops by 1 at the end of its turn.' },
     defenseDown: { label: 'Defense Down', desc: 'Takes +1 damage per hit. Drops by 1 at the end of its turn.' },
@@ -205,7 +208,7 @@
     sp: { label: 'SP', desc: 'Special points spent on moves. Max 3. Sword and Ball are free; most other moves cost 1 SP and Dynamite costs 2. Gain 1 SP at the start of every second turn after the first.' },
     heal: { label: 'Heal', desc: 'Restores HP, up to your maximum HP.' },
     hp: { label: 'HP', desc: 'Health points. A unit is defeated when its HP reaches 0.' },
-    debuff: { label: 'Debuff', desc: 'A negative status such as Weak, Vulnerable, Frail, Defense Down, Burn or Toxin.' }
+    debuff: { label: 'Debuff', desc: 'A negative status such as Weak, Vulnerable, Frail, Defense Down, Burn, Poison or Toxin.' }
   };
 
   R.nodeInfo = {

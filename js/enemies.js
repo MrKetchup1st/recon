@@ -141,6 +141,19 @@
   const ART_COLORS = {"trooper":"#d3a140","riot":"#8d98aa","captain":"#cba555","shock":"#70c7df","praetorian":"#e3914d","assassin":"#ad82d8","drone":"#68c4e5","hound":"#a87850","crawler":"#86ae5f","mech":"#9a9ba3","turret":"#ca9b51","gatekeeper":"#df5a67","overseer":"#b363d6","director":"#f0ad45"};
   const GLYPHS = {"trooper":"â–²","riot":"â–£","captain":"â™œ","shock":"ÏŸ","praetorian":"â™›","assassin":"â—¤","drone":"â—ˆ","hound":"â—£","crawler":"âˆ½","mech":"â–¦","turret":"â¬¡","gatekeeper":"Î©","overseer":"â—‰","director":"â˜¼"};
 
+  /* Enemy attack styles. The block window is the amount of time the player
+   * has to press Block while the enemy is attacking. */
+  R.attackStyles = {
+    instant: { id: 'instant', name: 'Instant Rush', blockMs: 500, desc: 'The enemy dashes in immediately. Block window: 0.5 seconds.' },
+    rush: { id: 'rush', name: 'Rush', blockMs: 600, desc: 'The enemy closes to a stand-off, then rushes. Block window: 0.6 seconds.' },
+    slam: { id: 'slam', name: 'Jump Slam', blockMs: 800, desc: 'The enemy leaps up and slams down. Block window: 0.8 seconds.' }
+  };
+  const ATTACK_STYLE_BY_ART = {
+    trooper: 'rush', riot: 'slam', captain: 'rush', shock: 'instant', praetorian: 'slam',
+    assassin: 'instant', drone: 'instant', hound: 'instant', crawler: 'instant',
+    mech: 'slam', turret: 'rush', gatekeeper: 'slam', overseer: 'rush', director: 'rush'
+  };
+
   function attack(value, hits) {
     const effect = { op: 'atk', value: value };
     if (hits) effect.hits = hits;
@@ -177,7 +190,7 @@
           moves: {
             a: { name: 'Slam', effects: [attack(p)] },
             b: { name: 'Brace', effects: guard },
-            c: { name: 'Crush', effects: [attack(p + (elitePlus ? 3 : 1))] }
+            c: { name: 'Crush', effects: [attack(p + (elitePlus ? 3 : 1)), status('frail', 1)] }
           },
           pattern: row.tag === 'normal' ? ['a', 'b', 'c', 'a'] : ['b', 'a', 'c', 'a']
         };
@@ -195,7 +208,7 @@
           moves: {
             a: { name: 'Cleave', effects: [attack(p + 1)] },
             b: { name: 'Stance', effects: guard },
-            c: { name: 'Assault', effects: [attack(half, 2)] }
+            c: { name: 'Assault', effects: [attack(half, 2), status('vulnerable', 1)] }
           },
           pattern: row.tag === 'normal' ? ['a', 'b', 'c'] : ['b', 'a', 'c', 'a']
         };
@@ -240,7 +253,7 @@
           moves: {
             a: { name: 'Slam', effects: [attack(p)] },
             b: { name: 'Plating', effects: guard },
-            c: { name: 'Quake', effects: [attack(p + (elitePlus ? 3 : 1))] }
+            c: { name: 'Quake', effects: [attack(p + (elitePlus ? 3 : 1)), status('frail', 1)] }
           },
           pattern: row.tag === 'normal' ? ['a', 'b', 'a', 'c'] : ['b', 'a', 'c', 'a']
         };
@@ -249,7 +262,7 @@
           moves: {
             a: { name: 'Shot', effects: [attack(p)] },
             b: { name: 'Overwatch', effects: guard },
-            c: { name: 'Burst', effects: [attack(half, 2)] }
+            c: { name: 'Burst', effects: [attack(half, 2), status('weak', 1)] }
           },
           pattern: row.tag === 'normal' ? ['a', 'a', 'b', 'c'] : ['b', 'a', 'c', 'a']
         };
@@ -289,7 +302,7 @@
           moves: {
             a: { name: 'Strike', effects: [attack(p)] },
             b: { name: 'Guard', effects: guard },
-            c: { name: 'Double Tap', effects: [attack(half, 2)] }
+            c: { name: 'Double Tap', effects: [attack(half, 2), status('weak', 1)] }
           },
           pattern: row.tag === 'normal' ? ['a', 'b', 'a', 'c'] : ['b', 'a', 'c', 'a']
         };
@@ -311,6 +324,7 @@
       glyph: row.glyph,
       color: row.color,
       art: row.art,
+      attackStyle: ATTACK_STYLE_BY_ART[row.art] || 'rush',
       sourceLabel: row.sourceLabel,
       moves: built.moves,
       pattern: pattern

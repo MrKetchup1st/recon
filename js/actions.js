@@ -1,8 +1,8 @@
-/* RECON — combat actions and elite move cards. No decks or hands.
+/* RECON — combat actions and move cards. No decks or hands.
  *
- * The top-left category panel has four slots. The Ball/Launcher, Sword and
- * Other buttons open menus of the moves in that category; Strategies is a
- * direct class ability. Move cards are unlocked for the run by elite drops.
+ * The top-left category panel has four menu slots. Ball/Launcher, Sword,
+ * Other and Strategies each open a menu of the moves in that category. Move
+ * cards can be starting cards or elite unlocks, and are owned for the run.
  */
 (function (global) {
   'use strict';
@@ -105,12 +105,63 @@
       moveCard: true,
       burnTurns: 2,
       desc: 'Kick with rocket boots. Tap in the green for 1 damage and 2 turns of Burn; otherwise deal 0. Uses the same green window as the Sword.'
+    },
+    sword_toss: {
+      id: 'sword_toss',
+      category: 'sword',
+      label: 'Sword Toss',
+      name: 'Sword Toss',
+      spCost: 0,
+      target: 'enemy',
+      tone: 'magenta',
+      timing: 'tap',
+      windowScale: 1,
+      moveCard: true,
+      desc: 'Throw the sword at any enemy, even one behind others. Tap in the green for 1 damage; if the tap misses, the sword misses and deals 0.'
+    },
+    fireball: {
+      id: 'fireball',
+      category: 'ball',
+      label: 'Fireball',
+      name: 'Fireball',
+      spCost: 1,
+      target: 'all',
+      tone: 'purple',
+      moveCard: true,
+      burnTurns: 2,
+      desc: 'Hurl a fireball that ignites every living enemy, applying 2 turns of Burn to each one.'
+    },
+    focus: {
+      id: 'focus',
+      category: 'strategies',
+      label: 'Focus',
+      name: 'Focus',
+      spCost: 0,
+      target: 'self',
+      tone: 'cyan',
+      moveCard: true,
+      desc: 'Trade the rest of your turn for 1 SP. Focus ends your turn immediately.'
+    },
+    infect: {
+      id: 'infect',
+      category: 'sword',
+      label: 'Infect',
+      name: 'Infect',
+      spCost: 1,
+      target: 'enemy',
+      tone: 'magenta',
+      timing: 'tap',
+      windowScale: 1,
+      closestOnly: true,
+      moveCard: true,
+      poisonTurns: 2,
+      desc: 'Tap in the green for 1 damage and 2 turns of Poison; otherwise deal 0. Deals 1 less than Sword and only targets the closest enemy.'
     }
   };
 
-  /* Cards are move unlocks earned from elites. They are selected through the
-   * Ball/Sword/Other category menus, not from a deck or hand. */
-  R.moveCardIds = ['linebounce', 'power_stab', 'rocket_boots'];
+  /* Cards can be elite unlocks or starting cards. They are selected through
+   * their category menus, not from a deck or hand. */
+  R.moveCardIds = ['linebounce', 'power_stab', 'rocket_boots', 'sword_toss', 'fireball', 'focus', 'infect'];
   R.moveCardsById = {};
   R.moveCardIds.forEach(function (id) { R.moveCardsById[id] = R.actions[id]; });
 
@@ -119,7 +170,7 @@
     { id: 'ball', label: 'Ball', actionId: 'ball', tone: 'purple', menu: true },
     { id: 'sword', label: 'Sword', actionId: 'sword', tone: 'magenta', menu: true },
     { id: 'other', label: 'Other', actionId: 'other', tone: 'orange', menu: true },
-    { id: 'strategies', label: 'Strategies', actionId: null, tone: 'cyan', empty: true }
+    { id: 'strategies', label: 'Strategies', tone: 'cyan', menu: true }
   ];
 
   R.actionCategoriesById = {};
@@ -134,10 +185,6 @@
       if (copy.id === 'ball' && cls.ballAction === 'launcher') {
         copy.label = 'Launcher';
         copy.actionId = 'launcher';
-      }
-      if (copy.id === 'strategies' && cls.strategyAction === 'defense_down') {
-        copy.actionId = 'defense_down';
-        delete copy.empty;
       }
       return copy;
     });

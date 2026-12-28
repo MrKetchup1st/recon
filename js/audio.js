@@ -73,6 +73,7 @@
     start: function () { tone(110, 0, 0.3, 'sawtooth', 0.04, 220); noise(0, 0.18, 0.03, 700); },
     endturn: function () { tone(110, 0, 0.1, 'triangle', 0.04, 70); noise(0, 0.06, 0.025, 600); },
     enemy: function () { tone(90, 0, 0.18, 'sawtooth', 0.035, 120); noise(0, 0.12, 0.025, 500); },
+    block: function () { tone(720, 0, 0.08, 'triangle', 0.045, 980); tone(430, 0.03, 0.12, 'square', 0.025, 280); noise(0, 0.08, 0.03, 1800); },
     win: function () {
       tone(392, 0, 0.16, 'triangle', 0.045); tone(523, 0.14, 0.16, 'triangle', 0.045);
       tone(659, 0.28, 0.16, 'triangle', 0.045); tone(784, 0.42, 0.35, 'triangle', 0.05);
