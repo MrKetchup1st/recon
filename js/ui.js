@@ -1344,7 +1344,7 @@
       ['Dynamite', 'Other is a stick of dynamite. Pick it up, aim, then spam left click for 2 seconds. Each click adds 10% to the bar: 25% deals 1, 75% deals 2, 100% deals 3. Below 25% it fizzles. Dynamite costs 2 SP.'],
       ['Linebounce', 'Move card. Bounce through every living enemy, hitting each one once for 2 damage in turn. A lone enemy takes only 2 damage. Costs 1 SP; no target choice.'],
       ['Power Stab', 'Move card. The green window is half the size of Sword’s. Tap in the green for 3 damage; otherwise deal 2. Only targets the closest enemy. Costs 1 SP.'],
-      ['Rocket Boots', 'Move card. Uses the same green window as Sword. Tap in the green for 1 damage and 2 turns of Burn; otherwise deal 0. Costs 1 SP.'],
+      ['Rocket Boots', 'Move card. The operative wears both rocket boots, flies to the target, then kicks with them. Uses the same green window as Sword. Tap in the green for 1 damage and 2 turns of Burn; otherwise deal 0. Costs 1 SP.'],
       ['Sword Toss', 'Move card. Pick any enemy, then use the Sword timing. A perfect tap throws it for 1 damage; a miss makes the sword miss for 0. Costs 0 SP.'],
       ['Infect', 'Move card. Closest enemy only; uses the Sword timing. A perfect tap deals 1 damage and 2 turns of Poison; a miss deals 0 and applies no Poison. Costs 1 SP.'],
       ['Fireball', 'Move card. A ball card that ignites every living enemy with 2 turns of Burn. It deals no direct damage. Costs 1 SP.'],
@@ -2657,37 +2657,93 @@
     })();
     const heroArt = heroArtElement();
     if (!targetArt || !heroArt) throw new Error('Target unavailable.');
-    const boot = document.createElement('div');
-    boot.className = 'hero-prop hero-boot-prop';
-    boot.innerHTML = ACTION_BOOT_PROP_SVG;
-    heroArt.appendChild(boot);
-    let lunge = null;
+
+    const boots = document.createElement('div');
+    boots.className = 'hero-rocket-boots';
+    boots.innerHTML =
+      '<span class="hero-rocket-boot left">' + ACTION_BOOT_PROP_SVG + '</span>' +
+      '<span class="hero-rocket-boot right">' + ACTION_BOOT_PROP_SVG + '</span>';
+    heroArt.appendChild(boots);
+    const rightBoot = boots.querySelector('.hero-rocket-boot.right');
+    const heroUnit = heroArt.closest ? heroArt.closest('.hero-unit') : null;
+    const animations = [];
     let applied = false;
+
+    heroArt.classList.add('lunging', 'rocket-travel');
+    if (heroUnit) heroUnit.classList.add('is-attacking');
+
     try {
-      lunge = beginLunge('player', 'player', [targetArt]);
-      sfx('attack');
-      if (lunge.moved) await waitMs(ATTACK_LUNGE_MS);
-      stopWalking(lunge);
-      setHeroAction('action-aim');
+      const actorBox = spriteContentBox(heroArt);
+      const targetBox = spriteContentBox(targetArt);
+      if (!actorBox || !targetBox) throw new Error('Target unavailable.');
+      const gap = Math.max(8, Math.min(18, (global.innerWidth || 1000) * 0.012));
+      const targetOnLeft = targetBox.center < actorBox.center;
+      const dx = targetOnLeft
+        ? (targetBox.right + gap) - actorBox.left
+        : (targetBox.left - gap) - actorBox.right;
+      const dir = dx >= 0 ? 1 : -1;
+      const hoverY = -10;
+      const flightRot = 4 * dir;
+      const flightTransform = 'translate(' + dx.toFixed(2) + 'px, ' + hoverY + 'px) rotate(' + flightRot + 'deg)';
+
+      sfx('power');
+      updateActionHint('Rocket boots ignition — flying in!');
+      const flight = heroArt.animate([
+        { transform: 'translate(0px, 0px) rotate(0deg)' },
+        { transform: 'translate(' + (dx * 0.52).toFixed(2) + 'px, -66px) rotate(' + (9 * dir) + 'deg)', offset: 0.46 },
+        { transform: flightTransform }
+      ], { duration: 580, easing: 'cubic-bezier(0.2, 0.65, 0.2, 1)' });
+      animations.push(flight);
+      await flight.finished.catch(function () {});
+      heroArt.style.transform = flightTransform;
+      flight.cancel();
+
       updateActionHint('Tap when the marker is in the green!');
-      await waitMs(80);
+      await waitMs(70);
       const window = timingWindowForAction(action);
       const perfect = await tapCommand({ label: action.name, greenStart: window.start, greenEnd: window.end });
-      updateActionHint(perfect ? 'Perfect timing — kick!' : 'Missed the green!');
-      setHeroAction('action-strike', 300);
-      boot.animate([
-        { transform: 'translate(0px, 0px) rotate(0deg)' },
-        { transform: 'translate(28px, -8px) rotate(-28deg)', offset: 0.55 },
-        { transform: 'translate(0px, 0px) rotate(0deg)' }
-      ], { duration: 300, easing: 'ease-out' });
-      await waitMs(135);
+      updateActionHint(perfect ? 'Perfect timing — rocket kick!' : 'Missed the green — the kick deals no damage!');
+
+      sfx('attack');
+      const kickDx = dx + 26 * dir;
+      const kickRot = 13 * dir;
+      const kick = heroArt.animate([
+        { transform: flightTransform },
+        { transform: 'translate(' + kickDx.toFixed(2) + 'px, ' + (hoverY - 7) + 'px) rotate(' + kickRot + 'deg)', offset: 0.45 },
+        { transform: flightTransform }
+      ], { duration: 360, easing: 'ease-out' });
+      animations.push(kick);
+      if (rightBoot) {
+        const bootKick = rightBoot.animate([
+          { transform: 'translate(0px, 0px) rotate(0deg)' },
+          { transform: 'translate(' + (48 * dir) + 'px, -18px) rotate(' + (43 * dir) + 'deg)', offset: 0.5 },
+          { transform: 'translate(0px, 0px) rotate(0deg)' }
+        ], { duration: 360, easing: 'ease-out' });
+        animations.push(bootKick);
+      }
+
+      await waitMs(175);
       const hit = await applyPlayerActionOutcome('rocket_boots', targetUid, { perfect: perfect });
       applied = hit.ok;
+      await kick.finished.catch(function () {});
       await waitMs(70);
+
+      updateActionHint('Rocket boots — returning.');
+      const returnFlight = heroArt.animate([
+        { transform: flightTransform },
+        { transform: 'translate(' + (dx * 0.48).toFixed(2) + 'px, ' + (hoverY - 54) + 'px) rotate(' + (-5 * dir) + 'deg)', offset: 0.46 },
+        { transform: 'translate(0px, 0px) rotate(0deg)' }
+      ], { duration: 560, easing: 'cubic-bezier(0.35, 0.05, 0.55, 0.95)' });
+      animations.push(returnFlight);
+      await returnFlight.finished.catch(function () {});
     } finally {
-      clearHeroAction();
-      await finishLunge(lunge);
-      if (boot.parentNode) boot.parentNode.removeChild(boot);
+      animations.forEach(function (animation) {
+        try { animation.cancel(); } catch (err) { /* animation may already be finished */ }
+      });
+      heroArt.style.transform = '';
+      heroArt.classList.remove('lunging', 'rocket-travel');
+      if (heroUnit) heroUnit.classList.remove('is-attacking');
+      if (boots.parentNode) boots.parentNode.removeChild(boots);
     }
     return applied;
   }

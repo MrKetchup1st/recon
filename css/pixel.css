@@ -2937,12 +2937,42 @@ kbd {
   aspect-ratio: 200 / 92;
   transform-origin: 34% 68%;
 }
-.hero-boot-prop {
-  right: -4%;
-  bottom: 4%;
-  width: 68%;
+.hero-rocket-boots {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.hero-rocket-boot {
+  position: absolute;
+  bottom: -2%;
+  width: 32%;
   aspect-ratio: 1;
-  transform-origin: 50% 70%;
+  transform-origin: 50% 75%;
+  filter: drop-shadow(0 3px 0 rgba(45, 36, 49, 0.4));
+}
+.hero-rocket-boot.left {
+  left: 22%;
+  transform: scaleX(-1);
+}
+.hero-rocket-boot.right {
+  left: 52.5%;
+}
+.hero-rocket-boot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: rocket-boot-pop 180ms ease-out both;
+}
+.hero-art.rocket-travel > svg {
+  animation: none !important;
+}
+.hero-art.rocket-travel .hero-rocket-boot svg {
+  filter: drop-shadow(0 0 8px rgba(255, 181, 72, 0.9));
+}
+@keyframes rocket-boot-pop {
+  0% { opacity: 0; transform: translateY(7px) scale(0.7); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 .defense-badge { background: #ebe2ff; color: #4c3492; }
 @keyframes prop-pop {

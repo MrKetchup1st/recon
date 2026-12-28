@@ -41,6 +41,10 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
   <img src="docs/screenshots/sword-target.webp" alt="Selecting Sword against three enemies: only the closest enemy gets the TARGET marker and the others cannot be targeted" width="100%">
 </p>
 <p align="center">
+  <img src="docs/screenshots/rocket-boots-flight.webp" alt="The Vanguard flying toward Ancient Knight with rocket boots on both feet during the Rocket Boots action" width="49%">
+  <img src="docs/screenshots/rocket-boots-kick.webp" alt="The Vanguard hovering beside Ancient Knight and kicking with the right rocket boot on a perfect timing hit" width="49%">
+</p>
+<p align="center">
   <img src="docs/screenshots/block-alert.webp" alt="Training Wheel active during a rushing enemy attack: a red exclamation mark above the Vanguard and the prompt to press SPACE or tap the hero to block" width="100%">
 </p>
 <p align="center">
@@ -63,7 +67,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **7 events** — branching choices with CRED, healing, extra max HP and gear.
 - **Three-act runs** — two route choices per sector, elite fights, safehouses, Black Markets, and a boss at the end of every act drawn from the act's boss pool.
 - **Pixel-RPG presentation** — a low-resolution retro forest backdrop with dither-banded sky and rounded tree canopies, the classic upright noob avatar (yellow skin, red shirt, blue legs) shared by every operative, original side-view sprites for every enemy, a top-left category action palette, chunky checkered HUD panels, and pixel fonts throughout.
-- **Action commands** — Ball is a one-second throw: its first hit lands for 1 damage, and a timed click bounces it back, catches it and rethrows it for a second 1-damage hit; Sword walks in and asks you to tap when the marker enters the green area and can only target the closest enemy; Dynamite picks up, aims, and fills a 2-second spam-click bar; Wraith's Launcher shoulders a rocket launcher, locks a reticle and fires a rocket with splash at the nearest enemies on both sides; Cipher's Strategies menu runs a Defense Down scan. The move cards add Linebounce (one 2-damage hit per living enemy, in sequence), Power Stab (a half-width green window for 3/2 damage, closest enemy only), Rocket Boots (Sword's window for 1/0 damage plus 2 turns of Burn), Sword Toss (any enemy; 1/0), Fireball (Burn 2 to every enemy), Focus (trade the turn for 1 SP), and Infect (closest enemy; 1/0 plus Poison 2 on a perfect tap).
+- **Action commands** — Ball is a one-second throw: its first hit lands for 1 damage, and a timed click bounces it back, catches it and rethrows it for a second 1-damage hit; Sword walks in and asks you to tap when the marker enters the green area and can only target the closest enemy; Dynamite picks up, aims, and fills a 2-second spam-click bar; Wraith's Launcher shoulders a rocket launcher, locks a reticle and fires a rocket with splash at the nearest enemies on both sides; Cipher's Strategies menu runs a Defense Down scan. The move cards add Linebounce (one 2-damage hit per living enemy, in sequence), Power Stab (a half-width green window for 3/2 damage, closest enemy only), Rocket Boots (puts both rocket boots on the operative's feet, flies to the target, and kicks for 1/0 damage plus 2 turns of Burn), Sword Toss (any enemy; 1/0), Fireball (Burn 2 to every enemy), Focus (trade the turn for 1 SP), and Infect (closest enemy; 1/0 plus Poison 2 on a perfect tap).
 - **Enemy attacks** — enemies use three attack styles: instant rushes, stand-off rushes, and jump slams. They stay back, close in, and rush or leap before the hit. Attacks have a 0.5/0.6/0.8-second block window; Training Wheel shows the red `!` during that window.
 - **Enemy debuffs** — several enemy moves apply Weak, Vulnerable, Frail, Burn or Toxin. Active blocking stops attack damage, but the debuff part of the move still lands.
 - **Idle animations** — operatives and enemies sway, breathe, hover, pant and settle while they wait; each enemy archetype has its own idle motion.
@@ -126,7 +130,7 @@ If your class still has an unowned move card it can use, an elite victory drops 
 | --- | --- | --- | --- |
 | **Linebounce** | Ball | 1 | Bounces through every living enemy, dealing one 2-damage hit to each in sequence. A lone enemy only takes 2 damage once. |
 | **Power Stab** | Sword | 1 | Deals 3 damage on a successful tap and 2 otherwise. Its green window is half the width of Sword's. Only targets the closest enemy. |
-| **Rocket Boots** | Other | 1 | Uses Sword's green window. On a successful tap it deals 1 damage and inflicts 2 turns of Burn; on a miss it deals 0 and inflicts nothing. |
+| **Rocket Boots** | Other | 1 | The operative wears both rocket boots, flies to the target, then kicks with them. Uses Sword's green window. On a successful tap it deals 1 damage and inflicts 2 turns of Burn; on a miss it deals 0 and inflicts nothing. |
 | **Sword Toss** | Sword | 0 | Choose any enemy, including one behind others, then use the Sword timing. A successful tap deals 1 damage; a miss deals 0. |
 | **Fireball** | Ball | 1 | Ignites every living enemy with 2 turns of Burn. It deals no direct damage. |
 | **Focus** | Strategies | 0 | Trades the rest of your turn for 1 SP (capped at 3) and ends your turn immediately. |
@@ -155,7 +159,7 @@ There are still no decks, hands, draw piles, or card shops. Move cards are simpl
 - **Other (Dynamite):** the operative picks up a dynamite stick and aims. Spam left click for 2 seconds. Each click adds 10% to the bar. Reaching 25% deals 1 base damage, 75% deals 2, and 100% deals 3; filling less than 25% fizzles. Costs 2 SP.
 - **Linebounce (move card):** hits every living enemy once, one after another, for 2 damage each. With one enemy left it only hits once. Costs 1 SP.
 - **Power Stab (move card):** a Sword move whose green window is half as wide. It deals 3 on a successful tap and 2 otherwise, and can only target the closest living enemy. Costs 1 SP.
-- **Rocket Boots (move card):** uses Sword's green window. A successful tap deals 1 damage and inflicts 2 turns of Burn; a miss deals 0 and inflicts no Burn. Costs 1 SP.
+- **Rocket Boots (move card):** the operative wears both rocket boots, flies to the target, then kicks with the right boot for the attack. Uses Sword's green window. A successful tap deals 1 damage and inflicts 2 turns of Burn; a miss deals 0 and inflicts no Burn. Costs 1 SP.
 - **Sword Toss (move card):** choose any enemy, including one behind others, then play the Sword timing minigame. A perfect tap throws the sword for 1 damage; a miss throws it past the target for 0. Costs 0 SP.
 - **Fireball (move card):** ignites every living enemy with 2 turns of Burn. It deals no direct damage. Costs 1 SP.
 - **Focus (move card):** trade the rest of your turn for 1 SP (capped at 3). Focus ends your turn immediately. Costs 0 SP.
