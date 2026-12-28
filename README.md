@@ -63,7 +63,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **3 weapons and 3 doctrines** — Weapons are Vibroknife, Rail Rifle and Breach Shotgun. The starting doctrines are **Training Wheel** (shows the red block-window `!`), **HP+** (+10 max HP), and **Card Choice** (start with one of four cards: Sword Toss, Fireball, Focus or Infect).
 - **Active blocking** — enemy attacks have a timed block window: 0.5s for instant rushes, 0.6s for stand-off rushes, and 0.8s for jump slams. Press SPACE or tap the hero during the window to block that enemy action's attack damage. Non-damage debuffs still apply. The red `!` above you appears only during the window, and only while Training Wheel is your doctrine.
 - **115 Block Tales enemies** — 85 regular enemies, 13 elites and 17 bosses. Every enemy over 20 HP is a boss, and all 17 bosses have a second phase that changes their attack pattern and buffs them. Enemies over 51 HP are excluded. Some enemy attacks also inflict Weak, Vulnerable, Frail, Burn or Toxin. See [Enemy roster](#enemy-roster).
-- **11 gear items** — passive run-long effects such as starting SP, Thorns, a starting frag grenade, or a once-per-run Emergency Beacon.
+- **10 gear items** — passive run-long effects such as starting SP, Thorns, or a once-per-run Emergency Beacon.
 - **7 events** — branching choices with CRED, healing, extra max HP and gear.
 - **Three-act runs** — two route choices per sector, elite fights, safehouses, Black Markets, and a boss at the end of every act drawn from the act's boss pool.
 - **Pixel-RPG presentation** — a low-resolution retro forest backdrop with dither-banded sky and rounded tree canopies, the classic upright noob avatar (yellow skin, red shirt, blue legs) shared by every operative, original side-view sprites for every enemy, a top-left category action palette, chunky checkered HUD panels, and pixel fonts throughout.
@@ -221,7 +221,7 @@ Opening `index.html` directly also works, though a local server is recommended s
 ### Tests
 
 ```bash
-# Engine test suite (102 tests)
+# Engine test suite (101 tests)
 node tests/run-tests.js
 
 # Heuristic bot smoke run: 100 full runs across classes/weapons/doctrines
@@ -230,7 +230,7 @@ node tests/sim.js 100
 
 The engine tests cover map generation constraints, deterministic seeds, the 115-enemy roster and its HP/boss filter, every enemy move and boss phase, boss pools, class action palettes and restrictions, class 15 HP, Vanguard Defense, Ghost's first-hit bonus, Cipher's Defense Down, Wraith's Launcher and splash geometry, staged Ball first-hit/bounce resolution (including the 1-damage second hit), Sword and Power Stab closest-target rules, Sword Toss any-target rules, SP saving between battles, starting values/regen/action costs, the two-move cap, SP category menus and move-card ownership, the Strategies menu, Linebounce/Power Stab/Rocket Boots/Sword Toss/Fireball/Focus/Infect, elite move drops and claims, starting cards, the three new doctrines, the Burn rework and new Poison timing, staged enemy turns, block windows and blocked attack semantics, enemy attack styles and previews, extra enemy debuffs, action outcomes and damage rules, targeting, status timing, weapon/doctrine/gear bonuses, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
 
-The simulation bot plays complete runs using base actions and unlocked move cards, with perfect action-command execution and perfect blocking. In a 200-run sample it won 200 runs with zero crashes and unlocked 1051 move cards; it is maintained as a crash/smoke check rather than a balance benchmark. Because it blocks every attack, the win rate is not a human difficulty estimate. A human player still has to time the commands and blocks, manage SP, and choose when to use move cards.
+The simulation bot plays complete runs using base actions and unlocked move cards, with perfect action-command execution and perfect blocking. In a 200-run sample it won 200 runs with zero crashes and unlocked 1059 move cards; it is maintained as a crash/smoke check rather than a balance benchmark. Because it blocks every attack, the win rate is not a human difficulty estimate. A human player still has to time the commands and blocks, manage SP, and choose when to use move cards.
 
 A GitHub Actions workflow runs both checks on every push and pull request.
 

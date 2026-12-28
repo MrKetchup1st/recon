@@ -90,7 +90,6 @@
     { id: 'cache', name: 'Munitions Cache', rarity: 'common', creditMult: 1.25, desc: 'Gain 25% more CRED from combat.' },
     { id: 'stim', name: 'Stim Injector', rarity: 'uncommon', startStrength: 1, desc: 'Start each combat with 1 Strength.' },
     { id: 'dampener', name: 'Kinetic Dampener', rarity: 'uncommon', startDexterity: 1, desc: 'Start each combat with 1 Dexterity.' },
-    { id: 'grenade', name: 'Frag Grenade', rarity: 'uncommon', startDamage: 6, desc: 'Start each combat by dealing 6 damage to all enemies.' },
     { id: 'thorn', name: 'Thorn Weave', rarity: 'uncommon', startThorns: 2, desc: 'Start each combat with 2 Thorns.' },
     { id: 'stims', name: 'Combat Stims', rarity: 'uncommon', startRegen: 1, desc: 'Start each combat with 1 Regen.' },
     { id: 'beacon', name: 'Emergency Beacon', rarity: 'rare', beacon: true, desc: 'Once per run, survive a killing blow with 25% HP.' }

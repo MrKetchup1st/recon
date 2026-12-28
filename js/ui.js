@@ -292,6 +292,17 @@
         if (typeof state.run.sp !== 'number' || !isFinite(state.run.sp)) {
           state.run.sp = E.bankedSp ? E.bankedSp(state.run) : 0;
         }
+        /* Drop gear that no longer exists from older saves (for example a
+         * removed Frag Grenade) and clean any offered reward or shop stock. */
+        if (Array.isArray(state.run.gear)) {
+          state.run.gear = state.run.gear.filter(function (gid) { return !!R.gearById[gid]; });
+        }
+        if (state.run.rewards && Array.isArray(state.run.rewards.gears)) {
+          state.run.rewards.gears = state.run.rewards.gears.filter(function (gid) { return !!R.gearById[gid]; });
+        }
+        if (state.run.shop && state.run.shop.gear && !R.gearById[state.run.shop.gear.gearId]) {
+          state.run.shop.gear = null;
+        }
         if (state.run.phase === 'victory' || state.run.phase === 'defeat') {
           let summary = state.run.summary;
           if (!state.run.completed) summary = E.completeRun(state.run, state.meta);

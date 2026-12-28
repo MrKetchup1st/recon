@@ -587,9 +587,10 @@ test('gear and event data contain no removed card items or effects', function ()
     'shopDiscount', 'creditMult', 'startStrength', 'startDexterity', 'startDamage',
     'startThorns', 'startRegen', 'beacon'
   ]);
-  const requiredGear = ['ration', 'plating', 'powercell', 'ledger', 'cache', 'stim', 'dampener', 'grenade', 'thorn', 'stims', 'beacon'];
+  const requiredGear = ['ration', 'plating', 'powercell', 'ledger', 'cache', 'stim', 'dampener', 'thorn', 'stims', 'beacon'];
+  assert.equal(R.gear.length, requiredGear.length, 'gear pool count');
   for (const id of requiredGear) assert.ok(R.gearById[id], 'missing gear: ' + id);
-  for (const id of ['visor', 'manual', 'neural']) {
+  for (const id of ['visor', 'manual', 'neural', 'grenade']) {
     assert.equal(R.gearById[id], undefined, 'removed gear still exists: ' + id);
     assert.ok(!R.gear.some(function (g) { return g.id === id; }));
   }
@@ -1808,16 +1809,6 @@ test('gear start hooks apply and stack with loadout bonuses', function () {
   assert.equal(p.statuses.vulnerable, 0);
   assert.equal(p.statuses.weak, 0);
   assert.equal(p.statuses.frail, 0);
-});
-
-test('Frag Grenade damages every enemy at combat start', function () {
-  const run = freshCombat({ classId: 'ghost', enemies: ['fella', 'squatter'], gear: ['grenade'] });
-  for (const e of run.combat.enemies) {
-    assert.equal(e.hp, e.maxHp - 6);
-    assert.equal(e.alive, true);
-    assert.equal(e.block, 0);
-  }
-  assert.equal(run.stats.actionsUsed, 0);
 });
 
 test('Ration Pack heals after combat up to max HP', function () {
