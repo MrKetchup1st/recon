@@ -205,7 +205,7 @@
     dexterity: { label: 'Dexterity', desc: 'Each stack adds +1 Block whenever you gain Block.' },
     thorns: { label: 'Thorns', desc: 'When hit by an attack that deals HP damage, deals damage back equal to its stacks, ignoring Block.' },
     regen: { label: 'Regen', desc: 'At the end of its turn, heals HP equal to its stacks, then drops by 1.' },
-    sp: { label: 'SP', desc: 'Special points spent on moves. Max 3. Sword and Ball are free; most other moves cost 1 SP and Dynamite costs 2. Gain 1 SP at the start of every second turn after the first.' },
+    sp: { label: 'SP', desc: 'Special points spent on moves. Max 3. SP carries over between turns and battles: each battle starts with your saved SP, or your weapon/gear starting SP if higher. Sword, Ball, Sword Toss and Focus cost 0; most special moves cost 1; Dynamite costs 2. Gain 1 SP at the start of every second turn after the first.' },
     heal: { label: 'Heal', desc: 'Restores HP, up to your maximum HP.' },
     hp: { label: 'HP', desc: 'Health points. A unit is defeated when its HP reaches 0.' },
     debuff: { label: 'Debuff', desc: 'A negative status such as Weak, Vulnerable, Frail, Defense Down, Burn, Poison or Toxin.' }

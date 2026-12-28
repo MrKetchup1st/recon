@@ -141,6 +141,7 @@
       act: 0,
       hp: 0,
       maxHp: cls.hp + (weapon.maxHp || 0) + (doctrine.maxHp || 0),
+      sp: 0,
       credits: START_CREDITS,
       gear: [],
       moves: starterCardId ? [starterCardId] : [],
@@ -396,6 +397,15 @@
   }
   E.startingSp = startingSp;
 
+  /* Unspent SP is saved between battles. Weapon/gear starting SP is a floor
+   * for each new battle, not an extra add-on to the saved amount. */
+  function bankedSp(run) {
+    if (!run) return 0;
+    const saved = Math.max(0, Math.min(MAX_SP, Math.floor(Number(run.sp) || 0)));
+    return Math.min(MAX_SP, Math.max(saved, startingSp(run)));
+  }
+  E.bankedSp = bankedSp;
+
   function enemyAttackDamage(run, enemy, base) {
     let v = Math.round(base * actScale(run).dmg) + statusOf(enemy, 'strength');
     if (statusOf(enemy, 'weak') > 0) v = Math.floor(v * 0.75);
@@ -466,7 +476,7 @@
     const weapon = R.weapons[run.weaponId];
     const doctrine = R.doctrines[run.doctrineId];
 
-    p.sp = Math.min(MAX_SP, startingSp(run));
+    p.sp = bankedSp(run);
     if (weapon.startStrength) addStatus(p, 'strength', weapon.startStrength);
     if (doctrine.startStrength) addStatus(p, 'strength', doctrine.startStrength);
     if (doctrine.startBlock) p.block += doctrine.startBlock;
@@ -1216,6 +1226,7 @@
     const c = run.combat;
     const p = c.player;
     run.hp = Math.max(0, p.hp);
+    run.sp = Math.max(0, Math.min(MAX_SP, p.sp || 0));
 
     if (p.hp <= 0) {
       c.result = 'defeat';

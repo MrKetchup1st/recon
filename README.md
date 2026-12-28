@@ -54,7 +54,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 ## What's inside
 
 - **4 classes** — Vanguard (Defense 1), Ghost (first hit each fight +2), Cipher (Defense Down in Strategies), and Wraith (Launcher replaces Ball). All four start at **15 HP**. Vanguard and Ghost are available immediately; Cipher and Wraith are unlocked with INTEL earned across runs.
-- **SP and 2-move turns** — each turn you make 2 moves, then the enemies act. Sword, Ball, Sword Toss and Focus cost 0 SP; Launcher and most other special moves cost 1 SP; Dynamite costs 2 SP. SP carries over turns, maxes at 3, and you gain 1 SP at the start of turns 3, 5, 7… End Turn or `E` still lets you pass early.
+- **SP and 2-move turns** — each turn you make 2 moves, then the enemies act. Sword, Ball, Sword Toss and Focus cost 0 SP; Launcher and most other special moves cost 1 SP; Dynamite costs 2 SP. SP carries over turns and **between battles**, maxes at 3, and you gain 1 SP at the start of turns 3, 5, 7…. Each battle starts with your saved SP, or your weapon/gear starting SP if that is higher. End Turn or `E` still lets you pass early.
 - **Category move menus and cards** — Ball/Launcher, Sword, Other and Strategies each open a menu containing only that category's moves. When your class has an unowned move card available, an elite drops one at random in addition to gear: **Linebounce**, **Power Stab**, **Rocket Boots**, **Sword Toss**, **Fireball**, **Focus**, or **Infect**. Card drops are permanent for the run and appear in their category's menu. There are no decks, hands, draw piles, or card shops. See [Move cards](#move-cards).
 - **3 weapons and 3 doctrines** — Weapons are Vibroknife, Rail Rifle and Breach Shotgun. The starting doctrines are **Training Wheel** (shows the red block-window `!`), **HP+** (+10 max HP), and **Card Choice** (start with one of four cards: Sword Toss, Fireball, Focus or Infect).
 - **Active blocking** — enemy attacks have a timed block window: 0.5s for instant rushes, 0.6s for stand-off rushes, and 0.8s for jump slams. Press SPACE or tap the hero during the window to block that enemy action's attack damage. Non-damage debuffs still apply. The red `!` above you appears only during the window, and only while Training Wheel is your doctrine.
@@ -116,7 +116,7 @@ All four abilities are implemented in the pure engine and covered by tests. Stra
 | **HP+** | Gain 10 additional max HP. With the 15 base HP, the operative starts at 25 HP (before weapon bonuses). |
 | **Card Choice** | Choose one of four starting cards: Sword Toss, Fireball, Focus or Infect. The chosen card is owned for that run. |
 
-The old Assault, Bastion and Phantom doctrines are removed. Starting SP now comes only from the Vibroknife and Power Cell.
+The old Assault, Bastion and Phantom doctrines are removed. Starting SP now comes only from the Vibroknife and Power Cell, and acts as a minimum for each battle rather than being added to saved SP.
 
 ## Move cards
 
@@ -146,7 +146,7 @@ There are still no decks, hands, draw piles, or card shops. Move cards are simpl
 ### Combat details
 
 - **Moves and turns:** you get 2 moves each player turn, then the enemies act automatically. End Turn or `E` can pass early. Every move, including free basic attacks, uses one of those two moves.
-- **SP:** max 3. Each combat starts with 0 SP plus any `startSp` from your weapon and gear (Vibroknife and Power Cell each grant 1). SP carries over turns and you gain 1 SP at the start of turns 3, 5, 7… Sword, Ball, Sword Toss and Focus cost 0 SP; Launcher, Power Stab, Linebounce, Rocket Boots, Fireball, Infect and Defense Down cost 1 SP; Dynamite costs 2 SP. Focus ends your turn and grants 1 SP immediately.
+- **SP:** max 3. Unspent SP is saved between battles. Each battle starts with your saved SP, or with the `startSp` from your weapon and gear if that is higher (Vibroknife and Power Cell each grant 1). SP also carries over turns, and you gain 1 SP at the start of turns 3, 5, 7… Sword, Ball, Sword Toss and Focus cost 0 SP; Launcher, Power Stab, Linebounce, Rocket Boots, Fireball, Infect and Defense Down cost 1 SP; Dynamite costs 2 SP. Focus ends your turn and grants 1 SP immediately.
 - **Move menus:** Ball/Launcher, Sword, Other and Strategies each open a menu containing only the moves in that category. Selecting a targeted move then asks for a target when more than one enemy is alive; when only the closest enemy is eligible, only that enemy is highlighted and selectable. Starting and newly found move cards appear in their category menu.
 - **Active blocking:** an enemy action that includes an attack shows a timed block window. Press SPACE or tap the hero during the window to prevent all attack damage from that enemy action. Debuffs and other non-attack effects still apply. Instant-rush enemies have a 0.5s window, stand-off rushers 0.6s, and jump slammers 0.8s. Training Wheel shows a red `!` above the hero only while the window is open; without the doctrine you can still block but must read the attack animation.
 - **Ball:** deals 1 base damage on its first hit after a 1-second flight. Click during that flight to bounce it back, catch it, and throw it again; the second hit also deals 1 base damage. Vanguard, Ghost and Cipher use Ball; Wraith replaces it with the Launcher.
@@ -217,14 +217,14 @@ Opening `index.html` directly also works, though a local server is recommended s
 ### Tests
 
 ```bash
-# Engine test suite (101 tests)
+# Engine test suite (102 tests)
 node tests/run-tests.js
 
 # Heuristic bot smoke run: 100 full runs across classes/weapons/doctrines
 node tests/sim.js 100
 ```
 
-The engine tests cover map generation constraints, deterministic seeds, the 115-enemy roster and its HP/boss filter, every enemy move and boss phase, boss pools, class action palettes and restrictions, class 15 HP, Vanguard Defense, Ghost's first-hit bonus, Cipher's Defense Down, Wraith's Launcher and splash geometry, staged Ball first-hit/bounce resolution (including the 1-damage second hit), Sword and Power Stab closest-target rules, Sword Toss any-target rules, SP starting values/regen/action costs, the two-move cap, SP category menus and move-card ownership, the Strategies menu, Linebounce/Power Stab/Rocket Boots/Sword Toss/Fireball/Focus/Infect, elite move drops and claims, starting cards, the three new doctrines, the Burn rework and new Poison timing, staged enemy turns, block windows and blocked attack semantics, enemy attack styles and previews, extra enemy debuffs, action outcomes and damage rules, targeting, status timing, weapon/doctrine/gear bonuses, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
+The engine tests cover map generation constraints, deterministic seeds, the 115-enemy roster and its HP/boss filter, every enemy move and boss phase, boss pools, class action palettes and restrictions, class 15 HP, Vanguard Defense, Ghost's first-hit bonus, Cipher's Defense Down, Wraith's Launcher and splash geometry, staged Ball first-hit/bounce resolution (including the 1-damage second hit), Sword and Power Stab closest-target rules, Sword Toss any-target rules, SP saving between battles, starting values/regen/action costs, the two-move cap, SP category menus and move-card ownership, the Strategies menu, Linebounce/Power Stab/Rocket Boots/Sword Toss/Fireball/Focus/Infect, elite move drops and claims, starting cards, the three new doctrines, the Burn rework and new Poison timing, staged enemy turns, block windows and blocked attack semantics, enemy attack styles and previews, extra enemy debuffs, action outcomes and damage rules, targeting, status timing, weapon/doctrine/gear bonuses, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
 
 The simulation bot plays complete runs using base actions and unlocked move cards, with perfect action-command execution and perfect blocking. In a 200-run sample it won 200 runs with zero crashes and unlocked 1051 move cards; it is maintained as a crash/smoke check rather than a balance benchmark. Because it blocks every attack, the win rate is not a human difficulty estimate. A human player still has to time the commands and blocks, manage SP, and choose when to use move cards.
 

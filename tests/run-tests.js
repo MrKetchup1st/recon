@@ -1111,6 +1111,42 @@ test('SP carries over, regenerates on turns 3/5/7 and moves reset every turn', f
   assert.equal(run.phase, 'combat');
 });
 
+test('unspent SP is saved between battles, with starting SP as a floor', function () {
+  assert.equal(E.bankedSp({ weaponId: 'knife', doctrineId: 'training_wheel', gear: [], sp: 0 }), 1);
+  assert.equal(E.bankedSp({ weaponId: 'knife', doctrineId: 'training_wheel', gear: [], sp: 2 }), 2, 'saved SP is not added on top of starting SP');
+  assert.equal(E.bankedSp({ weaponId: 'rifle', doctrineId: 'training_wheel', gear: [], sp: 2 }), 2);
+  assert.equal(E.bankedSp({ weaponId: 'knife', doctrineId: 'training_wheel', gear: ['powercell'], sp: 1 }), 2, 'gear starting SP is a floor');
+  assert.equal(E.bankedSp({ weaponId: 'knife', doctrineId: 'training_wheel', gear: [], sp: 3 }), 3);
+
+  const run = E.createRun({ classId: 'vanguard', weaponId: 'rifle', doctrineId: 'training_wheel', seed: 4321, now: 0 });
+  assert.equal(run.sp, 0, 'a new run starts with no saved SP');
+  run.moves = ['linebounce'];
+
+  E.startCombat(run, 'combat', ['nooblet', 'nooblet']);
+  assert.equal(run.combat.player.sp, 0);
+  run.combat.player.sp = 2;
+  let res = E.useAction(run, 'linebounce', null, {});
+  assert.ok(res.ok);
+  assert.equal(run.phase, 'reward');
+  assert.equal(run.combat.player.sp, 1);
+  assert.equal(run.sp, 1, 'unspent SP is saved when combat ends');
+
+  E.startCombat(run, 'combat', ['nooblet']);
+  assert.equal(run.combat.player.sp, 1, 'the next battle starts with the saved SP');
+  res = E.useAction(run, 'linebounce', null, {});
+  assert.ok(res.ok);
+  assert.equal(run.combat.player.sp, 0);
+  assert.equal(run.sp, 0);
+
+  run.weaponId = 'knife';
+  E.startCombat(run, 'combat', ['nooblet']);
+  assert.equal(run.combat.player.sp, 1, 'weapon starting SP is a floor when saved SP is lower');
+  run.combat.player.sp = 2;
+  run.sp = 2;
+  E.startCombat(run, 'combat', ['nooblet']);
+  assert.equal(run.combat.player.sp, 2, 'starting SP does not add on top of saved SP');
+});
+
 test('Ball deals 1 or 2 damage and tracks hits, SP, moves and stats', function () {
   let run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
   let e = setEnemyTough(run, 0, 50);

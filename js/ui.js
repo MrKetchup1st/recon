@@ -289,6 +289,9 @@
       }
       if (saved.run && saved.run.v === 4 && R.classes[saved.run.classId] && R.weapons[saved.run.weaponId] && R.doctrines[saved.run.doctrineId] && validPhase(saved.run.phase)) {
         state.run = saved.run;
+        if (typeof state.run.sp !== 'number' || !isFinite(state.run.sp)) {
+          state.run.sp = E.bankedSp ? E.bankedSp(state.run) : 0;
+        }
         if (state.run.phase === 'victory' || state.run.phase === 'defeat') {
           let summary = state.run.summary;
           if (!state.run.completed) summary = E.completeRun(state.run, state.meta);
@@ -468,7 +471,7 @@
       classId: run.classId,
       hp: c ? c.player.hp : run.hp,
       maxHp: run.maxHp,
-      sp: inCombat ? c.player.sp : E.startingSp(run),
+      sp: inCombat ? c.player.sp : (E.bankedSp ? E.bankedSp(run) : E.startingSp(run)),
       maxSp: inCombat ? c.player.maxSp : E.MAX_SP,
       movesLeft: inCombat ? Math.max(0, E.MAX_MOVES - (c.movesThisTurn || 0)) : null,
       maxMoves: E.MAX_MOVES
@@ -526,7 +529,7 @@
           '</div>' +
           '<div class="pc-row">' +
             '<span class="pc-label">SP</span>' +
-            '<span class="pc-pips" aria-label="' + cfg.sp + ' of ' + cfg.maxSp + ' SP" title="SP: special points. Max ' + cfg.maxSp + '; gain 1 at the start of turns 3, 5, 7…">' + pips + '</span>' +
+            '<span class="pc-pips" aria-label="' + cfg.sp + ' of ' + cfg.maxSp + ' SP" title="SP: special points. Max ' + cfg.maxSp + '; saved between turns and battles, and you gain 1 at the start of turns 3, 5, 7…">' + pips + '</span>' +
             '<span class="pc-num">' + cfg.sp + '/' + cfg.maxSp + '</span>' +
           '</div>' +
           moves +
@@ -1330,7 +1333,7 @@
   function helpModal() {
     const rules = [
       ['Turns', 'You get 2 moves each turn. After your second move, the enemies act automatically. The End Turn button or E lets you pass the rest of the turn early.'],
-      ['SP', 'Special points, max 3. Start each combat with the SP granted by your weapon and gear (base 0). SP carries over turns, and you gain 1 SP at the start of turns 3, 5, 7… Sword, Ball, Sword Toss and Focus cost 0 SP; linebounce, Power Stab, Rocket Boots, Fireball, Infect and Defense Down cost 1 SP; Dynamite costs 2 SP.'],
+      ['SP', 'Special points, max 3. SP carries over between turns and battles. Each battle starts with your saved SP, or with your weapon/gear starting SP if that is higher. You also gain 1 SP at the start of turns 3, 5, 7… Sword, Ball, Sword Toss and Focus cost 0 SP; linebounce, Power Stab, Rocket Boots, Fireball, Infect and Defense Down cost 1 SP; Dynamite costs 2 SP.'],
       ['Move menus', 'Click Ball/Launcher, Sword, Other or Strategies in the top-left panel to open a menu containing only that category’s moves. Pick a move, then a target if needed. Move cards appear in their category menu.'],
       ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Sword, Power Stab and Infect can only target the closest living enemy. Sword Toss can target any enemy, including one behind others. Linebounce, Fireball, Focus and Defense Down need no target.'],
       ['Blocking', 'Enemy attacks show a block window: 0.5s for instant rushes, 0.6s for stand-off rushes, 0.8s for jump slams. Press SPACE or tap the hero during the window to block that enemy action’s attack damage. Debuffs from the move still apply. Training Wheel puts a red ! above you only while the window is open; without it, you must time the block from the attack animation. You start with 15 HP.'],
