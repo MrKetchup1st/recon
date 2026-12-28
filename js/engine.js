@@ -6,6 +6,8 @@
   const E = (R.engine = {});
 
   const START_CREDITS = 60;
+  const BALL_HIT_DAMAGE = 1;
+  const BALL_BOUNCE_DAMAGE = 1;
   const MAX_SP = 3;
   const MOVES_PER_TURN = 2;
   const SP_REGEN_EVERY = 2;
@@ -710,7 +712,7 @@
 
   function actionOutcomeDamage(action, outcome) {
     outcome = outcome || {};
-    if (action.id === 'ball') return outcome.bounced ? [1, 1] : [1];
+    if (action.id === 'ball') return outcome.bounced ? [BALL_HIT_DAMAGE, BALL_BOUNCE_DAMAGE] : [BALL_HIT_DAMAGE];
     if (action.id === 'sword') return [outcome.perfect ? 2 : 1];
     if (action.id === 'other') {
       const pct = Math.max(0, Math.min(100, Math.round(Number(outcome.percent) || 0)));
@@ -731,6 +733,16 @@
     if (!action.classes) return true;
     return action.classes.indexOf(run.classId) !== -1;
   }
+
+  function eligibleTargetsForAction(run, action) {
+    if (!run || !run.combat) return [];
+    const alive = aliveEnemies(run.combat);
+    return action && action.closestOnly ? alive.slice(0, 1) : alive;
+  }
+
+  E.eligibleTargets = function (run, actionId) {
+    return eligibleTargetsForAction(run, R.actions && R.actions[actionId]);
+  };
 
   function moveCardUnlocked(action, run) {
     if (!action.moveCard) return true;
@@ -772,9 +784,16 @@
     let target = null;
     if (action.target === 'enemy') {
       const alive = aliveEnemies(c);
-      if (targetUid) target = alive.find(function (e) { return e.uid === targetUid; }) || null;
-      if (!target && alive.length === 1) target = alive[0];
-      if (!target) return { ok: false, error: 'Choose a target.' };
+      if (action.closestOnly) {
+        const closest = alive[0] || null;
+        if (!closest) return { ok: false, error: 'Choose a target.' };
+        if (targetUid && targetUid !== closest.uid) return { ok: false, error: 'That move can only target the closest enemy.' };
+        target = closest;
+      } else {
+        if (targetUid) target = alive.find(function (e) { return e.uid === targetUid; }) || null;
+        if (!target && alive.length === 1) target = alive[0];
+        if (!target) return { ok: false, error: 'Choose a target.' };
+      }
     }
 
     p.sp -= action.spCost || 0;
@@ -879,7 +898,7 @@
         c.flags.firstHitUsed = true;
         bonus = cls.firstHitBonus;
       }
-      hpLost = damageEnemy(run, target, 1, { isAttack: true, bonus: bonus });
+      hpLost = damageEnemy(run, target, BALL_HIT_DAMAGE, { isAttack: true, bonus: bonus });
       if (hpLost <= 0 && !bounceRequested) addLog(run, action.name + ' does no damage.');
       settleCombat(run);
     } finally {
@@ -908,7 +927,7 @@
     let hpLost = 0;
     try {
       if (fxCapture) fxBeginGroup();
-      hpLost = damageEnemy(run, target, 1, { isAttack: true });
+      hpLost = damageEnemy(run, target, BALL_BOUNCE_DAMAGE, { isAttack: true });
       settleCombat(run);
     } finally {
       detachRun(run);

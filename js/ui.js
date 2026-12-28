@@ -910,14 +910,19 @@
     const labels = enemyLabels(c);
     const selected = state.selectedAction && R.actions[state.selectedAction] ? R.actions[state.selectedAction] : null;
     const targeting = !!(selected && selected.target === 'enemy' && !state.busy && !state.animating);
+    const eligibleUids = {};
+    if (targeting) {
+      E.eligibleTargets(run, state.selectedAction).forEach(function (e) { eligibleUids[e.uid] = true; });
+    }
 
     const enemiesHTML = c.enemies.map(function (e) {
-      return foeUnitHTML(run, e, labels, targeting);
+      return foeUnitHTML(run, e, labels, targeting && !!eligibleUids[e.uid]);
     }).join('');
 
     let hint;
     if (state.busy) hint = 'Hostile action in progress…';
     else if (state.animating) hint = state.actionHint || 'Action in progress…';
+    else if (targeting && selected.closestOnly) hint = 'Select the closest enemy for <strong>' + esc(selected.name) + '</strong> — only the closest can be targeted. <span class="fineprint">Esc cancels.</span>';
     else if (targeting) hint = 'Select a target for <strong>' + esc(selected.name) + '</strong> — choose an enemy. <span class="fineprint">Esc cancels.</span>';
     else if ((c.movesThisTurn || 0) >= E.MAX_MOVES) hint = 'Both moves used. <strong>Enemies act now.</strong>';
     else hint = 'Open a move menu from the top-left. Sword and Ball are free; special moves spend SP. You get <strong>2 moves</strong> before the enemies act. <span class="fineprint">E passes.</span>';
@@ -1271,13 +1276,13 @@
       ['Turns', 'You get 2 moves each turn. After your second move, the enemies act automatically. The End Turn button or E lets you pass the rest of the turn early.'],
       ['SP', 'Special points, max 3. Start each combat with the SP granted by your weapon, doctrine and gear (base 0). SP carries over turns, and you gain 1 SP at the start of turns 3, 5, 7… Basic Sword and Ball cost 0 SP; Launcher and other special moves cost 1 SP; Dynamite costs 2 SP.'],
       ['Move menus', 'Click Ball/Launcher, Sword or Other in the top-left panel to open a menu containing only that category’s moves. Pick a move, then a target if needed. Move cards you find appear in their category menu. Strategies applies directly.'],
-      ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Linebounce and Strategies hit without choosing a target.'],
-      ['Ball', 'The first hit lands for 1 damage after a 1-second flight. Click during that flight to bounce it back, catch it and throw it again for +1 more damage. Wraith replaces Ball with the Launcher.'],
+      ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Sword and Power Stab can only target the closest living enemy. Linebounce and Strategies hit without choosing a target.'],
+      ['Ball', 'The first hit lands for 1 damage after a 1-second flight. Click during that flight to bounce it back, catch it and throw it again; the second hit also deals 1 damage. Wraith replaces Ball with the Launcher.'],
       ['Launcher', 'Wraith fires a rocket launcher at the chosen target for 2 damage. The closest enemy on each side of the target takes 1 splash damage. The rocket fires immediately after you pick the target.'],
-      ['Sword', 'The operative walks in with the sword. Tap or click when the marker is in the green area to deal 2 damage; otherwise it deals 1. Basic Sword costs 0 SP.'],
+      ['Sword', 'The operative walks in with the sword. Tap or click when the marker is in the green area to deal 2 damage; otherwise it deals 1. Only targets the closest enemy. Basic Sword costs 0 SP.'],
       ['Dynamite', 'Other is a stick of dynamite. Pick it up, aim, then spam left click for 2 seconds. Each click adds 10% to the bar: 25% deals 1, 75% deals 2, 100% deals 3. Below 25% it fizzles. Dynamite costs 2 SP.'],
       ['Linebounce', 'Move card. Bounce through every living enemy, hitting each one once for 2 damage in turn. A lone enemy takes only 2 damage. Costs 1 SP; no target choice.'],
-      ['Power Stab', 'Move card. The green window is half the size of Sword’s. Tap in the green for 3 damage; otherwise deal 2. Costs 1 SP.'],
+      ['Power Stab', 'Move card. The green window is half the size of Sword’s. Tap in the green for 3 damage; otherwise deal 2. Only targets the closest enemy. Costs 1 SP.'],
       ['Rocket Boots', 'Move card. Uses the same green window as Sword. Tap in the green for 1 damage and 2 turns of Burn; otherwise deal 0. Costs 1 SP.'],
       ['Strategies', 'Cipher’s Strategies button spends 1 SP to apply Defense Down to all enemies for 2 turns. Other operatives have no strategies yet.'],
       ['Class abilities', 'Vanguard has 1 Defense: every incoming enemy hit deals 1 less damage. Ghost’s first hit in each fight deals +2 damage. Cipher uses Defense Down from Strategies. Wraith’s Ball is replaced by the Launcher.'],
@@ -2599,6 +2604,14 @@
         sfx('error');
         return;
       }
+      if (action.closestOnly) {
+        const closest = E.eligibleTargets(run, actionId)[0];
+        if (!closest || closest.uid !== targetUid) {
+          showToast('That move can only target the closest enemy.', true);
+          sfx('error');
+          return;
+        }
+      }
     }
     state.selectedAction = null;
     state.animating = true;
@@ -2736,6 +2749,14 @@
     if (!actionId) return;
     const action = R.actions[actionId];
     if (!action) return;
+    const eligible = E.eligibleTargets(run, actionId);
+    if (!eligible.some(function (e) { return e.uid === uid; })) {
+      if (action.closestOnly) {
+        showToast('That move can only target the closest enemy.', true);
+        sfx('error');
+      }
+      return;
+    }
     const target = run.combat.enemies.find(function (e) { return e.uid === uid && e.alive; });
     if (!target) return;
     startPlayerAction(actionId, uid);

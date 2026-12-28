@@ -126,6 +126,11 @@ test('action definitions, SP costs and move cards match the current rules', func
   assert.equal(R.actions.rocket_boots.burnTurns, 2);
   assert.equal(R.actions.sword.timing, 'tap');
   assert.equal(R.actions.sword.windowScale, 1);
+  assert.equal(R.actions.sword.closestOnly, true);
+  assert.equal(R.actions.power_stab.closestOnly, true);
+  assert.equal(R.actions.ball.closestOnly, undefined);
+  assert.equal(R.actions.launcher.closestOnly, undefined);
+  assert.equal(R.actions.rocket_boots.closestOnly, undefined);
   assert.equal(R.actions.defense_down.statusTurns, 2);
 
   assert.deepEqual(R.actionCategories.map(function (c) { return c.id; }), ['ball', 'sword', 'other', 'strategies']);
@@ -838,7 +843,7 @@ test('actions require a live target and hit the chosen enemy', function () {
   quietCombat(run);
   const spBefore = run.combat.player.sp;
 
-  let res = E.useAction(run, 'sword', null, { perfect: true });
+  let res = E.useAction(run, 'ball', null, { bounced: false });
   assert.equal(res.ok, false);
   assert.equal(res.error, 'Choose a target.');
   assert.equal(run.combat.player.sp, spBefore);
@@ -848,37 +853,93 @@ test('actions require a live target and hit the chosen enemy', function () {
   assert.equal(e1.hp, 50);
   assert.equal(e2.hp, 50);
 
-  res = E.useAction(run, 'sword', 'e999', { perfect: true });
+  res = E.useAction(run, 'ball', 'e999', { bounced: false });
   assert.equal(res.ok, false);
   assert.equal(res.error, 'Choose a target.');
   assert.equal(run.combat.player.sp, spBefore);
   assert.equal(run.combat.movesThisTurn, 0);
 
   e0.alive = false;
-  res = E.useAction(run, 'sword', e0.uid, { perfect: true });
+  res = E.useAction(run, 'ball', e0.uid, { bounced: false });
   assert.equal(res.ok, false);
   assert.equal(res.error, 'Choose a target.');
   assert.equal(run.combat.player.sp, spBefore);
   assert.equal(run.combat.movesThisTurn, 0);
   assert.equal(e2.hp, 50);
 
-  res = E.useAction(run, 'sword', e2.uid, { perfect: true });
+  res = E.useAction(run, 'ball', e2.uid, { bounced: false });
   assert.ok(res.ok);
-  assert.equal(e2.hp, 48);
+  assert.equal(e2.hp, 49);
   assert.equal(e1.hp, 50);
-  assert.equal(run.combat.player.sp, spBefore, 'Sword is free');
+  assert.equal(run.combat.player.sp, spBefore, 'Ball is free');
   assert.equal(run.combat.movesThisTurn, 1);
 
   const solo = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
   const lone = setEnemyTough(solo, 0, 50);
   quietCombat(solo);
-  res = E.useAction(solo, 'sword', null, { perfect: true });
+  res = E.useAction(solo, 'ball', null, { bounced: false });
   assert.ok(res.ok);
-  assert.equal(lone.hp, 48, 'a lone living enemy is auto-targeted');
+  assert.equal(lone.hp, 49, 'a lone living enemy is auto-targeted');
   lone.alive = false;
   const noTargets = E.canUseAction(solo, 'ball');
   assert.equal(noTargets.ok, false);
   assert.equal(noTargets.error, 'There are no targets.');
+});
+
+test('Sword and Power Stab can only target the closest living enemy', function () {
+  const run = freshCombat({ classId: 'vanguard', enemies: ['nooblet', 'sharp_nooblet', 'cultist_noob'] });
+  const e0 = setEnemyTough(run, 0, 50);
+  const e1 = setEnemyTough(run, 1, 50);
+  const e2 = setEnemyTough(run, 2, 50);
+  quietCombat(run);
+  run.moves = ['power_stab'];
+  const spBefore = run.combat.player.sp;
+
+  assert.deepEqual(E.eligibleTargets(run, 'sword').map(function (e) { return e.uid; }), [e0.uid]);
+  assert.deepEqual(E.eligibleTargets(run, 'power_stab').map(function (e) { return e.uid; }), [e0.uid]);
+  assert.deepEqual(E.eligibleTargets(run, 'ball').map(function (e) { return e.uid; }), [e0.uid, e1.uid, e2.uid]);
+
+  let res = E.useAction(run, 'sword', e1.uid, { perfect: true });
+  assert.equal(res.ok, false);
+  assert.equal(res.error, 'That move can only target the closest enemy.');
+  assert.equal(run.combat.player.sp, spBefore);
+  assert.equal(run.combat.movesThisTurn, 0);
+  assert.equal(run.stats.actionsUsed, 0);
+  assert.equal(e0.hp, 50);
+  assert.equal(e1.hp, 50);
+  assert.equal(e2.hp, 50);
+
+  res = E.useAction(run, 'sword', e0.uid, { perfect: true });
+  assert.ok(res.ok);
+  assert.equal(e0.hp, 48);
+  assert.equal(e1.hp, 50);
+  assert.equal(e2.hp, 50);
+  assert.equal(run.combat.player.sp, spBefore, 'Sword is free');
+  assert.equal(run.combat.movesThisTurn, 1);
+
+  run.combat.movesThisTurn = 0;
+  res = E.useAction(run, 'power_stab', e2.uid, { perfect: true });
+  assert.equal(res.ok, false);
+  assert.equal(res.error, 'That move can only target the closest enemy.');
+  assert.equal(run.combat.player.sp, spBefore);
+  assert.equal(run.combat.movesThisTurn, 0);
+
+  res = E.useAction(run, 'power_stab', e0.uid, { perfect: true });
+  assert.ok(res.ok);
+  assert.equal(e0.hp, 45);
+  assert.equal(run.combat.player.sp, spBefore - 1);
+  assert.equal(run.combat.movesThisTurn, 1);
+
+  e0.alive = false;
+  assert.deepEqual(E.eligibleTargets(run, 'sword').map(function (e) { return e.uid; }), [e1.uid]);
+  run.combat.movesThisTurn = 0;
+  res = E.useAction(run, 'sword', e2.uid, { perfect: true });
+  assert.equal(res.ok, false);
+  assert.equal(res.error, 'That move can only target the closest enemy.');
+  res = E.useAction(run, 'sword', e1.uid, { perfect: true });
+  assert.ok(res.ok);
+  assert.equal(e1.hp, 48);
+  assert.equal(e2.hp, 50);
 });
 
 test('SP carries over, regenerates on turns 3/5/7 and moves reset every turn', function () {
@@ -979,7 +1040,7 @@ test('Ball deals 1 or 2 damage and tracks hits, SP, moves and stats', function (
   assert.equal(run.stats.damageDealt, 2);
 });
 
-test('staged Ball first hit lands before the bounce follow-up and bounce is free', function () {
+test('staged Ball first hit lands, the second hit is 1 damage, and the bounce is free', function () {
   let run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
   let e = setEnemyTough(run, 0, 50);
   quietCombat(run);

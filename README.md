@@ -38,6 +38,9 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
   <img src="docs/screenshots/actions.webp" alt="A Sword action in progress against Ancient Knight: the operative has walked in with a sword and a large tap-in-the-green action command is showing under the player" width="100%">
 </p>
 <p align="center">
+  <img src="docs/screenshots/sword-target.webp" alt="Selecting Sword against three enemies: only the closest enemy gets the TARGET marker and the others cannot be targeted" width="100%">
+</p>
+<p align="center">
   <img src="docs/screenshots/boss.webp" alt="Act II boss fight against Cruel King, showing the BOSS tag, 30/30 HP, and the top-left action menus" width="100%">
 </p>
 <p align="center">
@@ -56,7 +59,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **7 events** — branching choices with CRED, healing, extra max HP and gear.
 - **Three-act runs** — two route choices per sector, elite fights, safehouses, Black Markets, and a boss at the end of every act drawn from the act's boss pool.
 - **Pixel-RPG presentation** — a low-resolution retro forest backdrop with dither-banded sky and rounded tree canopies, the classic upright noob avatar (yellow skin, red shirt, blue legs) shared by every operative, original side-view sprites for every enemy, a top-left category action palette, chunky checkered HUD panels, and pixel fonts throughout.
-- **Action commands** — Ball is a one-second throw: its first hit lands for 1 damage, and a timed click bounces it back, catches it and rethrows it for 1 more; Sword walks in and asks you to tap when the marker enters the green area; Dynamite picks up, aims, and fills a 2-second spam-click bar; Wraith's Launcher shoulders a rocket launcher, locks a reticle and fires a rocket with splash at the nearest enemies on both sides; Cipher's Strategies button runs a Defense Down scan. The move cards add Linebounce (one 2-damage hit per living enemy, in sequence), Power Stab (a half-width green window for 3/2 damage) and Rocket Boots (Sword's window for 1/0 damage plus 2 turns of Burn).
+- **Action commands** — Ball is a one-second throw: its first hit lands for 1 damage, and a timed click bounces it back, catches it and rethrows it for a second 1-damage hit; Sword walks in and asks you to tap when the marker enters the green area and can only target the closest enemy; Dynamite picks up, aims, and fills a 2-second spam-click bar; Wraith's Launcher shoulders a rocket launcher, locks a reticle and fires a rocket with splash at the nearest enemies on both sides; Cipher's Strategies button runs a Defense Down scan. The move cards add Linebounce (one 2-damage hit per living enemy, in sequence), Power Stab (a half-width green window for 3/2 damage, closest enemy only) and Rocket Boots (Sword's window for 1/0 damage plus 2 turns of Burn).
 - **Enemy attacks** — hostiles walk toward their target with a stepping animation, stop in front, wait one second, then their hits land with damage numbers and HP / Block changes.
 - **Idle animations** — operatives and enemies sway, breathe, hover, pant and settle while they wait; each enemy archetype has its own idle motion.
 - **Meta progression** — INTEL is banked at the end of a run (win or lose) and spent to unlock classes. Unlocks persist locally.
@@ -107,7 +110,7 @@ If your class still has an unowned move card it can use, an elite victory drops 
 | Move card | Menu | SP | Effect |
 | --- | --- | --- | --- |
 | **Linebounce** | Ball | 1 | Bounces through every living enemy, dealing one 2-damage hit to each in sequence. A lone enemy only takes 2 damage once. |
-| **Power Stab** | Sword | 1 | Deals 3 damage on a successful tap and 2 otherwise. Its green window is half the width of Sword's. |
+| **Power Stab** | Sword | 1 | Deals 3 damage on a successful tap and 2 otherwise. Its green window is half the width of Sword's. Only targets the closest enemy. |
 | **Rocket Boots** | Other | 1 | Uses Sword's green window. On a successful tap it deals 1 damage and inflicts 2 turns of Burn; on a miss it deals 0 and inflicts nothing. |
 
 There are still no decks, hands, draw piles, or card shops. Move cards are simply extra buttons inside their category menu.
@@ -124,13 +127,13 @@ There are still no decks, hands, draw piles, or card shops. Move cards are simpl
 
 - **Moves and turns:** you get 2 moves each player turn, then the enemies act automatically. End Turn or `E` can pass early. Every move, including free basic attacks, uses one of those two moves.
 - **SP:** max 3. Each combat starts with 0 SP plus any `startSp` from your weapon, doctrine and gear (Vibroknife, Phantom Doctrine and Power Cell each grant 1). SP carries over turns and you gain 1 SP at the start of turns 3, 5, 7… Sword and Ball cost 0 SP; Launcher and other special moves cost 1 SP; Dynamite costs 2 SP.
-- **Move menus:** Ball/Launcher, Sword and Other each open a menu containing only the moves in that category. Selecting a targeted move then asks for a target when more than one enemy is alive. New move cards appear in their category menu. Strategies applies directly.
-- **Ball:** deals 1 base damage on its first hit after a 1-second flight. Click during that flight to bounce it back, catch it, and throw it again for an extra 1 base damage after the rethrow. Vanguard, Ghost and Cipher use Ball; Wraith replaces it with the Launcher.
+- **Move menus:** Ball/Launcher, Sword and Other each open a menu containing only the moves in that category. Selecting a targeted move then asks for a target when more than one enemy is alive; when only the closest enemy is eligible, only that enemy is highlighted and selectable. New move cards appear in their category menu. Strategies applies directly.
+- **Ball:** deals 1 base damage on its first hit after a 1-second flight. Click during that flight to bounce it back, catch it, and throw it again; the second hit also deals 1 base damage. Vanguard, Ghost and Cipher use Ball; Wraith replaces it with the Launcher.
 - **Launcher (Wraith):** shoulders the launcher, locks a reticle on the chosen target, then fires a rocket. The target takes 2 base damage; the nearest living enemy on each side takes 1 splash damage. Strength, Weak, Vulnerable, Defense Down and each target's Block apply to the hits. Costs 1 SP.
-- **Sword:** the operative walks in with a sword, then a bar appears under them. Tap or click while the marker is in the green area for 2 base damage; otherwise the Sword deals 1. If you do not tap before the bar finishes, it resolves as a miss. Costs 0 SP.
+- **Sword:** the operative walks in with a sword, then a bar appears under them. Tap or click while the marker is in the green area for 2 base damage; otherwise the Sword deals 1. If you do not tap before the bar finishes, it resolves as a miss. Sword can only target the closest living enemy. Costs 0 SP.
 - **Other (Dynamite):** the operative picks up a dynamite stick and aims. Spam left click for 2 seconds. Each click adds 10% to the bar. Reaching 25% deals 1 base damage, 75% deals 2, and 100% deals 3; filling less than 25% fizzles. Costs 2 SP.
 - **Linebounce (move card):** hits every living enemy once, one after another, for 2 damage each. With one enemy left it only hits once. Costs 1 SP.
-- **Power Stab (move card):** a Sword move whose green window is half as wide. It deals 3 on a successful tap and 2 otherwise. Costs 1 SP.
+- **Power Stab (move card):** a Sword move whose green window is half as wide. It deals 3 on a successful tap and 2 otherwise, and can only target the closest living enemy. Costs 1 SP.
 - **Rocket Boots (move card):** uses Sword's green window. A successful tap deals 1 damage and inflicts 2 turns of Burn; a miss deals 0 and inflicts no Burn. Costs 1 SP.
 - **Strategies:** empty for Vanguard, Ghost and Wraith. For Cipher it spends 1 SP to apply Defense Down to every living enemy for 2 turns: each hit against an affected enemy deals +1 damage, and the status drops by 1 at the end of that enemy's turn.
 - **Defense:** Vanguard has 1 Defense, reducing each enemy attack hit by 1. It does not reduce Burn or Toxin ticks. **Defense Down** is the opposite effect for enemies: +1 damage per attack hit while active.
@@ -156,7 +159,7 @@ There are still no decks, hands, draw piles, or card shops. Move cards are simpl
 | Rocket Boots command | Tap/click when the marker is in the green area | — |
 | Linebounce | Pick **Linebounce** from the Ball menu; it hits every living enemy in sequence | — |
 | Dynamite action command | Spam left click while the bar is active | — |
-| Choose a target | Click an enemy after choosing a targeted move (when more than one enemy is alive) | — |
+| Choose a target | Click an enemy after choosing a targeted move (when more than one enemy is alive). Sword and Power Stab only allow the closest living enemy. | — |
 | End/pass turn | Enemies act after your second move; click **End Turn** or press `E` to pass early | `E` |
 | Cancel targeting / close dialog | — | `Esc` |
 | Open the run menu / gear / move cards / field manual | Top-right menu button, then **View Gear**, **Move Cards**, or **Field Manual** | — |
@@ -185,16 +188,16 @@ Opening `index.html` directly also works, though a local server is recommended s
 ### Tests
 
 ```bash
-# Engine test suite (84 tests)
+# Engine test suite (85 tests)
 node tests/run-tests.js
 
 # Heuristic bot smoke run: 100 full runs through all classes/weapons/doctrines
 node tests/sim.js 100
 ```
 
-The engine tests cover map generation constraints, deterministic seeds, the 115-enemy roster and its HP/boss filter, every enemy move and boss phase, boss pools, class action palettes and restrictions, Vanguard Defense, Ghost's first-hit bonus, Cipher's Defense Down, Wraith's Launcher and splash geometry, staged Ball first-hit/bounce resolution, SP starting values/regen/action costs, the two-move cap, SP category menus and move-card ownership, Linebounce/Power Stab/Rocket Boots, elite move drops and claims, the Burn rework, action outcomes and damage rules, targeting, status timing, weapon/doctrine/gear bonuses, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
+The engine tests cover map generation constraints, deterministic seeds, the 115-enemy roster and its HP/boss filter, every enemy move and boss phase, boss pools, class action palettes and restrictions, Vanguard Defense, Ghost's first-hit bonus, Cipher's Defense Down, Wraith's Launcher and splash geometry, staged Ball first-hit/bounce resolution (including the 1-damage second hit), Sword and Power Stab closest-target rules, SP starting values/regen/action costs, the two-move cap, SP category menus and move-card ownership, Linebounce/Power Stab/Rocket Boots, elite move drops and claims, the Burn rework, action outcomes and damage rules, targeting, status timing, weapon/doctrine/gear bonuses, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
 
-The simulation bot plays complete runs using base actions and unlocked move cards, with perfect action-command execution. In a 200-run sample it won 117 runs (58.5%) with zero crashes and unlocked 485 move cards; it is maintained as a crash/smoke check rather than a balance benchmark. A human player still has to time the commands, manage SP, and choose when to use move cards.
+The simulation bot plays complete runs using base actions and unlocked move cards, with perfect action-command execution. In a 200-run sample it won 116 runs (58.0%) with zero crashes and unlocked 486 move cards; it is maintained as a crash/smoke check rather than a balance benchmark. A human player still has to time the commands, manage SP, and choose when to use move cards.
 
 A GitHub Actions workflow runs both checks on every push and pull request.
 

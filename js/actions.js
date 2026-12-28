@@ -18,7 +18,7 @@
       target: 'enemy',
       tone: 'purple',
       classes: ['vanguard', 'ghost', 'cipher'],
-      desc: 'Throw a ball for 1 damage on the first hit. Click during the 1-second flight to bounce it back, catch it and throw it again for 1 more damage.'
+      desc: 'Throw a ball for 1 damage on the first hit. Click during the 1-second flight to bounce it back, catch it and throw it again. The second hit also deals 1 damage.'
     },
     sword: {
       id: 'sword',
@@ -30,7 +30,8 @@
       tone: 'magenta',
       timing: 'tap',
       windowScale: 1,
-      desc: 'Walk in with the sword and tap when the marker is in the green area for 2 damage; otherwise deal 1.'
+      closestOnly: true,
+      desc: 'Walk in with the sword and tap when the marker is in the green area for 2 damage; otherwise deal 1. Only targets the closest enemy.'
     },
     other: {
       id: 'other',
@@ -87,8 +88,9 @@
       tone: 'magenta',
       timing: 'tap',
       windowScale: 0.5,
+      closestOnly: true,
       moveCard: true,
-      desc: 'A heavier stab with half the Sword’s green window. Tap in the green for 3 damage; otherwise deal 2.'
+      desc: 'A heavier stab with half the Sword’s green window. Tap in the green for 3 damage; otherwise deal 2. Only targets the closest enemy.'
     },
     rocket_boots: {
       id: 'rocket_boots',

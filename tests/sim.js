@@ -111,7 +111,8 @@ function pickAction(run) {
       }
       continue;
     }
-    for (const enemy of alive) {
+    const targets = E.eligibleTargets(run, actionId);
+    for (const enemy of targets) {
       const dmg = estimateActionDamage(run, actionId, enemy, firstBonus);
       /* Rocket Boots also leaves 2 turns of Burn on a living target. */
       const value = dmg + (actionId === 'rocket_boots' ? 2 : 0);
