@@ -1352,7 +1352,7 @@
       ['Ball', 'The first hit lands for 1 damage after a 1-second flight. Click during that flight to bounce it back, catch it and throw it again; the second hit also deals 1 damage. Wraith replaces Ball with the Launcher.'],
       ['Launcher', 'Wraith fires a rocket launcher at the chosen target for 2 damage. The closest enemy on each side of the target takes 1 splash damage. The rocket fires immediately after you pick the target.'],
       ['Sword', 'The operative walks in with the sword. Tap or click when the marker is in the green area to deal 2 damage; otherwise it deals 1. Only targets the closest enemy. Basic Sword costs 0 SP.'],
-      ['Dynamite', 'Other is a stick of dynamite. Pick it up, aim, then spam left click for 2 seconds. Each click adds 10% to the bar: 25% deals 1, 75% deals 2, 100% deals 3. Below 25% it fizzles. Dynamite costs 2 SP.'],
+      ['Dynamite', 'Other is a stick of dynamite. Pick it up, aim, then spam left click for 2 seconds. Each click adds 10% to the bar. Below 25% deals 0; 25–74% deals 1 base damage, 75–99% deals 2, and 100% deals 3. Dynamite costs 2 SP.'],
       ['Linebounce', 'Move card. Bounce through every living enemy, hitting each one once for 2 damage in turn. A lone enemy takes only 2 damage. Costs 1 SP; no target choice.'],
       ['Power Stab', 'Move card. The green window is half the size of Sword’s. Tap in the green for 3 damage; otherwise deal 2. Only targets the closest enemy. Costs 1 SP.'],
       ['Rocket Boots', 'Move card. The operative wears both rocket boots, flies to the target, then kicks with them. Uses the same green window as Sword. Tap in the green for 1 damage and 2 turns of Burn; otherwise deal 0. Costs 1 SP.'],

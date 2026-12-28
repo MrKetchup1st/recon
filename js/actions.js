@@ -41,7 +41,7 @@
       spCost: 2,
       target: 'enemy',
       tone: 'orange',
-      desc: 'Pick up a dynamite stick and aim. Spam clicks for 2 seconds to fill the bar by 10% per click. 25% deals 1, 75% deals 2, 100% deals 3.'
+      desc: 'Pick up a dynamite stick and aim. Spam clicks for 2 seconds; each click adds 10% to the bar. Below 25% deals 0. 25–74% deals 1 base damage, 75–99% deals 2, and 100% deals 3.'
     },
     launcher: {
       id: 'launcher',
