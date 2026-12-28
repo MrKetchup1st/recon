@@ -51,7 +51,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 - **7 events** — branching choices with CRED, healing, extra max HP and gear.
 - **Three-act runs** — two route choices per sector, elite fights, safehouses, Black Markets, and a boss at the end of every act drawn from the act's boss pool.
 - **Pixel-RPG presentation** — a low-resolution retro forest backdrop with dither-banded sky and rounded tree canopies, the classic upright noob avatar (yellow skin, red shirt, blue legs) shared by every operative, original side-view sprites for every enemy, a top-left category action palette, chunky checkered HUD panels, and pixel fonts throughout.
-- **Action commands** — Ball is a one-second throw with a timed bounce and catch-and-rethrow animation; Sword walks in and asks you to tap when the marker enters the green area; Dynamite picks up, aims, and fills a 2-second spam-click bar; Wraith's Launcher shoulders a rocket launcher, locks a reticle and fires a rocket with splash at the nearest enemies on both sides; Cipher's Strategies button runs a Defense Down scan. Base damage is 1 for a plain Ball, 1 extra for a bounce, 1 or 2 for Sword, 1 / 2 / 3 for Dynamite at 25% / 75% / 100%, and 2 + 1/1 for the Launcher.
+- **Action commands** — Ball is a one-second throw: its first hit lands for 1 damage, and a timed click bounces it back, catches it and rethrows it for 1 more; Sword walks in and asks you to tap when the marker enters the green area; Dynamite picks up, aims, and fills a 2-second spam-click bar; Wraith's Launcher shoulders a rocket launcher, locks a reticle and fires a rocket with splash at the nearest enemies on both sides; Cipher's Strategies button runs a Defense Down scan. Base damage is 1 for a plain Ball, 1 extra for a bounce, 1 or 2 for Sword, 1 / 2 / 3 for Dynamite at 25% / 75% / 100%, and 2 + 1/1 for the Launcher.
 - **Enemy attacks** — hostiles walk toward their target with a stepping animation, stop in front, wait one second, then their hits land with damage numbers and HP / Block changes.
 - **Idle animations** — operatives and enemies sway, breathe, hover, pant and settle while they wait; each enemy archetype has its own idle motion.
 - **Meta progression** — INTEL is banked at the end of a run (win or lose) and spent to unlock classes. Unlocks persist locally.
@@ -105,7 +105,7 @@ All four abilities are implemented in the pure engine and covered by tests. The 
 
 ### Combat details
 
-- **Ball:** deals 1 base damage. The ball takes 1 second to reach its target; click during that window to bounce it back, catch it, and throw it again for an extra 1 base damage. Vanguard, Ghost and Cipher use Ball; Wraith replaces it with the Launcher.
+- **Ball:** deals 1 base damage on its first hit after a 1-second flight. Click during that flight to bounce it back, catch it, and throw it again for an extra 1 base damage after the rethrow. Vanguard, Ghost and Cipher use Ball; Wraith replaces it with the Launcher.
 - **Launcher (Wraith):** shoulders the launcher, locks a reticle on the chosen target, then fires a rocket. The target takes 2 base damage; the nearest living enemy on each side takes 1 splash damage. Strength, Weak, Vulnerable, Defense Down and each target's Block apply to the hits.
 - **Sword:** the operative walks in with a sword, then a bar appears under them. Tap or click while the marker is in the green area for 2 base damage; otherwise the Sword deals 1. If you do not tap before the bar finishes, it resolves as a miss.
 - **Other (Dynamite):** the operative picks up a dynamite stick and aims. Spam left click for 2 seconds. Each click adds 10% to the bar. Reaching 25% deals 1 base damage, 75% deals 2, and 100% deals 3; filling less than 25% fizzles. The bar and timer are shown under the player.
@@ -127,7 +127,7 @@ All four abilities are implemented in the pure engine and covered by tests. The 
 | Start, continue or begin a new run | Title-screen **Play** / **New** tiles | — |
 | Choose an action | Click **Ball** or **Launcher**, **Sword**, or **Other** in the top-left palette | — |
 | Cipher's Defense Down | Click **Strategies** in the top-left palette | — |
-| Ball action command | Click while the ball is in flight | — |
+| Ball action command | Click while the ball is in flight to bounce it back for a second hit | — |
 | Launcher | Click **Launcher**, then choose a target; the rocket fires automatically | — |
 | Sword action command | Tap/click when the marker is in the green area | — |
 | Dynamite action command | Spam left click while the bar is active | — |
@@ -160,14 +160,14 @@ Opening `index.html` directly also works, though a local server is recommended s
 ### Tests
 
 ```bash
-# Engine test suite (73 tests)
+# Engine test suite (75 tests)
 node tests/run-tests.js
 
 # Heuristic bot smoke run: 100 full runs through all classes/weapons/doctrines
 node tests/sim.js 100
 ```
 
-The engine tests cover map generation constraints, deterministic seeds, the 115-enemy roster and its HP/boss filter, every enemy move and boss phase, boss pools, class action palettes and restrictions, Vanguard Defense, Ghost's first-hit bonus, Cipher's Defense Down, Wraith's Launcher and splash geometry, action outcomes and damage rules, NRG and targeting, status timing, weapon/doctrine/gear passives, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
+The engine tests cover map generation constraints, deterministic seeds, the 115-enemy roster and its HP/boss filter, every enemy move and boss phase, boss pools, class action palettes and restrictions, Vanguard Defense, Ghost's first-hit bonus, Cipher's Defense Down, Wraith's Launcher and splash geometry, staged Ball first-hit/bounce resolution, action outcomes and damage rules, NRG and targeting, status timing, weapon/doctrine/gear passives, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
 
 The simulation bot plays complete runs using only the cardless actions and assumes perfect action-command execution. Because the Block Tales HP values are much lower than the old RECON enemy roster, the perfect-command bot currently wins nearly every run with zero crashes; it is maintained as a crash/smoke check rather than a balance benchmark. A human player still has to time the commands and manage Block and gear.
 

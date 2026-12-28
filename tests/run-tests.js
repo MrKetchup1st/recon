@@ -818,6 +818,78 @@ test('Ball deals 1 or 2 damage and tracks hits, NRG and stats', function () {
   assert.equal(run.stats.damageDealt, 2);
 });
 
+test('staged Ball first hit lands before the bounce follow-up', function () {
+  let run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
+  let e = setEnemyTough(run, 0, 50);
+  quietCombat(run);
+  run.combat.player.nrg = 3;
+
+  const firstFx = [];
+  let res = E.useBallFirstHit(run, e.uid, { bounced: true }, firstFx);
+  assert.ok(res.ok);
+  assert.equal(res.damage, 1);
+  assert.equal(res.hits, 1);
+  assert.equal(res.canBounce, true);
+  assert.equal(e.hp, 49);
+  assert.equal(run.combat.player.nrg, 2);
+  assert.equal(run.stats.actionsUsed, 1);
+  assert.equal(run.combat.actionsThisTurn, 1);
+  assert.equal(run.stats.damageDealt, 1);
+  assert.equal(firstFx.length, 1);
+  assert.equal(firstFx[0].hpAfter, 49);
+
+  const bounceFx = [];
+  res = E.useBallBounce(run, e.uid, bounceFx);
+  assert.ok(res.ok);
+  assert.equal(res.damage, 1);
+  assert.equal(res.hits, 1);
+  assert.equal(e.hp, 48);
+  assert.equal(run.combat.player.nrg, 2, 'the bounce follow-up does not cost extra NRG');
+  assert.equal(run.stats.actionsUsed, 1, 'both hits belong to the same action');
+  assert.equal(run.stats.damageDealt, 2);
+  assert.equal(bounceFx.length, 1);
+  assert.equal(bounceFx[0].hpAfter, 48);
+
+  run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
+  e = setEnemyTough(run, 0, 50);
+  quietCombat(run);
+  run.combat.player.nrg = 3;
+  res = E.useBallFirstHit(run, e.uid, { bounced: false });
+  assert.ok(res.ok);
+  assert.equal(res.canBounce, false, 'no click means no bounce follow-up');
+  assert.equal(e.hp, 49);
+  assert.equal(run.combat.player.nrg, 2);
+});
+
+test('staged Ball bounce respects Predator and rejects dead targets', function () {
+  let run = freshCombat({ classId: 'ghost', enemies: ['helmet_noob'] });
+  let e = setEnemyTough(run, 0, 50);
+  quietCombat(run, { firstHitUsed: false });
+  run.combat.player.nrg = 3;
+  let res = E.useBallFirstHit(run, e.uid, { bounced: true });
+  assert.ok(res.ok);
+  assert.equal(res.damage, 3, 'the first hit still gets Ghost Predator');
+  assert.equal(res.canBounce, true);
+  assert.equal(e.hp, 47);
+  assert.equal(run.combat.flags.firstHitUsed, true);
+  res = E.useBallBounce(run, e.uid);
+  assert.ok(res.ok);
+  assert.equal(res.damage, 1, 'the bounce hit does not repeat the first-hit bonus');
+  assert.equal(e.hp, 46);
+
+  run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
+  e = setEnemyTough(run, 0, 1);
+  quietCombat(run);
+  run.combat.player.nrg = 3;
+  res = E.useBallFirstHit(run, e.uid, { bounced: true });
+  assert.ok(res.ok);
+  assert.equal(res.damage, 1);
+  assert.equal(res.canBounce, false, 'a dead target cannot be hit by the bounce');
+  assert.equal(e.alive, false);
+  assert.equal(run.phase, 'reward');
+  assert.equal(E.useBallBounce(run, e.uid).ok, false);
+});
+
 test('Sword deals 1 or 2 damage by timing', function () {
   let run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
   let e = setEnemyTough(run, 0, 50);

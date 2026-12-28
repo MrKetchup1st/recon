@@ -1186,7 +1186,7 @@
     const rules = [
       ['Turns', 'You get 3 NRG each turn. Use the actions in the top-left panel, then end your turn with E. Unspent NRG disappears.'],
       ['Targets', 'When more than one enemy is alive, targeted actions (Ball, Launcher, Sword, Dynamite) ask you to click a target first. With one enemy alive they start immediately. Strategies applies without choosing a target.'],
-      ['Ball', 'Throw the ball for 1 damage. It takes 1 second to arrive — click during that window to bounce it back, catch it and throw it again for +1 damage. Wraith replaces Ball with the Launcher.'],
+      ['Ball', 'The first hit lands for 1 damage after a 1-second flight. Click during that flight to bounce it back, catch it and throw it again for +1 more damage. Wraith replaces Ball with the Launcher.'],
       ['Launcher', 'Wraith fires a rocket launcher at the chosen target for 2 damage. The closest enemy on each side of the target takes 1 splash damage. The rocket fires immediately after you pick the target.'],
       ['Sword', 'The operative walks in with the sword. Tap or click when the marker is in the green area to deal 2 damage; otherwise it deals 1.'],
       ['Dynamite', 'Other is a stick of dynamite. Pick it up, aim, then spam left click for 2 seconds. Each click adds 10% to the bar: 25% deals 1, 75% deals 2, 100% deals 3. Below 25% it fizzles.'],
@@ -1948,6 +1948,36 @@
     return { ok: true, result: res };
   }
 
+  async function applyBallFirstHit(targetUid, bounceRequested) {
+    const run = state.run;
+    if (!run || run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Combat ended.' };
+    const fxEvents = [];
+    const res = E.useBallFirstHit(run, targetUid, { bounced: bounceRequested }, fxEvents);
+    if (!res.ok) {
+      showToast(res.error || 'That action did not resolve.', true);
+      sfx('error');
+      return { ok: false, error: res.error || 'That action did not resolve.' };
+    }
+    await showAttackEvents(fxEvents);
+    await waitMs(ATTACK_IMPACT_HOLD_MS);
+    return { ok: true, result: res };
+  }
+
+  async function applyBallBounceHit(targetUid) {
+    const run = state.run;
+    if (!run || run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Combat ended.' };
+    const fxEvents = [];
+    const res = E.useBallBounce(run, targetUid, fxEvents);
+    if (!res.ok) {
+      showToast(res.error || 'The ball could not bounce back.', true);
+      sfx('error');
+      return { ok: false, error: res.error || 'The ball could not bounce back.' };
+    }
+    await showAttackEvents(fxEvents);
+    await waitMs(ATTACK_IMPACT_HOLD_MS);
+    return { ok: true, result: res };
+  }
+
   async function playBallAction(targetUid) {
     const targetArt = (function () {
       const unit = foeElement(targetUid);
@@ -1968,27 +1998,29 @@
     layer.appendChild(ball);
     const flight = animateBallFlight(ball, from, to, BALL_FLIGHT_MS);
 
-    const bounced = await new Promise(function (resolve) {
-      let settled = false;
-      let timer = null;
-      function done(value) {
-        if (settled) return;
-        settled = true;
-        global.removeEventListener('pointerdown', onDown, true);
-        if (timer) clearTimeout(timer);
-        resolve(value);
-      }
-      function onDown(ev) {
-        if (ev.button === 0) done(true);
-      }
-      global.addEventListener('pointerdown', onDown, true);
-      timer = setTimeout(function () { done(false); }, BALL_FLIGHT_MS);
-    });
+    let bounced = false;
+    function onDown(ev) {
+      if (ev.button !== 0 || bounced) return;
+      bounced = true;
+      updateActionHint('Bounce set — wait for the first hit!');
+      sfx('select');
+    }
+    global.addEventListener('pointerdown', onDown, true);
+    try {
+      await flight.finished.catch(function () {});
+    } finally {
+      global.removeEventListener('pointerdown', onDown, true);
+    }
 
-    if (!bounced) {
-      updateActionHint('Direct hit!');
-      const applied = await applyPlayerActionOutcome('ball', targetUid, { bounced: false });
-      return applied.ok;
+    updateActionHint(bounced ? 'First hit — bounce back!' : 'Direct hit!');
+    const first = await applyBallFirstHit(targetUid, bounced);
+    if (!first.ok) {
+      ball.remove();
+      return false;
+    }
+    if (!first.result.canBounce) {
+      ball.remove();
+      return true;
     }
 
     const caught = ball.getBoundingClientRect();
@@ -2025,9 +2057,9 @@
     const rethrow = animateBallFlight(ball2, hand, { x: targetNow.cx, y: targetNow.top + targetNow.height * 0.42 }, BALL_RETHROW_MS);
     await rethrow.finished.catch(function () {});
     ball2.remove();
-    updateActionHint('Bounced back!');
-    const applied = await applyPlayerActionOutcome('ball', targetUid, { bounced: true });
-    return applied.ok;
+    updateActionHint('Bounce hit!');
+    const second = await applyBallBounceHit(targetUid);
+    return second.ok;
   }
 
   async function playSwordAction(targetUid) {
@@ -2305,7 +2337,7 @@
   }
 
   function initialActionHint(actionId) {
-    if (actionId === 'ball') return 'Click during the 1-second flight to bounce the ball back!';
+    if (actionId === 'ball') return 'Click during the 1-second flight to bounce it back for a second hit!';
     if (actionId === 'sword') return 'Walk in, then tap when the marker hits the green!';
     if (actionId === 'other') return 'Pick up the dynamite and spam click for 2 seconds!';
     if (actionId === 'launcher') return 'Launcher locking on!';

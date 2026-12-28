@@ -796,6 +796,79 @@
     return { ok: true, damage: hpLost, hits: hitCount };
   };
 
+  /* The UI resolves Ball in two visible stages so the first hit lands at the
+   * target before the bounce comes back. The atomic bounced path above stays
+   * available for simulations and direct engine callers. */
+  E.useBallFirstHit = function (run, targetUid, outcome, fxEvents) {
+    if (!run || run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
+    const action = R.actions && R.actions.ball;
+    if (!action) return { ok: false, error: 'Unknown action.' };
+    if (!actionAllowedForClass(action, run)) return { ok: false, error: 'That action is not available to this class.' };
+    const c = run.combat;
+    const p = c.player;
+    if (p.nrg < (action.cost || 0)) return { ok: false, error: 'Not enough NRG.' };
+
+    const alive = aliveEnemies(c);
+    let target = targetUid ? alive.find(function (e) { return e.uid === targetUid; }) || null : null;
+    if (!target && alive.length === 1) target = alive[0];
+    if (!target) return { ok: false, error: 'Choose a target.' };
+
+    p.nrg -= action.cost || 0;
+    run.stats.actionsUsed += 1;
+    c.actionsThisTurn += 1;
+    addLog(run, 'You use ' + action.name + '.');
+    const bounceRequested = !!(outcome && outcome.bounced);
+
+    const prevFxCapture = fxCapture;
+    if (Array.isArray(fxEvents)) fxCapture = { events: fxEvents, seq: 0, group: 0 };
+    attachRun(run);
+    let hpLost = 0;
+    try {
+      if (fxCapture) fxBeginGroup();
+      const cls = R.classes[run.classId];
+      let bonus = 0;
+      if (cls.firstHitBonus && !c.flags.firstHitUsed) {
+        c.flags.firstHitUsed = true;
+        bonus = cls.firstHitBonus;
+      }
+      hpLost = damageEnemy(run, target, 1, { isAttack: true, bonus: bonus });
+      if (hpLost <= 0 && !bounceRequested) addLog(run, action.name + ' does no damage.');
+      settleCombat(run);
+    } finally {
+      detachRun(run);
+      fxCapture = prevFxCapture;
+    }
+    return {
+      ok: true,
+      damage: hpLost,
+      hits: 1,
+      canBounce: bounceRequested && target.alive && run.phase === 'combat'
+    };
+  };
+
+  E.useBallBounce = function (run, targetUid, fxEvents) {
+    if (!run || run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
+    const action = R.actions && R.actions.ball;
+    if (!action) return { ok: false, error: 'Unknown action.' };
+    if (!actionAllowedForClass(action, run)) return { ok: false, error: 'That action is not available to this class.' };
+    const target = aliveEnemies(run.combat).find(function (e) { return e.uid === targetUid; }) || null;
+    if (!target) return { ok: false, error: 'The ball cannot bounce to that target.' };
+
+    const prevFxCapture = fxCapture;
+    if (Array.isArray(fxEvents)) fxCapture = { events: fxEvents, seq: 0, group: 0 };
+    attachRun(run);
+    let hpLost = 0;
+    try {
+      if (fxCapture) fxBeginGroup();
+      hpLost = damageEnemy(run, target, 1, { isAttack: true });
+      settleCombat(run);
+    } finally {
+      detachRun(run);
+      fxCapture = prevFxCapture;
+    }
+    return { ok: true, damage: hpLost, hits: 1 };
+  };
+
   /* ------------------------------------------------------------------ */
   /* Enemy turn                                                          */
   /* ------------------------------------------------------------------ */

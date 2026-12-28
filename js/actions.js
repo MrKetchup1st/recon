@@ -18,7 +18,7 @@
       target: 'enemy',
       tone: 'purple',
       classes: ['vanguard', 'ghost', 'cipher'],
-      desc: 'Throw a ball for 1 damage. Click during the 1-second flight to bounce it back, catch it and throw it again for another 1 damage.'
+      desc: 'Throw a ball for 1 damage on the first hit. Click during the 1-second flight to bounce it back, catch it and throw it again for 1 more damage.'
     },
     sword: {
       id: 'sword',
