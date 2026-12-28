@@ -1635,6 +1635,7 @@ kbd {
 .status-pill.debuff { background: #ffe1b7; color: #7a4311; }
 .status-pill.buff { background: #ddf8cf; color: #245f20; }
 .status-pill b { color: inherit; font-weight: 700; }
+.status-pill .status-suffix { font-size: 0.82em; font-weight: 600; opacity: 0.78; }
 .power-chip {
   display: inline-flex;
   align-items: center;

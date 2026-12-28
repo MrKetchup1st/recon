@@ -2001,6 +2001,7 @@ test('Vulnerable, Weak and Frail decay at the end of the owner turn', function (
 });
 
 test('Burn is 1 damage per remaining turn, Toxin is stack damage; both ignore Block', function () {
+  assert.equal(E.BURN_DAMAGE, 1);
   /* Player Burn at end of player turn: a large value still deals only 1. */
   let run = freshCombat({ classId: 'vanguard', enemies: ['helmet_noob'] });
   let e = run.combat.enemies[0];

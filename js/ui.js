@@ -151,7 +151,16 @@
     if (!list.length) return '';
     return list.map(function (s) {
       const info = R.statusInfo[s.key] || { name: s.key, debuff: false, desc: '' };
-      return '<span class="status-pill ' + (info.debuff ? 'debuff' : 'buff') + '" title="' + esc(info.name) + ' — ' + esc(info.desc) + '">' + esc(info.name) + ' <b>' + s.value + '</b></span>';
+      let title = info.name + ' — ' + info.desc;
+      let value;
+      if (s.key === 'burn' || s.key === 'poison') {
+        const perTurn = s.key === 'burn' ? (E.BURN_DAMAGE || 1) : 1;
+        value = esc(info.name) + ' <b>' + perTurn + '</b><span class="status-suffix">/turn · ' + s.value + 't</span>';
+        title = info.name + ' — Deals ' + perTurn + ' damage per turn, ignoring Block. ' + s.value + (s.value === 1 ? ' turn' : ' turns') + ' remaining.';
+      } else {
+        value = esc(info.name) + ' <b>' + s.value + '</b>';
+      }
+      return '<span class="status-pill ' + (info.debuff ? 'debuff' : 'buff') + '" title="' + esc(title) + '">' + value + '</span>';
     }).join('');
   }
 
@@ -1363,7 +1372,7 @@
       ['Strategies', 'The Strategies menu holds Cipher’s Defense Down and any owned Strategy cards. Defense Down costs 1 SP and affects all enemies for 2 turns.'],
       ['Class abilities', 'Vanguard has 1 Defense: every incoming enemy hit deals 1 less damage. Ghost’s first hit in each fight deals +2 damage. Cipher uses Defense Down from Strategies. Wraith’s Ball is replaced by the Launcher.'],
       ['Block points', 'Block points absorb incoming attack damage before HP. They are removed at the start of your turn. Dexterity adds to Block gained; Frail reduces it. Active blocking is a separate timed action and does not spend these points.'],
-      ['Burn, Poison & Toxin', 'Burn deals 1 damage at the end of the afflicted unit’s turn, ignoring Block, for its remaining number of turns. Poison deals 1 damage at the start of its turn for its remaining number of turns. Toxin deals its stacks at the start of the turn, ignoring Block.'],
+      ['Burn, Poison & Toxin', 'Burn deals 1 damage at the end of the afflicted unit’s turn, ignoring Block, for its remaining number of turns. Poison deals 1 damage at the start of its turn for its remaining number of turns. Their badges show damage per turn and remaining turns (for example, Burn 1/turn · 3t). Toxin deals its stacks at the start of the turn, ignoring Block.'],
       ['Enemy attacks', 'Enemies use three attack styles: instant rushes, stand-off rushes and jump slams, with 0.5s, 0.6s and 0.8s block windows. Some enemy attacks also inflict Weak, Vulnerable, Frail, Burn or Toxin.'],
       ['Elites & gear', 'Elite and boss rooms guarantee a gear choice. Elites also drop one random unowned move card your class can use; claim rewards to learn it. Gear and move cards last the whole run.'],
       ['Hostiles', 'The roster uses Block Tales Enemy Index enemies at 51 HP or below. Enemies over 20 HP are bosses; the official bosses below that line fill the elite slots.'],

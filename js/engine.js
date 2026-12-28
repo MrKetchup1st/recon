@@ -8,6 +8,7 @@
   const START_CREDITS = 60;
   const BALL_HIT_DAMAGE = 1;
   const BALL_BOUNCE_DAMAGE = 1;
+  const BURN_DAMAGE = 1;
   const MAX_SP = 3;
   const MOVES_PER_TURN = 2;
   const SP_REGEN_EVERY = 2;
@@ -15,6 +16,7 @@
   const ACTS = 3;
 
   E.START_CREDITS = START_CREDITS;
+  E.BURN_DAMAGE = BURN_DAMAGE;
   E.MAX_SP = MAX_SP;
   E.MAX_MOVES = MOVES_PER_TURN;
   E.SP_REGEN_EVERY = SP_REGEN_EVERY;
@@ -1061,8 +1063,8 @@
 
     if (statusOf(p, 'burn') > 0) {
       p.statuses.burn -= 1;
-      hurtPlayer(run, 1, { ignoreBlock: true });
-      addLog(run, 'Burn deals 1 to you.');
+      hurtPlayer(run, BURN_DAMAGE, { ignoreBlock: true });
+      addLog(run, 'Burn deals ' + BURN_DAMAGE + ' to you.');
     }
     if (p.hp > 0 && statusOf(p, 'regen') > 0) {
       healPlayer(run, p.statuses.regen);
@@ -1118,8 +1120,8 @@
 
     if (statusOf(enemy, 'burn') > 0) {
       enemy.statuses.burn -= 1;
-      trueDamageEnemy(run, enemy, 1, null);
-      addLog(run, 'Burn deals 1 to ' + enemy.name + '.');
+      trueDamageEnemy(run, enemy, BURN_DAMAGE, null);
+      addLog(run, 'Burn deals ' + BURN_DAMAGE + ' to ' + enemy.name + '.');
     }
     if (enemy.alive) decayTurnStatuses(enemy);
     settleCombat(run);
