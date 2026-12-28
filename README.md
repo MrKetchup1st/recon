@@ -156,7 +156,7 @@ There are still no decks, hands, draw piles, or card shops. Move cards are simpl
 - **Ball:** deals 1 base damage on its first hit after a 1-second flight. Click during that flight to bounce it back, catch it, and throw it again; the second hit also deals 1 base damage. Vanguard, Ghost and Cipher use Ball; Wraith replaces it with the Launcher.
 - **Launcher (Wraith):** shoulders the launcher, locks a reticle on the chosen target, then fires a rocket. The target takes 2 base damage; the nearest living enemy on each side takes 1 splash damage. Strength, Weak, Vulnerable, Defense Down and each target's Block apply to the hits. Costs 1 SP.
 - **Sword:** the operative walks in with a sword, then a bar appears under them. Tap or click while the marker is in the green area for 3 base damage; otherwise the Sword deals 2. If you do not tap before the bar finishes, it resolves as a miss. Sword can only target the closest living enemy. Costs 0 SP.
-- **Other (Dynamite):** the operative picks up a dynamite stick and aims. Spam left click for 2 seconds. Each click adds 10% to the bar. Below 25% deals 0; 25–74% deals 1 base damage, 75–99% deals 2, and 100% deals 3. Costs 2 SP.
+- **Other (Dynamite):** the operative picks up a dynamite stick and aims. Spam left click for 2 seconds. Each click adds 10% to the bar. Below 25% deals 0; 25–74% deals 1 base damage, 75–99% deals 2, and 100% deals 3. **Dynamite pierces Block**, so enemy Block never reduces its damage. Costs 2 SP.
 - **Linebounce (move card):** hits every living enemy once, one after another, for 2 damage each. With one enemy left it only hits once. Costs 1 SP.
 - **Power Stab (move card):** a Sword move whose green window is half as wide. It deals 3 on a successful tap and 2 otherwise, and can only target the closest living enemy. Costs 1 SP.
 - **Rocket Boots (move card):** the operative wears both rocket boots, flies to the target, then kicks with the right boot for the attack. Uses Sword's green window. A successful tap deals 1 damage and inflicts 2 turns of Burn; a miss deals 0 and inflicts no Burn. Costs 1 SP.
@@ -221,7 +221,7 @@ Opening `index.html` directly also works, though a local server is recommended s
 ### Tests
 
 ```bash
-# Engine test suite (101 tests)
+# Engine test suite (102 tests)
 node tests/run-tests.js
 
 # Heuristic bot smoke run: 100 full runs across classes/weapons/doctrines

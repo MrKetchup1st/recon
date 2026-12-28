@@ -893,7 +893,7 @@
           bonus = cls.firstHitBonus;
         }
         hitCount += 1;
-        hpLost += damageEnemy(run, hit.target, hit.dmg, { isAttack: true, bonus: bonus });
+        hpLost += damageEnemy(run, hit.target, hit.dmg, { isAttack: true, bonus: bonus, ignoreBlock: !!action.pierceBlock });
       }
 
       let appliedBurn = false;

@@ -140,6 +140,7 @@ test('action definitions, SP costs and move cards match the current rules', func
   assert.equal(R.actions.infect.poisonTurns, 2);
   assert.equal(R.actions.fireball.timing, undefined, 'Fireball has no timing mini-game');
   assert.equal(R.actions.focus.timing, undefined, 'Focus has no timing mini-game');
+  assert.equal(R.actions.other.pierceBlock, true, 'Dynamite pierces Block');
   assert.equal(R.actions.sword.closestOnly, true);
   assert.equal(R.actions.power_stab.closestOnly, true);
   assert.equal(R.actions.infect.closestOnly, true);
@@ -1288,6 +1289,18 @@ test('Dynamite deals 0, 1, 2 or 3 damage by charge and costs 2 SP', function () 
     assert.equal(run.combat.movesThisTurn, 1);
     assert.equal(run.stats.actionsUsed, 1);
   }
+});
+
+test('Dynamite pierces Block without consuming it', function () {
+  const run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
+  const e = setEnemyTough(run, 0, 50);
+  quietCombat(run, { sp: 2 });
+  e.block = 7;
+  const res = E.useAction(run, 'other', e.uid, { percent: 100 });
+  assert.ok(res.ok);
+  assert.equal(res.damage, 3);
+  assert.equal(e.hp, 47, 'all 3 Dynamite damage ignores Block');
+  assert.equal(e.block, 7, 'pierced Block is not consumed');
 });
 
 test('Strength, Weak, Vulnerable and Block combine in action damage', function () {
