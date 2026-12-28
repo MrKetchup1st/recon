@@ -48,8 +48,8 @@
   R.weapons = {
     knife: {
       id: 'knife', name: 'Vibroknife', glyph: '◢', color: '#4fe3d0',
-      bonus: 'Gain 1 extra NRG on the first turn of each combat.',
-      firstTurnEnergy: 1
+      bonus: 'Start each combat with 1 SP.',
+      startSp: 1
     },
     rifle: {
       id: 'rifle', name: 'Rail Rifle', glyph: '⌖', color: '#f5b642',
@@ -76,15 +76,15 @@
     },
     phantom: {
       id: 'phantom', name: 'Phantom Doctrine', glyph: '◌', color: '#4fe3d0',
-      bonus: 'Gain 1 extra NRG on the first turn of each combat.',
-      firstTurnEnergy: 1
+      bonus: 'Start each combat with 1 SP.',
+      startSp: 1
     }
   };
 
   R.gear = [
     { id: 'ration', name: 'Ration Pack', rarity: 'common', postCombatHeal: 4, desc: 'Heal 4 HP after each combat.' },
     { id: 'plating', name: 'Reinforced Plating', rarity: 'common', startBlock: 3, desc: 'Start each combat with 3 Block.' },
-    { id: 'powercell', name: 'Power Cell', rarity: 'common', firstTurnEnergy: 1, desc: 'Gain 1 additional NRG on the first turn of each combat.' },
+    { id: 'powercell', name: 'Power Cell', rarity: 'common', startSp: 1, desc: 'Start each combat with 1 additional SP.' },
     { id: 'ledger', name: 'Lucky Ledger', rarity: 'common', shopDiscount: 0.2, desc: 'Shop prices are 20% lower.' },
     { id: 'cache', name: 'Munitions Cache', rarity: 'common', creditMult: 1.25, desc: 'Gain 25% more CRED from combat.' },
     { id: 'stim', name: 'Stim Injector', rarity: 'uncommon', startStrength: 1, desc: 'Start each combat with 1 Strength.' },
@@ -174,7 +174,7 @@
     defenseDown: { name: 'Defense Down', debuff: true, desc: 'Takes +1 damage per hit. Drops by 1 at the end of its turn.' },
     weak: { name: 'Weak', debuff: true, desc: 'Deals 25% less attack damage. Drops by 1 at the end of its turn.' },
     frail: { name: 'Frail', debuff: true, desc: 'Gains 25% less Block. Drops by 1 at the end of its turn.' },
-    burn: { name: 'Burn', debuff: true, desc: 'At the end of its turn, takes N damage (ignores Block), then drops by 1.' },
+    burn: { name: 'Burn', debuff: true, desc: 'At the end of its turn, takes 1 damage (ignores Block), then drops by 1. The number is its remaining turns.' },
     toxin: { name: 'Toxin', debuff: true, desc: 'At the start of its turn, takes N damage (ignores Block), then drops by 1.' },
     regen: { name: 'Regen', debuff: false, desc: 'At the end of its turn, heals N HP, then drops by 1.' },
     thorns: { name: 'Thorns', debuff: false, desc: 'When hit by an attack that deals HP damage, deals N damage back, ignoring Block.' }
@@ -192,7 +192,7 @@
   R.keywordInfo = {
     block: { label: 'Block', desc: 'Absorbs incoming attack damage. Removed at the start of your next turn.' },
     damage: { label: 'Damage', desc: 'Reduces HP. Block absorbs damage before HP unless an effect ignores Block.' },
-    burn: { label: 'Burn', desc: 'At the end of its turn, takes damage equal to its stacks, ignoring Block, then drops by 1.' },
+    burn: { label: 'Burn', desc: 'At the end of its turn, takes 1 damage, ignoring Block, then drops by 1. The number is its remaining turns.' },
     toxin: { label: 'Toxin', desc: 'At the start of its turn, takes damage equal to its stacks, ignoring Block, then drops by 1.' },
     vulnerable: { label: 'Vulnerable', desc: 'Takes 50% more damage. Drops by 1 at the end of its turn.' },
     defenseDown: { label: 'Defense Down', desc: 'Takes +1 damage per hit. Drops by 1 at the end of its turn.' },
@@ -202,7 +202,7 @@
     dexterity: { label: 'Dexterity', desc: 'Each stack adds +1 Block whenever you gain Block.' },
     thorns: { label: 'Thorns', desc: 'When hit by an attack that deals HP damage, deals damage back equal to its stacks, ignoring Block.' },
     regen: { label: 'Regen', desc: 'At the end of its turn, heals HP equal to its stacks, then drops by 1.' },
-    nrg: { label: 'NRG', desc: 'The energy used by actions. Refills to 3 at the start of your turn.' },
+    sp: { label: 'SP', desc: 'Special points spent on moves. Max 3. Sword and Ball are free; most other moves cost 1 SP and Dynamite costs 2. Gain 1 SP at the start of every second turn after the first.' },
     heal: { label: 'Heal', desc: 'Restores HP, up to your maximum HP.' },
     hp: { label: 'HP', desc: 'Health points. A unit is defeated when its HP reaches 0.' },
     debuff: { label: 'Debuff', desc: 'A negative status such as Weak, Vulnerable, Frail, Defense Down, Burn or Toxin.' }
@@ -210,7 +210,7 @@
 
   R.nodeInfo = {
     combat: { label: 'Skirmish', code: 'SKM', glyph: '⚔', desc: 'A hostile patrol blocks the route.' },
-    elite: { label: 'Elite', code: 'ELT', glyph: '☠', desc: 'A dangerous target. Guaranteed gear.' },
+    elite: { label: 'Elite', code: 'ELT', glyph: '☠', desc: 'A dangerous target. Guarantees gear and, when possible, a move card.' },
     rest: { label: 'Safehouse', code: 'SAF', glyph: '✚', desc: 'Heal or move on.' },
     shop: { label: 'Black Market', code: 'MKT', glyph: '$', desc: 'Spend CRED on gear and healing.' },
     event: { label: 'Anomaly', code: 'ANM', glyph: '?', desc: 'Something unexpected.' },

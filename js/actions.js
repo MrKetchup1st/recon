@@ -1,8 +1,8 @@
-/* RECON — combat actions. No cards, decks or hands.
+/* RECON — combat actions and elite move cards. No decks or hands.
  *
- * The top-left category panel has four slots. Ball, Sword and Other are the
- * shared combat actions; Wraith replaces Ball with Launcher and Cipher turns
- * the Strategies slot into the Defense Down ability.
+ * The top-left category panel has four slots. The Ball/Launcher, Sword and
+ * Other buttons open menus of the moves in that category; Strategies is a
+ * direct class ability. Move cards are unlocked for the run by elite drops.
  */
 (function (global) {
   'use strict';
@@ -14,7 +14,7 @@
       category: 'ball',
       label: 'Ball',
       name: 'Ball',
-      cost: 1,
+      spCost: 0,
       target: 'enemy',
       tone: 'purple',
       classes: ['vanguard', 'ghost', 'cipher'],
@@ -25,9 +25,11 @@
       category: 'sword',
       label: 'Sword',
       name: 'Sword',
-      cost: 1,
+      spCost: 0,
       target: 'enemy',
       tone: 'magenta',
+      timing: 'tap',
+      windowScale: 1,
       desc: 'Walk in with the sword and tap when the marker is in the green area for 2 damage; otherwise deal 1.'
     },
     other: {
@@ -35,7 +37,7 @@
       category: 'other',
       label: 'Other',
       name: 'Dynamite',
-      cost: 1,
+      spCost: 2,
       target: 'enemy',
       tone: 'orange',
       desc: 'Pick up a dynamite stick and aim. Spam clicks for 2 seconds to fill the bar by 10% per click. 25% deals 1, 75% deals 2, 100% deals 3.'
@@ -45,7 +47,7 @@
       category: 'ball',
       label: 'Launcher',
       name: 'Launcher',
-      cost: 1,
+      spCost: 1,
       target: 'enemy',
       tone: 'purple',
       classes: ['wraith'],
@@ -56,20 +58,65 @@
       category: 'strategies',
       label: 'Strategies',
       name: 'Defense Down',
-      cost: 1,
+      spCost: 1,
       target: 'all',
       tone: 'cyan',
       classes: ['cipher'],
       statusTurns: 2,
       desc: 'Apply Defense Down to all enemies for 2 turns. Defense Down makes each hit against them deal +1 damage.'
+    },
+    linebounce: {
+      id: 'linebounce',
+      category: 'ball',
+      label: 'Linebounce',
+      name: 'Linebounce',
+      spCost: 1,
+      target: 'all',
+      tone: 'purple',
+      classes: ['vanguard', 'ghost', 'cipher'],
+      moveCard: true,
+      desc: 'Bounce through every living enemy, dealing 2 damage to each one in turn. A lone enemy only takes 2 damage once.'
+    },
+    power_stab: {
+      id: 'power_stab',
+      category: 'sword',
+      label: 'Power Stab',
+      name: 'Power Stab',
+      spCost: 1,
+      target: 'enemy',
+      tone: 'magenta',
+      timing: 'tap',
+      windowScale: 0.5,
+      moveCard: true,
+      desc: 'A heavier stab with half the Sword’s green window. Tap in the green for 3 damage; otherwise deal 2.'
+    },
+    rocket_boots: {
+      id: 'rocket_boots',
+      category: 'other',
+      label: 'Rocket Boots',
+      name: 'Rocket Boots',
+      spCost: 1,
+      target: 'enemy',
+      tone: 'orange',
+      timing: 'tap',
+      windowScale: 1,
+      moveCard: true,
+      burnTurns: 2,
+      desc: 'Kick with rocket boots. Tap in the green for 1 damage and 2 turns of Burn; otherwise deal 0. Uses the same green window as the Sword.'
     }
   };
 
+  /* Cards are move unlocks earned from elites. They are selected through the
+   * Ball/Sword/Other category menus, not from a deck or hand. */
+  R.moveCardIds = ['linebounce', 'power_stab', 'rocket_boots'];
+  R.moveCardsById = {};
+  R.moveCardIds.forEach(function (id) { R.moveCardsById[id] = R.actions[id]; });
+
   /* The reference category layout, with Special and Items removed. */
   R.actionCategories = [
-    { id: 'ball', label: 'Ball', actionId: 'ball', tone: 'purple' },
-    { id: 'sword', label: 'Sword', actionId: 'sword', tone: 'magenta' },
-    { id: 'other', label: 'Other', actionId: 'other', tone: 'orange' },
+    { id: 'ball', label: 'Ball', actionId: 'ball', tone: 'purple', menu: true },
+    { id: 'sword', label: 'Sword', actionId: 'sword', tone: 'magenta', menu: true },
+    { id: 'other', label: 'Other', actionId: 'other', tone: 'orange', menu: true },
     { id: 'strategies', label: 'Strategies', actionId: null, tone: 'cyan', empty: true }
   ];
 
@@ -91,6 +138,23 @@
         delete copy.empty;
       }
       return copy;
+    });
+  };
+
+  R.actionAllowedForClass = function (action, classId) {
+    if (!action || !action.classes) return true;
+    return action.classes.indexOf(classId) !== -1;
+  };
+
+  /* Base actions are always available. Move cards join their category only
+   * once an elite has dropped them during this run. */
+  R.actionsInCategory = function (run, categoryId) {
+    if (!run) return [];
+    const moves = Array.isArray(run.moves) ? run.moves : [];
+    return Object.keys(R.actions).map(function (id) { return R.actions[id]; }).filter(function (action) {
+      if (action.category !== categoryId) return false;
+      if (!R.actionAllowedForClass(action, run.classId)) return false;
+      return !action.moveCard || moves.indexOf(action.id) !== -1;
     });
   };
 })(typeof window !== 'undefined' ? window : globalThis);

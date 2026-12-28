@@ -6,12 +6,16 @@
   const E = (R.engine = {});
 
   const START_CREDITS = 60;
-  const START_NRG = 3;
+  const MAX_SP = 3;
+  const MOVES_PER_TURN = 2;
+  const SP_REGEN_EVERY = 2;
   const STAGES = 7;
   const ACTS = 3;
 
   E.START_CREDITS = START_CREDITS;
-  E.START_NRG = START_NRG;
+  E.MAX_SP = MAX_SP;
+  E.MAX_MOVES = MOVES_PER_TURN;
+  E.SP_REGEN_EVERY = SP_REGEN_EVERY;
   E.STAGES = STAGES;
   E.ACTS = ACTS;
 
@@ -118,7 +122,7 @@
     const seed = opts.seed != null ? (opts.seed >>> 0) : ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
 
     const run = {
-      v: 2,
+      v: 3,
       seed: seed,
       rngState: seed || 1,
       classId: classId,
@@ -129,6 +133,7 @@
       maxHp: cls.hp + (weapon.maxHp || 0),
       credits: START_CREDITS,
       gear: [],
+      moves: [],
       gearState: {},
       nextUid: 1,
       phase: 'map',
@@ -366,6 +371,21 @@
     return Math.max(0, v);
   }
 
+  function startingSp(run) {
+    if (!run) return 0;
+    let total = 0;
+    const weapon = R.weapons && R.weapons[run.weaponId];
+    const doctrine = R.doctrines && R.doctrines[run.doctrineId];
+    if (weapon && weapon.startSp) total += weapon.startSp;
+    if (doctrine && doctrine.startSp) total += doctrine.startSp;
+    for (const gearId of run.gear || []) {
+      const gear = R.gearById[gearId];
+      if (gear && gear.startSp) total += gear.startSp;
+    }
+    return Math.min(MAX_SP, total);
+  }
+  E.startingSp = startingSp;
+
   function enemyAttackDamage(run, enemy, base) {
     let v = Math.round(base * actScale(run).dmg) + statusOf(enemy, 'strength');
     if (statusOf(enemy, 'weak') > 0) v = Math.floor(v * 0.75);
@@ -380,8 +400,8 @@
       hp: run.hp,
       block: 0,
       defense: cls.defense || 0,
-      nrg: 0,
-      maxNrg: START_NRG,
+      sp: 0,
+      maxSp: MAX_SP,
       statuses: emptyStatuses(),
       powers: []
     };
@@ -391,11 +411,10 @@
       player: player,
       enemies: [],
       flags: {
-        firstTurnEnergy: 0,
         firstHitUsed: false
       },
       log: [],
-      actionsThisTurn: 0,
+      movesThisTurn: 0,
       result: null
     };
 
@@ -437,8 +456,7 @@
     const weapon = R.weapons[run.weaponId];
     const doctrine = R.doctrines[run.doctrineId];
 
-    if (weapon.firstTurnEnergy) c.flags.firstTurnEnergy += weapon.firstTurnEnergy;
-    if (doctrine.firstTurnEnergy) c.flags.firstTurnEnergy += doctrine.firstTurnEnergy;
+    p.sp = Math.min(MAX_SP, startingSp(run));
     if (weapon.startStrength) addStatus(p, 'strength', weapon.startStrength);
     if (doctrine.startStrength) addStatus(p, 'strength', doctrine.startStrength);
     if (doctrine.startBlock) p.block += doctrine.startBlock;
@@ -446,7 +464,6 @@
     for (const gearId of run.gear) {
       const gear = R.gearById[gearId];
       if (!gear) continue;
-      if (gear.firstTurnEnergy) c.flags.firstTurnEnergy += gear.firstTurnEnergy;
       if (gear.startBlock) p.block += gear.startBlock;
       if (gear.startStrength) addStatus(p, 'strength', gear.startStrength);
       if (gear.startDexterity) addStatus(p, 'dexterity', gear.startDexterity);
@@ -467,8 +484,14 @@
     const p = c.player;
     c.turn += 1;
     if (!first) p.block = 0;
-    p.nrg = START_NRG + (first ? (c.flags.firstTurnEnergy || 0) : 0);
-    c.actionsThisTurn = 0;
+    c.movesThisTurn = 0;
+
+    /* SP persists between turns and regenerates after every two turns. */
+    let spGained = 0;
+    if (!first && c.turn > 1 && (c.turn - 1) % SP_REGEN_EVERY === 0 && p.sp < MAX_SP) {
+      p.sp = Math.min(MAX_SP, p.sp + 1);
+      spGained = 1;
+    }
 
     /* Toxin ticks at the start of the afflicted unit's turn. */
     if (statusOf(p, 'toxin') > 0) {
@@ -485,6 +508,7 @@
     if (run.phase !== 'combat') return;
 
     addLog(run, '— Turn ' + c.turn + ' —');
+    if (spGained) addLog(run, 'SP +1.');
   }
 
   /* ------------------------------------------------------------------ */
@@ -696,6 +720,9 @@
       return [0];
     }
     if (action.id === 'launcher') return [2];
+    if (action.id === 'linebounce') return [2];
+    if (action.id === 'power_stab') return [outcome.perfect ? 3 : 2];
+    if (action.id === 'rocket_boots') return [outcome.perfect ? 1 : 0];
     return [];
   }
   E.actionOutcomeDamage = actionOutcomeDamage;
@@ -703,6 +730,11 @@
   function actionAllowedForClass(action, run) {
     if (!action.classes) return true;
     return action.classes.indexOf(run.classId) !== -1;
+  }
+
+  function moveCardUnlocked(action, run) {
+    if (!action.moveCard) return true;
+    return !!run.moves && run.moves.indexOf(action.id) !== -1;
   }
 
   function launcherSplashTargets(combat, target) {
@@ -718,7 +750,9 @@
     const action = R.actions && R.actions[actionId];
     if (!action) return { ok: false, error: 'Unknown action.' };
     if (!actionAllowedForClass(action, run)) return { ok: false, error: 'That action is not available to this class.' };
-    if (run.combat.player.nrg < (action.cost || 0)) return { ok: false, error: 'Not enough NRG.' };
+    if (!moveCardUnlocked(action, run)) return { ok: false, error: 'That move card has not been unlocked.' };
+    if ((run.combat.movesThisTurn || 0) >= MOVES_PER_TURN) return { ok: false, error: 'You already used both moves this turn.' };
+    if (run.combat.player.sp < (action.spCost || 0)) return { ok: false, error: 'Not enough SP.' };
     if (action.target === 'enemy' && !aliveEnemies(run.combat).length) return { ok: false, error: 'There are no targets.' };
     if (action.target === 'all' && !aliveEnemies(run.combat).length) return { ok: false, error: 'There are no targets.' };
     return { ok: true };
@@ -729,9 +763,11 @@
     const action = R.actions && R.actions[actionId];
     if (!action) return { ok: false, error: 'Unknown action.' };
     if (!actionAllowedForClass(action, run)) return { ok: false, error: 'That action is not available to this class.' };
+    if (!moveCardUnlocked(action, run)) return { ok: false, error: 'That move card has not been unlocked.' };
     const c = run.combat;
     const p = c.player;
-    if (p.nrg < (action.cost || 0)) return { ok: false, error: 'Not enough NRG.' };
+    if ((c.movesThisTurn || 0) >= MOVES_PER_TURN) return { ok: false, error: 'You already used both moves this turn.' };
+    if (p.sp < (action.spCost || 0)) return { ok: false, error: 'Not enough SP.' };
 
     let target = null;
     if (action.target === 'enemy') {
@@ -741,9 +777,9 @@
       if (!target) return { ok: false, error: 'Choose a target.' };
     }
 
-    p.nrg -= action.cost || 0;
+    p.sp -= action.spCost || 0;
     run.stats.actionsUsed += 1;
-    c.actionsThisTurn += 1;
+    c.movesThisTurn = (c.movesThisTurn || 0) + 1;
     addLog(run, 'You use ' + action.name + '.');
 
     const prevFxCapture = fxCapture;
@@ -765,7 +801,11 @@
       }
 
       let hits;
-      if (action.id === 'launcher') {
+      if (action.id === 'linebounce') {
+        const targets = aliveEnemies(c);
+        hits = targets.map(function (e) { return { target: e, dmg: 2 }; });
+        addLog(run, 'Linebounce hits ' + targets.length + (targets.length === 1 ? ' enemy.' : ' enemies.'));
+      } else if (action.id === 'launcher') {
         const splash = launcherSplashTargets(c, target);
         hits = [{ target: target, dmg: 2 }].concat(splash.map(function (e) { return { target: e, dmg: 1 }; }));
         if (splash.length) {
@@ -787,7 +827,14 @@
         hpLost += damageEnemy(run, hit.target, hit.dmg, { isAttack: true, bonus: bonus });
       }
 
-      if (hpLost <= 0) addLog(run, action.name + ' does no damage.');
+      let appliedBurn = false;
+      if (action.id === 'rocket_boots' && outcome && outcome.perfect && target && target.alive) {
+        addStatus(target, 'burn', action.burnTurns || 2);
+        addLog(run, target.name + ' is burning for ' + (action.burnTurns || 2) + ' turns.');
+        appliedBurn = true;
+      }
+
+      if (hpLost <= 0 && !appliedBurn) addLog(run, action.name + ' does no damage.');
       settleCombat(run);
     } finally {
       detachRun(run);
@@ -806,16 +853,17 @@
     if (!actionAllowedForClass(action, run)) return { ok: false, error: 'That action is not available to this class.' };
     const c = run.combat;
     const p = c.player;
-    if (p.nrg < (action.cost || 0)) return { ok: false, error: 'Not enough NRG.' };
+    if ((c.movesThisTurn || 0) >= MOVES_PER_TURN) return { ok: false, error: 'You already used both moves this turn.' };
+    if (p.sp < (action.spCost || 0)) return { ok: false, error: 'Not enough SP.' };
 
     const alive = aliveEnemies(c);
     let target = targetUid ? alive.find(function (e) { return e.uid === targetUid; }) || null : null;
     if (!target && alive.length === 1) target = alive[0];
     if (!target) return { ok: false, error: 'Choose a target.' };
 
-    p.nrg -= action.cost || 0;
+    p.sp -= action.spCost || 0;
     run.stats.actionsUsed += 1;
-    c.actionsThisTurn += 1;
+    c.movesThisTurn = (c.movesThisTurn || 0) + 1;
     addLog(run, 'You use ' + action.name + '.');
     const bounceRequested = !!(outcome && outcome.bounced);
 
@@ -939,10 +987,9 @@
       }
 
       if (statusOf(p, 'burn') > 0) {
-        const amt = p.statuses.burn;
         p.statuses.burn -= 1;
-        hurtPlayer(run, amt, { ignoreBlock: true });
-        addLog(run, 'Burn deals ' + amt + ' to you.');
+        hurtPlayer(run, 1, { ignoreBlock: true });
+        addLog(run, 'Burn deals 1 to you.');
       }
       if (p.hp > 0 && statusOf(p, 'regen') > 0) {
         healPlayer(run, p.statuses.regen);
@@ -980,10 +1027,9 @@
         }
 
         if (statusOf(enemy, 'burn') > 0) {
-          const amt = enemy.statuses.burn;
           enemy.statuses.burn -= 1;
-          trueDamageEnemy(run, enemy, amt, null);
-          addLog(run, 'Burn deals ' + amt + ' to ' + enemy.name + '.');
+          trueDamageEnemy(run, enemy, 1, null);
+          addLog(run, 'Burn deals 1 to ' + enemy.name + '.');
         }
         if (enemy.alive) decayTurnStatuses(enemy);
         settleCombat(run);
@@ -1058,11 +1104,22 @@
       gears = shuffled.slice(0, count).map(function (g) { return g.id; });
     }
 
+    let moveId = null;
+    if (kind === 'elite') {
+      const owned = Array.isArray(run.moves) ? run.moves : [];
+      const movePool = (R.moveCardIds || []).filter(function (id) {
+        const action = R.actions[id];
+        return action && owned.indexOf(id) === -1 && actionAllowedForClass(action, run);
+      });
+      if (movePool.length) moveId = U.rng.pick(run, movePool);
+    }
+
     run.rewards = {
       kind: kind,
       credits: credits,
       intel: intel,
       gears: gears,
+      moveId: moveId,
       turns: c.turn
     };
   }
@@ -1074,6 +1131,10 @@
     if (choices.gearId) {
       if (rew.gears.indexOf(choices.gearId) === -1) return { ok: false, error: 'That gear is not on offer.' };
       if (!hasGear(run, choices.gearId)) run.gear.push(choices.gearId);
+    }
+    if (rew.moveId) {
+      if (!Array.isArray(run.moves)) run.moves = [];
+      if (run.moves.indexOf(rew.moveId) === -1) run.moves.push(rew.moveId);
     }
     advanceAfterNode(run);
     return { ok: true };

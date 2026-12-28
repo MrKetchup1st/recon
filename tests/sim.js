@@ -1,7 +1,9 @@
 'use strict';
 /* RECON — heuristic bot used for fuzzing and rough balance checks.
  * The bot assumes the player performs every action command perfectly:
- * Ball is bounced, Sword hits the green zone, and Dynamite fills to 100%.
+ * Ball is bounced, Sword and move-card taps hit the green zone, and Dynamite
+ * fills to 100%. It plays two moves per turn (using owned elite move cards),
+ * pays SP costs through the engine and passes the turn when no move is legal.
  * Usage: node tests/sim.js [runsPerClass] [firstSeed]
  */
 const { R, E } = require('./load');
@@ -19,7 +21,10 @@ const ACTION_OUTCOMES = {
   sword: { perfect: true },
   other: { percent: 100 },
   launcher: {},
-  defense_down: {}
+  defense_down: {},
+  linebounce: {},
+  power_stab: { perfect: true },
+  rocket_boots: { perfect: true }
 };
 
 function incomingDamage(run) {
@@ -41,14 +46,19 @@ function actionBaseHits(actionId) {
   if (actionId === 'sword') return [2];
   if (actionId === 'other') return [3];
   if (actionId === 'launcher') return [2];
+  if (actionId === 'linebounce') return [2];
+  if (actionId === 'power_stab') return [3];
+  if (actionId === 'rocket_boots') return [1];
   return [];
 }
 
-function estimateActionDamage(run, actionId, enemy) {
+/* `firstBonus` is the class first-hit bonus still available to the action. It
+ * applies to the first damaging hit only, which this per-target estimate
+ * reflects because the caller passes it to the first enemy of an AOE move only. */
+function estimateActionDamage(run, actionId, enemy, firstBonus) {
   const c = run.combat;
   const p = c.player;
-  const cls = R.classes[run.classId];
-  let bonus = c.flags.firstHitUsed ? 0 : (cls.firstHitBonus || 0);
+  let bonus = firstBonus || 0;
   const strength = (p.statuses && p.statuses.strength) || 0;
   const weak = (p.statuses && p.statuses.weak) || 0;
   const vuln = (enemy.statuses && enemy.statuses.vulnerable) || 0;
@@ -73,6 +83,9 @@ function pickAction(run) {
   const alive = c.enemies.filter(function (e) { return e.alive; });
   if (!alive.length) return null;
 
+  const cls = R.classes[run.classId];
+  const firstBonus = c.flags.firstHitUsed ? 0 : (cls.firstHitBonus || 0);
+
   /* Cipher opens with Defense Down whenever any enemy is not yet marked. */
   if (run.classId === 'cipher' && E.canUseAction(run, 'defense_down').ok &&
       alive.some(function (e) { return !(e.statuses && e.statuses.defenseDown > 0); })) {
@@ -82,11 +95,27 @@ function pickAction(run) {
   let best = null;
   for (const actionId of Object.keys(ACTION_OUTCOMES)) {
     if (actionId === 'defense_down') continue;
-    const can = E.canUseAction(run, actionId);
-    if (!can.ok) continue;
+    if (!E.canUseAction(run, actionId).ok) continue;
+    if (actionId === 'linebounce') {
+      /* AOE: value the whole formation, and prefer finishing blows. */
+      let total = 0;
+      let kills = 0;
+      alive.forEach(function (enemy, index) {
+        const dmg = estimateActionDamage(run, actionId, enemy, index === 0 ? firstBonus : 0);
+        total += dmg;
+        if (dmg >= enemy.hp) kills += 1;
+      });
+      const score = total * 100 + kills * 50;
+      if (!best || score > best.score) {
+        best = { actionId: actionId, targetUid: alive[0].uid, score: score };
+      }
+      continue;
+    }
     for (const enemy of alive) {
-      const dmg = estimateActionDamage(run, actionId, enemy);
-      const score = dmg * 100 - Math.min(enemy.hp, dmg) * 20 - (enemy.hp - dmg > 0 ? 0 : 5);
+      const dmg = estimateActionDamage(run, actionId, enemy, firstBonus);
+      /* Rocket Boots also leaves 2 turns of Burn on a living target. */
+      const value = dmg + (actionId === 'rocket_boots' ? 2 : 0);
+      const score = value * 100 - Math.min(enemy.hp, value) * 20 - (enemy.hp - value > 0 ? 0 : 5);
       if (!best || score > best.score) {
         best = { actionId: actionId, targetUid: enemy.uid, score: score };
       }
@@ -100,16 +129,22 @@ function playCombat(run, bot) {
   while (run.phase === 'combat') {
     if (turns++ > 250) throw new Error('combat exceeded 250 turns');
     let plays = 0;
-    while (run.phase === 'combat') {
-      if (plays++ > 80) throw new Error('turn exceeded 80 actions');
+    /* Up to two moves per turn; pass early if SP leaves no legal action. */
+    while (run.phase === 'combat' && (run.combat.movesThisTurn || 0) < E.MAX_MOVES) {
+      if (plays++ > E.MAX_MOVES + 5) throw new Error('turn exceeded the move cap');
       const best = pickAction(run);
       if (!best) break;
       const outcome = ACTION_OUTCOMES[best.actionId];
+      if (!outcome) throw new Error('bot has no outcome for ' + best.actionId);
       const res = E.useAction(run, best.actionId, best.targetUid, outcome);
       if (!res.ok) throw new Error('bot action failed: ' + res.error);
     }
     if (run.phase !== 'combat') break;
+    const turnBefore = run.combat.turn;
     E.endTurn(run);
+    if (run.phase === 'combat' && run.combat.turn <= turnBefore) {
+      throw new Error('endTurn did not start a new player turn');
+    }
   }
   return turns;
 }
@@ -233,8 +268,8 @@ function simulateMany(count, firstSeed, opts) {
   const classes = R.classIds;
   const weapons = R.weaponIds;
   const doctrines = R.doctrineIds;
-  const out = { runs: 0, wins: 0, crashes: 0, classes: {}, seeds: [] };
-  classes.forEach(function (c) { out.classes[c] = { runs: 0, wins: 0, acts: 0 }; });
+  const out = { runs: 0, wins: 0, crashes: 0, moves: 0, classes: {}, seeds: [] };
+  classes.forEach(function (c) { out.classes[c] = { runs: 0, wins: 0, acts: 0, moves: 0 }; });
   for (let i = 0; i < count; i++) {
     const seed = (firstSeed || 1) + i;
     const classId = opts.classId || classes[i % classes.length];
@@ -244,9 +279,11 @@ function simulateMany(count, firstSeed, opts) {
       const res = simulateRun(seed, { classId: classId, weaponId: weaponId, doctrineId: doctrineId });
       out.runs++;
       if (res.summary.victory) out.wins++;
+      out.moves += res.run.moves.length;
       out.classes[classId].runs++;
       if (res.summary.victory) out.classes[classId].wins++;
       out.classes[classId].acts += res.summary.actsCleared;
+      out.classes[classId].moves += res.run.moves.length;
     } catch (err) {
       out.crashes++;
       out.seeds.push({ seed: seed, classId: classId, error: String(err && err.stack ? err.stack : err).slice(0, 500) });
@@ -264,8 +301,11 @@ if (require.main === module) {
   const out = simulateMany(count, firstSeed);
   console.log('runs', out.runs, 'wins', out.wins, 'winrate', ((out.wins / Math.max(1, out.runs)) * 100).toFixed(1) + '%');
   for (const [cid, s] of Object.entries(out.classes)) {
-    console.log('  ' + cid.padEnd(9), 'runs', String(s.runs).padStart(4), 'wins', String(s.wins).padStart(4), 'avg acts', (s.acts / Math.max(1, s.runs)).toFixed(2));
+    console.log('  ' + cid.padEnd(9), 'runs', String(s.runs).padStart(4), 'wins', String(s.wins).padStart(4),
+      'avg acts', (s.acts / Math.max(1, s.runs)).toFixed(2),
+      'avg unlocked', (s.moves / Math.max(1, s.runs)).toFixed(2));
   }
+  console.log('move cards unlocked total', out.moves);
   console.log('crashes', out.crashes, 'elapsed', ((Date.now() - started) / 1000).toFixed(1) + 's');
   out.seeds.slice(0, 8).forEach(function (s) { console.log('  seed', s.seed, s.classId, '\n   ', s.error.replace(/\n/g, '\n    ')); });
 }

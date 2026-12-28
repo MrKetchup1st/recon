@@ -217,6 +217,21 @@
     return '<div class="' + classes.join(' ') + '">' + inner + '</div>';
   }
 
+  function moveCardHTML(action) {
+    const cat = (R.actionCategoriesById && R.actionCategoriesById[action.category]) || { label: action.category, tone: action.tone };
+    const art = ACTION_ART[action.id] || ACTION_ART[action.category] || '';
+    return (
+      '<div class="move-card tone-' + esc(action.tone || cat.tone) + '">' +
+        '<span class="move-card-art">' + art + '</span>' +
+        '<span class="move-card-body">' +
+          '<span class="move-card-head"><b>' + esc(action.name) + '</b><em>' + (action.spCost ? action.spCost + ' SP' : 'FREE') + '</em></span>' +
+          '<span class="move-card-kind">' + esc(cat.label) + ' move card</span>' +
+          '<span class="move-card-desc">' + esc(action.desc) + '</span>' +
+        '</span>' +
+      '</div>'
+    );
+  }
+
   /* ------------------------------------------------------------------ */
   /* Persistence                                                         */
   /* ------------------------------------------------------------------ */
@@ -267,7 +282,7 @@
         state.loadout.weaponId = saved.loadout.weaponId;
         state.loadout.doctrineId = saved.loadout.doctrineId;
       }
-      if (saved.run && saved.run.v === 2 && R.classes[saved.run.classId] && R.weapons[saved.run.weaponId] && R.doctrines[saved.run.doctrineId] && validPhase(saved.run.phase)) {
+      if (saved.run && saved.run.v === 3 && R.classes[saved.run.classId] && R.weapons[saved.run.weaponId] && R.doctrines[saved.run.doctrineId] && validPhase(saved.run.phase)) {
         state.run = saved.run;
         if (state.run.phase === 'victory' || state.run.phase === 'defeat') {
           let summary = state.run.summary;
@@ -299,28 +314,55 @@
     sword: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#b51d5b" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#f0b6d4" stroke-width="2" stroke-dasharray="2 3"/><path d="M43 15l7 7-26 27-8-8z" fill="#fff6e3" stroke="#201827" stroke-width="2.5"/><path d="M14 48l8 8M19 52l-3 3M27 44l7 7" fill="none" stroke="#ffd56b" stroke-width="4" stroke-linecap="round"/></svg>',
     other: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#e39a19" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#ffe0a0" stroke-width="2" stroke-dasharray="2 3"/><circle cx="22" cy="37" r="6" fill="none" stroke="#fff6e3" stroke-width="3"/><circle cx="32" cy="37" r="6" fill="none" stroke="#fff6e3" stroke-width="3"/><circle cx="42" cy="37" r="6" fill="none" stroke="#fff6e3" stroke-width="3"/><path d="M16 23l6 6M48 23l-6 6" stroke="#fff6e3" stroke-width="2.5" stroke-linecap="round"/></svg>',
     launcher: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#5d2b99" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#e0b4f2" stroke-width="2" stroke-dasharray="2 3"/><path d="M14 50L45 22" stroke="#201827" stroke-width="14" stroke-linecap="round"/><path d="M14 50L45 22" stroke="#c9d5e0" stroke-width="9" stroke-linecap="round"/><path d="M45 22l12-6-3 14z" fill="#ffc83d" stroke="#201827" stroke-width="2.5" stroke-linejoin="round"/><circle cx="43" cy="24" r="3" fill="#ffefb0" stroke="#201827" stroke-width="2"/><path d="M32 39l-1 14" stroke="#201827" stroke-width="9" stroke-linecap="round"/><path d="M32 39l-1 14" stroke="#7a4a32" stroke-width="5" stroke-linecap="round"/><circle cx="48" cy="47" r="7" fill="none" stroke="#b8f1fb" stroke-width="2.5"/><path d="M48 37v5M48 52v5M38 47h5M53 47h5" stroke="#b8f1fb" stroke-width="2.5" stroke-linecap="round"/></svg>',
-    strategies: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#24b3d5" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#b8f1fb" stroke-width="2" stroke-dasharray="2 3"/><rect x="18" y="20" width="28" height="25" rx="2" fill="none" stroke="#fff6e3" stroke-width="2.5"/><path d="M18 30h13v-10M31 30l7 7M38 37h8M27 45l7-7" fill="none" stroke="#fff6e3" stroke-width="2.5" stroke-linecap="round"/></svg>'
+    strategies: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#24b3d5" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#b8f1fb" stroke-width="2" stroke-dasharray="2 3"/><rect x="18" y="20" width="28" height="25" rx="2" fill="none" stroke="#fff6e3" stroke-width="2.5"/><path d="M18 30h13v-10M31 30l7 7M38 37h8M27 45l7-7" fill="none" stroke="#fff6e3" stroke-width="2.5" stroke-linecap="round"/></svg>',
+    linebounce: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#6b2a9f" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#e0b4f2" stroke-width="2" stroke-dasharray="2 3"/><path d="M16 48L27 29L38 48L49 29" fill="none" stroke="#ffd56b" stroke-width="4" stroke-linejoin="miter"/><circle cx="16" cy="48" r="6" fill="#fff4e6" stroke="#201827" stroke-width="2.5"/><circle cx="27" cy="29" r="6" fill="#fff4e6" stroke="#201827" stroke-width="2.5"/><circle cx="38" cy="48" r="6" fill="#fff4e6" stroke="#201827" stroke-width="2.5"/><circle cx="49" cy="29" r="6" fill="#fff4e6" stroke="#201827" stroke-width="2.5"/></svg>',
+    power_stab: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#9e1850" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#f0b6d4" stroke-width="2" stroke-dasharray="2 3"/><path d="M42 15l8 5-27 29-9-9z" fill="#fff6e3" stroke="#201827" stroke-width="2.5"/><path d="M15 43l10 10M21 49l-4 5M17 38l12 11" fill="none" stroke="#ffd56b" stroke-width="4" stroke-linecap="round"/><path d="M43 51l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#ffd56b" stroke="#201827" stroke-width="2"/></svg>',
+    rocket_boots: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#d87d12" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#ffe0a0" stroke-width="2" stroke-dasharray="2 3"/><path d="M25 19h12v18h10l7 8v8H25z" fill="#7a4a32" stroke="#201827" stroke-width="2.5" stroke-linejoin="round"/><path d="M26 52c-5 3-5 10-12 13 7 2 12-2 15-8M39 52c4 4 3 9 9 13 2-6-1-10-4-13" fill="#ffd24a" stroke="#201827" stroke-width="2" stroke-linejoin="round"/><path d="M30 23h4v13h-4z" fill="#ffd56b"/><path d="M47 30h9v3h-9z" fill="#c9d5e0" stroke="#201827" stroke-width="1.5"/></svg>'
   };
 
   function actionPanelHTML(run) {
     const inCombat = run.phase === 'combat' && !!run.combat;
     const locked = state.busy || state.animating || !!state.modal;
+    const movesLeft = inCombat ? Math.max(0, E.MAX_MOVES - (run.combat.movesThisTurn || 0)) : 0;
     const categories = R.actionCategoriesFor ? R.actionCategoriesFor(run.classId) : R.actionCategories;
+    const selectedAction = state.selectedAction && R.actions[state.selectedAction] ? R.actions[state.selectedAction] : null;
     const buttons = categories.map(function (cat) {
+      const label = cat.label;
+      if (cat.menu) {
+        const inCategory = R.actionsInCategory ? R.actionsInCategory(run, cat.id) : [];
+        const available = inCombat && !locked && movesLeft > 0 && inCategory.length > 0;
+        const selected = !!(selectedAction && selectedAction.category === cat.id);
+        const classes = ['action-btn', 'tone-' + cat.tone, 'has-menu'];
+        if (selected) classes.push('is-selected');
+        if (!available) classes.push('is-unavailable');
+        let title = 'Open ' + label + ' moves';
+        if (inCategory.length) title += ': ' + inCategory.map(function (a) { return a.name; }).join(', ');
+        if (!inCombat) title += ' (combat only)';
+        else if (movesLeft <= 0) title += '. You already used both moves this turn.';
+        return (
+          '<button type="button" class="' + classes.join(' ') + '" data-action="openActionMenu" data-id="' + esc(cat.id) + '"' +
+            ' aria-label="' + esc('Open ' + label + ' moves') + '" aria-haspopup="dialog" aria-pressed="' + (selected ? 'true' : 'false') + '"' +
+            (available ? '' : ' disabled') + ' title="' + esc(title) + '">' +
+            '<span class="action-btn-label">' + esc(label) + '</span>' +
+            '<span class="action-btn-token" data-tone="' + esc(cat.tone) + '">' + (ACTION_ART[cat.actionId] || ACTION_ART[cat.id] || '') +
+              '<span class="action-menu-flag" aria-hidden="true">▾</span></span>' +
+          '</button>'
+        );
+      }
       const actionId = cat.actionId || cat.id;
       const action = cat.actionId && R.actions[cat.actionId];
       const can = action && inCombat ? E.canUseAction(run, cat.actionId) : { ok: false };
-      const available = cat.empty ? (inCombat && !locked) : (!!action && !locked && can.ok);
+      const available = cat.empty ? (inCombat && !locked && movesLeft > 0) : (!!action && !locked && can.ok);
       const selected = !!action && state.selectedAction === cat.actionId;
       const classes = ['action-btn', 'tone-' + cat.tone];
       if (selected) classes.push('is-selected');
       if (!action || cat.empty) classes.push('is-empty');
       if (!available) classes.push('is-unavailable');
-      const cost = action ? '<span class="action-cost" aria-label="Costs ' + action.cost + ' NRG">' + action.cost + '</span>' : '';
-      const label = cat.label;
+      const cost = action ? '<span class="action-cost" aria-label="Costs ' + action.spCost + ' SP">' + action.spCost + '</span>' : '';
       let title = cat.empty ? 'Strategies — empty for now.' : (action ? action.desc : label);
       if (action && !inCombat) title += ' (combat only)';
-      if (action && inCombat && !can.ok && can.error) title += ' ' + can.error;
+      else if (action && inCombat && movesLeft <= 0) title += ' You already used both moves this turn.';
+      else if (action && inCombat && !can.ok && can.error) title += ' ' + can.error;
       return (
         '<button type="button" class="' + classes.join(' ') + '" data-action="useAction" data-id="' + esc(actionId) + '"' +
           ' aria-label="' + esc(label + (action ? ' — ' + action.name : '')) + '" aria-pressed="' + (selected ? 'true' : 'false') + '"' +
@@ -416,12 +458,15 @@
 
   function runCardConfig(run) {
     const c = run.combat;
+    const inCombat = !!c && run.phase === 'combat';
     return {
       classId: run.classId,
       hp: c ? c.player.hp : run.hp,
       maxHp: run.maxHp,
-      nrg: c ? c.player.nrg : 3,
-      maxNrg: c ? c.player.maxNrg : 3
+      sp: inCombat ? c.player.sp : E.startingSp(run),
+      maxSp: inCombat ? c.player.maxSp : E.MAX_SP,
+      movesLeft: inCombat ? Math.max(0, E.MAX_MOVES - (c.movesThisTurn || 0)) : null,
+      maxMoves: E.MAX_MOVES
     };
   }
 
@@ -436,16 +481,32 @@
     const weapon = R.weapons[state.loadout.weaponId];
     const cls = R.classes[state.loadout.classId];
     const maxHp = cls.hp + (weapon.maxHp || 0);
-    return { classId: state.loadout.classId, hp: maxHp, maxHp: maxHp, nrg: 3, maxNrg: 3 };
+    const sp = E.startingSp({
+      weaponId: state.loadout.weaponId,
+      doctrineId: state.loadout.doctrineId,
+      gear: []
+    });
+    return { classId: state.loadout.classId, hp: maxHp, maxHp: maxHp, sp: sp, maxSp: E.MAX_SP, movesLeft: null, maxMoves: E.MAX_MOVES };
   }
 
   function playerCardHTML(cfg, opts) {
     opts = opts || {};
     const cls = R.classes[cfg.classId];
     const pct = hpPct(cfg.hp, cfg.maxHp);
-    const totalPips = Math.max(cfg.maxNrg || 0, cfg.nrg || 0, 1);
+    const totalPips = Math.max(cfg.maxSp || 0, cfg.sp || 0, 1);
     let pips = '';
-    for (let i = 0; i < totalPips; i++) pips += '<span class="pc-pip' + (i < cfg.nrg ? ' filled' : '') + '"></span>';
+    for (let i = 0; i < totalPips; i++) pips += '<span class="pc-pip' + (i < cfg.sp ? ' filled' : '') + '"></span>';
+    let moves = '';
+    if (cfg.movesLeft != null) {
+      let movePips = '';
+      for (let i = 0; i < (cfg.maxMoves || 2); i++) movePips += '<span class="pc-pip pc-move-pip' + (i < cfg.movesLeft ? ' filled' : '') + '"></span>';
+      moves =
+        '<div class="pc-row pc-moves-row">' +
+          '<span class="pc-label">MOVES</span>' +
+          '<span class="pc-pips" aria-label="' + cfg.movesLeft + ' of ' + (cfg.maxMoves || 2) + ' moves left" title="Moves left this turn. Enemies act after your second move.">' + movePips + '</span>' +
+          '<span class="pc-num">' + cfg.movesLeft + '/' + (cfg.maxMoves || 2) + '</span>' +
+        '</div>';
+    }
     return (
       '<div class="player-hud' + (opts.title ? ' title-hud' : '') + '" id="player-panel">' +
         '<div class="player-card pix-checker">' +
@@ -458,10 +519,11 @@
             '</span>' +
           '</div>' +
           '<div class="pc-row">' +
-            '<span class="pc-label">NRG</span>' +
-            '<span class="pc-pips" aria-label="' + cfg.nrg + ' of ' + cfg.maxNrg + ' NRG">' + pips + '</span>' +
-            '<span class="pc-num">' + cfg.nrg + '/' + cfg.maxNrg + '</span>' +
+            '<span class="pc-label">SP</span>' +
+            '<span class="pc-pips" aria-label="' + cfg.sp + ' of ' + cfg.maxSp + ' SP" title="SP: special points. Max ' + cfg.maxSp + '; gain 1 at the start of turns 3, 5, 7…">' + pips + '</span>' +
+            '<span class="pc-num">' + cfg.sp + '/' + cfg.maxSp + '</span>' +
           '</div>' +
+          moves +
         '</div>' +
       '</div>'
     );
@@ -656,7 +718,7 @@
           '<div class="page-heading">' +
             '<p class="eyebrow">INSERTION PREP</p>' +
             '<h2>Build your operative</h2>' +
-            '<p class="lead">Choose a class, a weapon, and a doctrine. Every operative deploys with Sword and Dynamite plus a class-specific kit: Ball, the Launcher or a Strategy.</p>' +
+            '<p class="lead">Choose a class, a weapon, and a doctrine. Every operative gets free Sword and Ball basic attacks, makes 2 moves a turn, and uses SP for special moves. Elite fights can drop new move cards.</p>' +
           '</div>' +
           '<div class="loadout-grid">' +
             '<div class="loadout-main">' +
@@ -683,8 +745,8 @@
                 '<div class="summary-statline">' +
                   '<span><b>' + maxHp + '</b>HP' + (weapon.maxHp ? ' (incl. +' + weapon.maxHp + ')' : '') + '</span>' +
                   (cls.defense ? '<span><b>' + cls.defense + '</b>DEF</span>' : '') +
-                  '<span><b>3</b>NRG / turn</span>' +
-                  '<span><b>' + R.actionCategoriesFor(lo.classId).filter(function (c) { return !!c.actionId; }).length + '</b>actions available</span>' +
+                  '<span><b>2</b>moves / turn</span>' +
+                  '<span><b>' + E.MAX_SP + '</b>max SP</span>' +
                 '</div>' +
               '</div>' +
               '<div class="summary-block"><span class="summary-label">Class ability</span><div class="summary-value"><strong>' + esc(cls.passive.name) + '</strong> — ' + esc(cls.passive.desc) + '</div></div>' +
@@ -693,7 +755,7 @@
               '<div class="summary-block"><span class="summary-label">Action kit</span><div class="loadout-actions">' +
                 R.actionCategoriesFor(lo.classId).filter(function (c) { return !!c.actionId; }).map(function (c) {
                   const a = R.actions[c.actionId];
-                  return '<span class="loadout-action-chip tone-' + c.tone + '"><b>' + esc(c.label) + '</b><em>' + esc(a.name) + ' · ' + a.cost + ' NRG</em></span>';
+                  return '<span class="loadout-action-chip tone-' + c.tone + '"><b>' + esc(c.label) + '</b><em>' + esc(a.name) + ' · ' + (a.spCost ? a.spCost + ' SP' : 'FREE') + '</em></span>';
                 }).join('') +
               '</div></div>' +
               '<div class="summary-actions">' +
@@ -857,8 +919,8 @@
     if (state.busy) hint = 'Hostile action in progress…';
     else if (state.animating) hint = state.actionHint || 'Action in progress…';
     else if (targeting) hint = 'Select a target for <strong>' + esc(selected.name) + '</strong> — choose an enemy. <span class="fineprint">Esc cancels.</span>';
-    else if (c.player.nrg <= 0) hint = 'Out of NRG. <strong>End your turn.</strong>';
-    else hint = 'Choose an action from the top-left. Each action costs 1 NRG. <span class="fineprint">E ends turn.</span>';
+    else if ((c.movesThisTurn || 0) >= E.MAX_MOVES) hint = 'Both moves used. <strong>Enemies act now.</strong>';
+    else hint = 'Open a move menu from the top-left. Sword and Ball are free; special moves spend SP. You get <strong>2 moves</strong> before the enemies act. <span class="fineprint">E passes.</span>';
 
     return (
       '<div class="combat-stage">' +
@@ -915,6 +977,14 @@
       '</section>'
     ) : '';
 
+    const moveGroup = rew.moveId && R.actions[rew.moveId] ? (
+      '<section class="reward-group move-drop">' +
+        '<div class="group-head"><h3>Elite move card</h3></div>' +
+        moveCardHTML(R.actions[rew.moveId]) +
+        '<p class="fineprint">This move card is added to your move menus when you claim rewards.</p>' +
+      '</section>'
+    ) : '';
+
     const claimable = rewardCanClaim();
     const pickPhrase = rew.gears.length ? 'Choose one gear — or skip it — before claiming.' : '';
     return (
@@ -928,6 +998,7 @@
         '</div>' +
       '</section>' +
       gearGroup +
+      moveGroup +
       '<div class="reward-actions">' +
         '<button type="button" class="btn btn-primary btn-lg" data-action="claimRewards"' + (claimable ? '' : ' disabled') + '>CLAIM REWARDS</button>' +
         '<p class="fineprint">' + (claimable ? 'Rewards are added to your run immediately.' : pickPhrase) + '</p>' +
@@ -1182,20 +1253,37 @@
       'modal-lg');
   }
 
+  function movesModal() {
+    const run = state.run;
+    if (!run) return '';
+    const moves = (run.moves || []).map(function (id) { return R.actions[id]; }).filter(Boolean);
+    const body = moves.length
+      ? '<div class="move-card-grid">' + moves.map(moveCardHTML).join('') + '</div>' +
+        '<p class="fineprint" style="margin-top:14px">Move cards are permanent for this run. Elite fights drop new cards. Use them from their category menu.</p>'
+      : '<p class="fineprint">No move cards acquired yet. Elite fights can drop move cards in addition to gear.</p>';
+    return modalWrap('Move Cards',
+      '<div class="modal-deck-label"><b>' + moves.length + '</b> move card' + (moves.length === 1 ? '' : 's') + '</div>' + body,
+      'modal-lg');
+  }
+
   function helpModal() {
     const rules = [
-      ['Turns', 'You get 3 NRG each turn. Use the actions in the top-left panel, then end your turn with E. Unspent NRG disappears.'],
-      ['Targets', 'When more than one enemy is alive, targeted actions (Ball, Launcher, Sword, Dynamite) ask you to click a target first. With one enemy alive they start immediately. Strategies applies without choosing a target.'],
+      ['Turns', 'You get 2 moves each turn. After your second move, the enemies act automatically. The End Turn button or E lets you pass the rest of the turn early.'],
+      ['SP', 'Special points, max 3. Start each combat with the SP granted by your weapon, doctrine and gear (base 0). SP carries over turns, and you gain 1 SP at the start of turns 3, 5, 7… Basic Sword and Ball cost 0 SP; Launcher and other special moves cost 1 SP; Dynamite costs 2 SP.'],
+      ['Move menus', 'Click Ball/Launcher, Sword or Other in the top-left panel to open a menu containing only that category’s moves. Pick a move, then a target if needed. Move cards you find appear in their category menu. Strategies applies directly.'],
+      ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Linebounce and Strategies hit without choosing a target.'],
       ['Ball', 'The first hit lands for 1 damage after a 1-second flight. Click during that flight to bounce it back, catch it and throw it again for +1 more damage. Wraith replaces Ball with the Launcher.'],
       ['Launcher', 'Wraith fires a rocket launcher at the chosen target for 2 damage. The closest enemy on each side of the target takes 1 splash damage. The rocket fires immediately after you pick the target.'],
-      ['Sword', 'The operative walks in with the sword. Tap or click when the marker is in the green area to deal 2 damage; otherwise it deals 1.'],
-      ['Dynamite', 'Other is a stick of dynamite. Pick it up, aim, then spam left click for 2 seconds. Each click adds 10% to the bar: 25% deals 1, 75% deals 2, 100% deals 3. Below 25% it fizzles.'],
-      ['Strategies', 'Cipher’s Strategies button applies Defense Down to all enemies for 2 turns. Other operatives have no strategies yet.'],
+      ['Sword', 'The operative walks in with the sword. Tap or click when the marker is in the green area to deal 2 damage; otherwise it deals 1. Basic Sword costs 0 SP.'],
+      ['Dynamite', 'Other is a stick of dynamite. Pick it up, aim, then spam left click for 2 seconds. Each click adds 10% to the bar: 25% deals 1, 75% deals 2, 100% deals 3. Below 25% it fizzles. Dynamite costs 2 SP.'],
+      ['Linebounce', 'Move card. Bounce through every living enemy, hitting each one once for 2 damage in turn. A lone enemy takes only 2 damage. Costs 1 SP; no target choice.'],
+      ['Power Stab', 'Move card. The green window is half the size of Sword’s. Tap in the green for 3 damage; otherwise deal 2. Costs 1 SP.'],
+      ['Rocket Boots', 'Move card. Uses the same green window as Sword. Tap in the green for 1 damage and 2 turns of Burn; otherwise deal 0. Costs 1 SP.'],
+      ['Strategies', 'Cipher’s Strategies button spends 1 SP to apply Defense Down to all enemies for 2 turns. Other operatives have no strategies yet.'],
       ['Class abilities', 'Vanguard has 1 Defense: every incoming enemy hit deals 1 less damage. Ghost’s first hit in each fight deals +2 damage. Cipher uses Defense Down from Strategies. Wraith’s Ball is replaced by the Launcher.'],
-      ['NRG', 'Every action costs 1 NRG. Weapons, doctrines and gear can add NRG on the first turn.'],
       ['Block', 'Block absorbs incoming attack damage before HP. It is removed at the start of your turn. Dexterity adds to Block gained; Frail reduces it.'],
-      ['Burn & Toxin', 'Burn and Toxin deal damage that ignores Block. Burn ticks at the end of the afflicted unit’s turn; Toxin ticks at the start.'],
-      ['Elites & gear', 'Elite and boss rooms guarantee a gear choice. Gear is passive and lasts the whole run.'],
+      ['Burn & Toxin', 'Burn deals 1 damage at the end of the afflicted unit’s turn, ignoring Block, for its remaining number of turns. Toxin deals its stacks at the start of the turn, ignoring Block.'],
+      ['Elites & gear', 'Elite and boss rooms guarantee a gear choice. Elites also drop one random unowned move card your class can use; claim rewards to learn it. Gear and move cards last the whole run.'],
       ['Hostiles', 'The roster uses Block Tales Enemy Index enemies at 51 HP or below. Enemies over 20 HP are bosses; the official bosses below that line fill the elite slots.'],
       ['Shops & CRED', 'CRED is earned from fights and spent at Black Markets on gear and healing.'],
       ['Safehouses', 'A safehouse lets you heal 30% of max HP or move on.'],
@@ -1216,6 +1304,42 @@
       'modal-lg');
   }
 
+  function actionMenuModal() {
+    const run = state.run;
+    const modal = state.modal;
+    if (!run || !run.combat || !modal) return '';
+    const cat = R.actionCategoriesFor(run.classId).find(function (c) { return c.id === modal.category; });
+    if (!cat) return '';
+    const actions = R.actionsInCategory(run, cat.id);
+    const moves = actions.map(function (action) {
+      const can = E.canUseAction(run, action.id);
+      const cost = action.spCost ? action.spCost + ' SP' : 'FREE';
+      const title = action.desc + (can.ok ? '' : ' ' + (can.error || 'Unavailable.'));
+      const art = actionMenuArt(action, cat);
+      return (
+        '<button type="button" class="move-option tone-' + esc(action.tone || cat.tone) + (can.ok ? '' : ' is-unavailable') + '"' +
+          ' data-action="pickMove" data-id="' + esc(action.id) + '"' + (can.ok ? '' : ' disabled') +
+          ' title="' + esc(title) + '">' +
+          '<span class="move-option-art">' + art + '</span>' +
+          '<span class="move-option-info">' +
+            '<span class="move-option-head"><b>' + esc(action.name) + '</b><em class="move-cost">' + esc(cost) + '</em>' +
+              (action.moveCard ? '<span class="move-card-tag">MOVE CARD</span>' : '') + '</span>' +
+            '<span class="move-option-desc">' + esc(action.desc) + '</span>' +
+            (can.ok ? '' : '<span class="move-option-error">' + esc(can.error || 'Unavailable.') + '</span>') +
+          '</span>' +
+        '</button>'
+      );
+    }).join('');
+    const body =
+      '<p class="move-menu-lead">Only <strong>' + esc(cat.label) + '</strong> moves appear here. Choose a move to use.</p>' +
+      (moves || '<p class="fineprint">No ' + esc(cat.label) + ' moves are available.</p>');
+    return modalWrap(cat.label + ' Moves', body, 'modal-md');
+  }
+
+  function actionMenuArt(action, cat) {
+    return ACTION_ART[action.id] || ACTION_ART[cat.actionId] || ACTION_ART[cat.id] || '';
+  }
+
   function pauseModal() {
     const run = state.run;
     if (!run) return '';
@@ -1224,6 +1348,7 @@
       '<div class="pause-actions">' +
         '<button type="button" class="btn btn-primary" data-action="closeModal">RESUME RUN</button>' +
         '<button type="button" class="btn btn-ghost" data-action="openGear">' + ico('gear') + ' VIEW GEAR (' + run.gear.length + ')</button>' +
+        '<button type="button" class="btn btn-ghost" data-action="openMoves">' + ico('sword') + ' MOVE CARDS (' + ((run.moves && run.moves.length) || 0) + ')</button>' +
         logBtn +
         '<button type="button" class="btn btn-ghost" data-action="openHelp">' + ico('help') + ' FIELD MANUAL</button>' +
         '<button type="button" class="btn btn-ghost" data-action="gotoTitle">' + ico('exit') + ' SAVE & QUIT TO TITLE</button>' +
@@ -1258,6 +1383,8 @@
     if (!state.modal) return '';
     switch (state.modal.type) {
       case 'gear': return state.run ? gearModal() : '';
+      case 'moves': return state.run ? movesModal() : '';
+      case 'actionMenu': return actionMenuModal();
       case 'help': return helpModal();
       case 'pause': return state.run ? pauseModal() : '';
       case 'log': return state.run ? logModal() : '';
@@ -1696,11 +1823,12 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Cardless action commands                                           */
+  /* Action commands                                                    */
   /* ------------------------------------------------------------------ */
   const BALL_FLIGHT_MS = 1000;
   const BALL_RETURN_MS = 240;
   const BALL_RETHROW_MS = 430;
+  const LINEBOUNCE_HOP_MS = 300;
   const SWORD_SWEEP_MS = 1600;
   const SWORD_GREEN_START = 0.62;
   const SWORD_GREEN_END = 0.84;
@@ -1709,6 +1837,7 @@
   const LAUNCHER_FLIGHT_MS = 520;
   const HERO_ACTION_CLASSES = ['action-throw', 'action-catch', 'action-aim', 'action-sword-ready', 'action-strike', 'action-launcher-aim', 'action-launcher-fire', 'action-scan'];
   const ACTION_SWORD_SVG = '<svg viewBox="0 0 64 160" aria-hidden="true"><polygon points="32,5 47,34 47,103 17,103 17,34" fill="#eef8ff" stroke="#2d2431" stroke-width="5" stroke-linejoin="miter"/><rect x="25" y="23" width="9" height="76" fill="#ffffff"/><rect x="37" y="42" width="7" height="34" fill="#c6e2f5"/><rect x="7" y="101" width="50" height="15" rx="4" fill="#ffc53d" stroke="#2d2431" stroke-width="5"/><rect x="25" y="116" width="14" height="34" rx="4" fill="#7a4a32" stroke="#2d2431" stroke-width="5"/></svg>';
+  const ACTION_BOOT_PROP_SVG = '<svg viewBox="0 0 96 96" aria-hidden="true"><path d="M25 14h18v25h14l16 15v15H25z" fill="#7a4a32" stroke="#2d2431" stroke-width="5" stroke-linejoin="round"/><path d="M29 24h10v17H29z" fill="#c98a4b"/><path d="M25 70c-8 7-8 16-16 22 11 2 18-4 22-13M47 70c8 6 6 16 15 23 3-9-2-17-8-23" fill="#ffd24a" stroke="#2d2431" stroke-width="3.5" stroke-linejoin="round"/><path d="M56 58h10v3H56z" fill="#c9d5e0" stroke="#2d2431" stroke-width="2"/></svg>';
   const ACTION_DYNAMITE_SVG = '<svg viewBox="0 0 96 96" aria-hidden="true"><rect x="27" y="35" width="30" height="54" rx="6" transform="rotate(24 42 62)" fill="#d83b3f" stroke="#2d2431" stroke-width="5"/><rect x="30" y="48" width="24" height="7" transform="rotate(24 42 52)" fill="#f6d36a"/><rect x="32" y="70" width="20" height="7" transform="rotate(24 42 74)" fill="#8e1e26"/><path d="M57 40c4-10 12-16 22-20" fill="none" stroke="#2d2431" stroke-width="4" stroke-linecap="round"/><circle cx="80" cy="19" r="5" fill="#ffe36b" stroke="#ff8a1f" stroke-width="2"/></svg>';
   const ACTION_LAUNCHER_SVG = '<svg viewBox="0 0 200 92" aria-hidden="true"><rect x="12" y="26" width="112" height="34" rx="16" fill="#788596" stroke="#201827" stroke-width="6"/><rect x="22" y="32" width="70" height="8" fill="#b9c4d0"/><rect x="24" y="48" width="52" height="5" fill="#3f4858"/><rect x="112" y="20" width="68" height="46" rx="14" fill="#aab6c3" stroke="#201827" stroke-width="6"/><rect x="120" y="28" width="42" height="8" fill="#e2e9f0"/><rect x="120" y="50" width="38" height="8" fill="#697587"/><rect x="170" y="28" width="20" height="30" rx="7" fill="#2d2431" stroke="#201827" stroke-width="6"/><circle cx="183" cy="43" r="7" fill="#ffc83d" stroke="#201827" stroke-width="3"/><rect x="72" y="10" width="48" height="18" rx="4" fill="#3d4757" stroke="#201827" stroke-width="5"/><rect x="80" y="1" width="24" height="13" rx="3" fill="#ff8f5a" stroke="#201827" stroke-width="5"/><rect x="88" y="5" width="8" height="6" fill="#fff1a8"/><path d="M49 61h28l-5 27H55Z" fill="#3c3a4f" stroke="#201827" stroke-width="6" stroke-linejoin="round"/><path d="M60 65l-7 20" fill="none" stroke="#8f9bad" stroke-width="4" stroke-linecap="round"/><circle cx="86" cy="62" r="4" fill="#ffc83d" stroke="#201827" stroke-width="3"/><rect x="26" y="12" width="44" height="17" rx="8" fill="#7b8798" stroke="#201827" stroke-width="5"/><path d="M68 31c10-14 28-18 48-18" fill="none" stroke="#201827" stroke-width="5" stroke-linecap="round"/></svg>';
   const ACTION_ROCKET_SVG = '<svg viewBox="0 0 96 40" aria-hidden="true"><path d="M18 20 36 7h28l20 13-20 13H36Z" fill="#d7e1ec" stroke="#201827" stroke-width="5" stroke-linejoin="round"/><path d="M18 20 36 7v26Z" fill="#ff5d6c" stroke="#201827" stroke-width="5" stroke-linejoin="round"/><path d="M84 20 68 8v24Z" fill="#ffc83d" stroke="#201827" stroke-width="5" stroke-linejoin="round"/><circle cx="52" cy="20" r="5" fill="#2d2431"/><circle cx="52" cy="20" r="2" fill="#fff1a8"/><path d="M31 8 15 2l6 18-6 18 16-6" fill="#aab6c3" stroke="#201827" stroke-width="4" stroke-linejoin="round"/></svg>';
@@ -1798,15 +1927,19 @@
     el.style.top = top + 'px';
   }
 
-  function swordCommand() {
+  function tapCommand(opts) {
+    opts = opts || {};
+    const label = opts.label || 'SWORD';
+    const greenStart = opts.greenStart != null ? opts.greenStart : SWORD_GREEN_START;
+    const greenEnd = opts.greenEnd != null ? opts.greenEnd : SWORD_GREEN_END;
     return new Promise(function (resolve) {
       const layer = actionLayer();
       const cmd = document.createElement('div');
       cmd.className = 'action-command sword-command';
-      const greenLeft = (SWORD_GREEN_START * 100).toFixed(1);
-      const greenWidth = ((SWORD_GREEN_END - SWORD_GREEN_START) * 100).toFixed(1);
+      const greenLeft = (greenStart * 100).toFixed(1);
+      const greenWidth = ((greenEnd - greenStart) * 100).toFixed(1);
       cmd.innerHTML =
-        '<div class="command-title"><b>SWORD</b><span>Tap when the marker is in the green.</span></div>' +
+        '<div class="command-title"><b>' + esc(String(label).toUpperCase()) + '</b><span>Tap when the marker is in the green.</span></div>' +
         '<div class="command-bar sword-bar">' +
           '<span class="command-green" style="left:' + greenLeft + '%;width:' + greenWidth + '%"></span>' +
           '<span class="command-marker" style="left:0%"></span>' +
@@ -1835,7 +1968,7 @@
       function onDown(ev) {
         if (done || ev.button !== 0) return;
         const nowPct = Math.max(0, Math.min(1, (performance.now() - startAt) / SWORD_SWEEP_MS));
-        finish(nowPct >= SWORD_GREEN_START && nowPct <= SWORD_GREEN_END);
+        finish(nowPct >= greenStart && nowPct <= greenEnd);
       }
       function onCancel() {
         if (!done) finish(false);
@@ -1933,7 +2066,7 @@
     });
   }
 
-  async function applyPlayerActionOutcome(actionId, targetUid, outcome) {
+  function resolvePlayerAction(actionId, targetUid, outcome) {
     const run = state.run;
     if (!run || run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Combat ended.' };
     const fxEvents = [];
@@ -1943,9 +2076,15 @@
       sfx('error');
       return { ok: false, error: res.error || 'That action did not resolve.' };
     }
-    await showAttackEvents(fxEvents);
+    return { ok: true, result: res, fxEvents: fxEvents };
+  }
+
+  async function applyPlayerActionOutcome(actionId, targetUid, outcome) {
+    const resolved = resolvePlayerAction(actionId, targetUid, outcome);
+    if (!resolved.ok) return { ok: false, error: resolved.error };
+    await showAttackEvents(resolved.fxEvents);
     await waitMs(ATTACK_IMPACT_HOLD_MS);
-    return { ok: true, result: res };
+    return { ok: true, result: resolved.result };
   }
 
   async function applyBallFirstHit(targetUid, bounceRequested) {
@@ -2062,7 +2201,14 @@
     return second.ok;
   }
 
-  async function playSwordAction(targetUid) {
+  function timingWindowForAction(action) {
+    const width = (SWORD_GREEN_END - SWORD_GREEN_START) * (action && action.windowScale ? action.windowScale : 1);
+    const center = (SWORD_GREEN_START + SWORD_GREEN_END) / 2;
+    return { start: center - width / 2, end: center + width / 2 };
+  }
+
+  async function playSwordAction(targetUid, actionId) {
+    const action = R.actions[actionId || 'sword'];
     const targetArt = (function () {
       const unit = foeElement(targetUid);
       return unit ? (unit.querySelector('.foe-art') || unit) : null;
@@ -2082,9 +2228,10 @@
       if (lunge.moved) await waitMs(ATTACK_LUNGE_MS);
       stopWalking(lunge);
       setHeroAction('action-sword-ready');
-      updateActionHint('Tap when the marker is in the green!');
+      updateActionHint(actionId === 'power_stab' ? 'Tap when the marker is in the smaller green window!' : 'Tap when the marker is in the green!');
       await waitMs(80);
-      const perfect = await swordCommand();
+      const window = timingWindowForAction(action);
+      const perfect = await tapCommand({ label: action.name, greenStart: window.start, greenEnd: window.end });
       updateActionHint(perfect ? 'Perfect timing!' : 'Missed the green — base hit.');
       setHeroAction('action-strike', 300);
       sword.animate([
@@ -2093,7 +2240,7 @@
         { transform: 'rotate(74deg) translateY(3px)' }
       ], { duration: 300, easing: 'ease-out' });
       await waitMs(135);
-      const hit = await applyPlayerActionOutcome('sword', targetUid, { perfect: perfect });
+      const hit = await applyPlayerActionOutcome(actionId || 'sword', targetUid, { perfect: perfect });
       applied = hit.ok;
       await waitMs(70);
     } finally {
@@ -2102,6 +2249,85 @@
       if (sword.parentNode) sword.parentNode.removeChild(sword);
     }
     return applied;
+  }
+
+  async function playRocketBootsAction(targetUid) {
+    const action = R.actions.rocket_boots;
+    const targetArt = (function () {
+      const unit = foeElement(targetUid);
+      return unit ? (unit.querySelector('.foe-art') || unit) : null;
+    })();
+    const heroArt = heroArtElement();
+    if (!targetArt || !heroArt) throw new Error('Target unavailable.');
+    const boot = document.createElement('div');
+    boot.className = 'hero-prop hero-boot-prop';
+    boot.innerHTML = ACTION_BOOT_PROP_SVG;
+    heroArt.appendChild(boot);
+    let lunge = null;
+    let applied = false;
+    try {
+      lunge = beginLunge('player', 'player', [targetArt]);
+      sfx('attack');
+      if (lunge.moved) await waitMs(ATTACK_LUNGE_MS);
+      stopWalking(lunge);
+      setHeroAction('action-aim');
+      updateActionHint('Tap when the marker is in the green!');
+      await waitMs(80);
+      const window = timingWindowForAction(action);
+      const perfect = await tapCommand({ label: action.name, greenStart: window.start, greenEnd: window.end });
+      updateActionHint(perfect ? 'Perfect timing — kick!' : 'Missed the green!');
+      setHeroAction('action-strike', 300);
+      boot.animate([
+        { transform: 'translate(0px, 0px) rotate(0deg)' },
+        { transform: 'translate(28px, -8px) rotate(-28deg)', offset: 0.55 },
+        { transform: 'translate(0px, 0px) rotate(0deg)' }
+      ], { duration: 300, easing: 'ease-out' });
+      await waitMs(135);
+      const hit = await applyPlayerActionOutcome('rocket_boots', targetUid, { perfect: perfect });
+      applied = hit.ok;
+      await waitMs(70);
+    } finally {
+      clearHeroAction();
+      await finishLunge(lunge);
+      if (boot.parentNode) boot.parentNode.removeChild(boot);
+    }
+    return applied;
+  }
+
+  async function playLinebounceAction() {
+    const targetArts = runAliveEnemyArts();
+    if (!targetArts.length) throw new Error('Target unavailable.');
+    const resolved = resolvePlayerAction('linebounce', null, {});
+    if (!resolved.ok) return false;
+    const events = resolved.fxEvents || [];
+    if (!events.length) return true;
+
+    const layer = actionLayer();
+    const heroBox = actionDomBox(heroArtElement());
+    let from = actionHandPoint(heroBox);
+    setHeroAction('action-throw', 420);
+    updateActionHint('Linebounce!');
+    sfx('attack');
+    for (let i = 0; i < events.length; i++) {
+      const ev = events[i];
+      const art = enemyTargetArt(ev.targetUid);
+      if (!art) continue;
+      const box = actionDomBox(art);
+      const to = { x: box.cx, y: box.top + box.height * 0.42 };
+      const ball = document.createElement('span');
+      ball.className = 'fx-ball';
+      layer.appendChild(ball);
+      const hop = animateBallFlight(ball, from, to, LINEBOUNCE_HOP_MS);
+      await hop.finished.catch(function () {});
+      ball.remove();
+      showAttackEvent(ev);
+      sfx('enemy');
+      await waitMs(ATTACK_IMPACT_HOLD_MS);
+      from = to;
+    }
+    updateActionHint('Bounced through them all!');
+    await waitMs(90);
+    return true;
   }
 
   async function playDynamiteAction(targetUid) {
@@ -2311,7 +2537,10 @@
     try {
       clearActionLayer();
       if (actionId === 'ball') applied = await playBallAction(targetUid);
-      else if (actionId === 'sword') applied = await playSwordAction(targetUid);
+      else if (actionId === 'sword') applied = await playSwordAction(targetUid, 'sword');
+      else if (actionId === 'power_stab') applied = await playSwordAction(targetUid, 'power_stab');
+      else if (actionId === 'rocket_boots') applied = await playRocketBootsAction(targetUid);
+      else if (actionId === 'linebounce') applied = await playLinebounceAction();
       else if (actionId === 'other') applied = await playDynamiteAction(targetUid);
       else if (actionId === 'launcher') applied = await playLauncherAction(targetUid);
       else if (actionId === 'defense_down') applied = await playDefenseDownAction();
@@ -2331,6 +2560,10 @@
     if (applied) {
       const ended = postAction(null);
       if (!ended && state.run && state.run.phase === 'reward') sfx('reward');
+      if (!ended && state.run && state.run.phase === 'combat' && state.run.combat &&
+          (state.run.combat.movesThisTurn || 0) >= E.MAX_MOVES) {
+        await doEndTurn();
+      }
     } else {
       render();
     }
@@ -2342,6 +2575,9 @@
     if (actionId === 'other') return 'Pick up the dynamite and spam click for 2 seconds!';
     if (actionId === 'launcher') return 'Launcher locking on!';
     if (actionId === 'defense_down') return 'Scanning for weaknesses!';
+    if (actionId === 'linebounce') return 'Linebounce!';
+    if (actionId === 'power_stab') return 'Tap when the marker is in the smaller green window!';
+    if (actionId === 'rocket_boots') return 'Tap when the marker is in the green!';
     return null;
   }
 
@@ -2560,6 +2796,7 @@
     if (!run || run.phase !== 'reward' || !run.rewards) return;
     if (!rewardCanClaim()) return;
     const pick = state.rewardPick;
+    const moveAction = run.rewards.moveId ? R.actions[run.rewards.moveId] : null;
     const res = E.claimRewards(run, {
       gearId: pick.gearId || null
     });
@@ -2570,6 +2807,7 @@
     }
     resetRewardPick(null);
     sfx('reward');
+    if (moveAction) showToast('Move card learned: ' + moveAction.name + '.');
     postAction(null);
   }
 
@@ -2644,6 +2882,10 @@
       case 'openGear':
         if (!state.run) return;
         openModal({ type: 'gear' });
+        return;
+      case 'openMoves':
+        if (!state.run) return;
+        openModal({ type: 'moves' });
         return;
       case 'openLog':
         if (!state.run || !state.run.combat) return;
@@ -2727,6 +2969,34 @@
         state.actionHint = null;
         sfx(run.phase === 'combat' ? 'start' : 'click');
         postAction(null);
+        return;
+      }
+      case 'openActionMenu': {
+        const run = state.run;
+        if (!run || run.phase !== 'combat' || !run.combat || state.busy || state.animating) return;
+        if ((run.combat.movesThisTurn || 0) >= E.MAX_MOVES) {
+          showToast('You already used both moves this turn.', true);
+          return;
+        }
+        state.selectedAction = null;
+        sfx('select');
+        openModal({ type: 'actionMenu', category: el.dataset.id });
+        return;
+      }
+      case 'pickMove': {
+        const id = el.dataset.id;
+        const action = R.actions[id];
+        if (!action) return;
+        const run = state.run;
+        if (!run || run.phase !== 'combat' || !run.combat) return;
+        const check = E.canUseAction(run, id);
+        if (!check.ok) {
+          showToast(check.error || 'That move is not available.', true);
+          sfx('error');
+          return;
+        }
+        state.modal = null;
+        handleUseActionClick(id);
         return;
       }
       case 'useAction':

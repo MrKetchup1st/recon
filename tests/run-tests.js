@@ -2,7 +2,7 @@
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { R, E, freshCombat, quietCombat, setEnemyTough } = require('./load');
+const { R, E, freshCombat, quietCombat, resetTurn, setEnemyTough } = require('./load');
 
 let passed = 0;
 let failed = 0;
@@ -25,7 +25,7 @@ function runAll() {
   if (failed) process.exitCode = 1;
 }
 
-/* Build a run and jump straight to a node type without using cards. */
+/* Build a run and jump straight to a node type without card services. */
 function prepareRun(seed, type, opts) {
   opts = opts || {};
   const run = E.createRun({
@@ -71,19 +71,36 @@ function freshCombatAtAct(act, opts) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Data integrity and cardless shape                                   */
+/* Data integrity and no-deck shape                                    */
 /* ------------------------------------------------------------------ */
-test('action definitions and categories are cardless', function () {
-  assert.deepEqual(Object.keys(R.actions).sort(), ['ball', 'defense_down', 'launcher', 'other', 'sword']);
+test('action definitions, SP costs and move cards match the current rules', function () {
+  assert.deepEqual(
+    Object.keys(R.actions).sort(),
+    ['ball', 'defense_down', 'launcher', 'linebounce', 'other', 'power_stab', 'rocket_boots', 'sword']
+  );
   const expectedClasses = {
     ball: ['vanguard', 'ghost', 'cipher'],
     launcher: ['wraith'],
-    defense_down: ['cipher']
+    defense_down: ['cipher'],
+    linebounce: ['vanguard', 'ghost', 'cipher']
   };
+  const expectedCosts = {
+    ball: 0, sword: 0, other: 2, launcher: 1, defense_down: 1,
+    linebounce: 1, power_stab: 1, rocket_boots: 1
+  };
+  const expectedTargets = {
+    ball: 'enemy', sword: 'enemy', other: 'enemy', launcher: 'enemy',
+    defense_down: 'all', linebounce: 'all', power_stab: 'enemy', rocket_boots: 'enemy'
+  };
+  assert.deepEqual(R.moveCardIds, ['linebounce', 'power_stab', 'rocket_boots']);
+  assert.deepEqual(Object.keys(R.moveCardsById).sort(), R.moveCardIds.slice().sort());
   for (const [id, action] of Object.entries(R.actions)) {
     assert.equal(action.id, id);
-    assert.equal(action.cost, 1);
-    assert.equal(action.target, id === 'defense_down' ? 'all' : 'enemy');
+    assert.equal(action.spCost, expectedCosts[id], id + ' spCost');
+    assert.ok(!('cost' in action), id + ' still has the removed cost field');
+    assert.ok(!('nrgCost' in action), id + ' still has an NRG cost field');
+    assert.equal(action.target, expectedTargets[id], id + ' target');
+    assert.equal(!!action.moveCard, R.moveCardIds.includes(id), id + ' moveCard flag');
     assert.ok(action.name && action.label && action.desc && action.tone);
     if (expectedClasses[id]) {
       assert.deepEqual(action.classes, expectedClasses[id], id + ' class restrictions');
@@ -94,6 +111,21 @@ test('action definitions and categories are cardless', function () {
       assert.equal(action.classes, undefined, id + ' should be available to every class');
     }
   }
+  for (const id of R.moveCardIds) {
+    assert.equal(R.moveCardsById[id], R.actions[id], id + ' moveCardsById identity');
+    assert.equal(R.actions[id].moveCard, true, id + ' moveCard flag');
+    assert.ok(R.actions[id].category !== 'strategies', id + ' is not a strategy');
+  }
+  assert.equal(R.actions.linebounce.category, 'ball');
+  assert.equal(R.actions.power_stab.category, 'sword');
+  assert.equal(R.actions.rocket_boots.category, 'other');
+  assert.equal(R.actions.power_stab.timing, 'tap');
+  assert.equal(R.actions.power_stab.windowScale, 0.5);
+  assert.equal(R.actions.rocket_boots.timing, 'tap');
+  assert.equal(R.actions.rocket_boots.windowScale, 1);
+  assert.equal(R.actions.rocket_boots.burnTurns, 2);
+  assert.equal(R.actions.sword.timing, 'tap');
+  assert.equal(R.actions.sword.windowScale, 1);
   assert.equal(R.actions.defense_down.statusTurns, 2);
 
   assert.deepEqual(R.actionCategories.map(function (c) { return c.id; }), ['ball', 'sword', 'other', 'strategies']);
@@ -110,6 +142,7 @@ test('action definitions and categories are cardless', function () {
   }
   assert.equal(R.actions.strategies, undefined);
   assert.equal(typeof R.actionCategoriesFor, 'function');
+  assert.equal(typeof R.actionsInCategory, 'function');
 });
 
 test('class action palettes and restrictions follow the reworked classes', function () {
@@ -156,8 +189,8 @@ test('class action palettes and restrictions follow the reworked classes', funct
       const action = R.actions[actionId];
       const allowed = !action.classes || action.classes.includes(classId);
       const run = freshCombat({ classId: classId, enemies: ['nooblet'] });
+      run.moves = R.moveCardIds.slice();
       quietCombat(run);
-      run.combat.player.nrg = 3;
       const can = E.canUseAction(run, actionId);
       assert.equal(can.ok, allowed, classId + ' can use ' + actionId + ': ' + JSON.stringify(can));
       if (!allowed) {
@@ -180,6 +213,13 @@ test('no deck, hand, card or card-service APIs remain', function () {
     assert.equal(E[fn], undefined, 'obsolete engine API: ' + fn);
   }
 
+  /* Move cards are run unlocks selected through the action menus, not a deck,
+   * hand or card service. */
+  assert.deepEqual(R.moveCardIds, ['linebounce', 'power_stab', 'rocket_boots']);
+  assert.equal(typeof R.moveCardsById, 'object');
+  assert.equal(typeof R.actionsInCategory, 'function');
+  assert.ok(!('cards' in R.moveCardsById));
+
   for (const cls of Object.values(R.classes)) {
     for (const key of ['deck', 'cards', 'card', 'signature']) assert.ok(!(key in cls), 'class still has ' + key);
   }
@@ -194,24 +234,36 @@ test('no deck, hand, card or card-service APIs remain', function () {
   for (const key of ['deck', 'hand', 'drawPile', 'discard', 'exhaust', 'cards']) {
     assert.ok(!(key in run), 'run still has ' + key);
   }
+  assert.deepEqual(run.moves, [], 'run.moves starts empty');
+  assert.equal(run.v, 3);
   assert.equal(run.stats.cardsPlayed, undefined);
   assert.equal(run.stats.actionsUsed, 0);
 
   const combatRun = freshCombat({ classId: 'ghost', enemies: ['nooblet'] });
   const player = combatRun.combat.player;
-  for (const key of ['hand', 'drawPile', 'discard', 'exhaust', 'deck', 'cards']) {
+  for (const key of ['hand', 'drawPile', 'discard', 'exhaust', 'deck', 'cards', 'nrg', 'maxNrg', 'energy', 'maxEnergy']) {
     assert.ok(!(key in player), 'player still has ' + key);
   }
-  assert.equal(player.nrg, 5);
-  assert.equal(combatRun.combat.actionsThisTurn, 0);
+  assert.equal(player.sp, 2, 'knife and Phantom start with 2 SP');
+  assert.equal(player.maxSp, E.MAX_SP);
+  assert.equal(combatRun.combat.movesThisTurn, 0);
+  assert.equal(combatRun.combat.actionsThisTurn, undefined, 'old actionsThisTurn counter is gone');
   assert.equal(combatRun.combat.cards, undefined);
-  assert.ok(!('firstTurnDraw' in combatRun.combat.flags));
+  assert.deepEqual(Object.keys(combatRun.combat.flags), ['firstHitUsed']);
   assert.equal(combatRun.combat.flags.firstHitUsed, false);
+  assert.ok(!('firstTurnDraw' in combatRun.combat.flags));
+  assert.ok(!('firstTurnEnergy' in combatRun.combat.flags));
   assert.ok(!('firstAttackUsed' in combatRun.combat.flags));
   assert.ok(!('attackBonus' in combatRun.combat.flags));
+
+  assert.equal(E.MAX_SP, 3);
+  assert.equal(E.MAX_MOVES, 2);
+  assert.equal(E.SP_REGEN_EVERY, 2);
+  assert.equal(E.START_NRG, undefined, 'old NRG constant is gone');
+  assert.equal(E.START_SP, undefined, 'SP start is computed from loadout, not a constant');
 });
 
-test('class, weapon and doctrine data matches the cardless rules', function () {
+test('class, weapon and doctrine data matches the no-deck rules', function () {
   assert.deepEqual(R.classIds, ['vanguard', 'ghost', 'cipher', 'wraith']);
   assert.deepEqual(R.weaponIds, ['knife', 'rifle', 'breacher']);
   assert.deepEqual(R.doctrineIds, ['breach', 'bastion', 'phantom']);
@@ -238,18 +290,33 @@ test('class, weapon and doctrine data matches the cardless rules', function () {
     }
   }
 
-  assert.equal(R.weapons.knife.firstTurnEnergy, 1);
+  assert.equal(R.weapons.knife.startSp, 1);
   assert.equal(R.weapons.rifle.startStrength, 1);
   assert.equal(R.weapons.breacher.maxHp, 8);
   for (const weapon of Object.values(R.weapons)) {
     assert.ok(weapon.id && weapon.name && weapon.glyph && weapon.color && weapon.bonus);
+    assert.ok(!('firstTurnEnergy' in weapon), weapon.id + ' still has firstTurnEnergy');
+    assert.ok(!('nrg' in weapon), weapon.id + ' still has nrg');
   }
+  assert.equal(R.weapons.knife.startSp, 1);
+  assert.equal(R.weapons.rifle.startSp, undefined);
+  assert.equal(R.weapons.breacher.startSp, undefined);
 
   assert.equal(R.doctrines.breach.startStrength, 1);
   assert.equal(R.doctrines.bastion.startBlock, 4);
-  assert.equal(R.doctrines.phantom.firstTurnEnergy, 1);
+  assert.equal(R.doctrines.phantom.startSp, 1);
   for (const doctrine of Object.values(R.doctrines)) {
     assert.ok(doctrine.id && doctrine.name && doctrine.glyph && doctrine.color && doctrine.bonus);
+    assert.ok(!('firstTurnEnergy' in doctrine), doctrine.id + ' still has firstTurnEnergy');
+    assert.ok(!('nrg' in doctrine), doctrine.id + ' still has nrg');
+  }
+  assert.equal(R.doctrines.breach.startSp, undefined);
+  assert.equal(R.doctrines.bastion.startSp, undefined);
+
+  assert.equal(R.gearById.powercell.startSp, 1);
+  for (const gear of R.gear) {
+    assert.ok(!('firstTurnEnergy' in gear), gear.id + ' still has firstTurnEnergy');
+    assert.ok(!('nrg' in gear), gear.id + ' still has nrg');
   }
 });
 
@@ -267,7 +334,7 @@ test('removed class passives and legacy combat flags are gone', function () {
   }
   assert.deepEqual(
     Object.keys(freshCombat({ classId: 'ghost', enemies: ['nooblet'] }).combat.flags).sort(),
-    ['firstHitUsed', 'firstTurnEnergy']
+    ['firstHitUsed']
   );
 });
 
@@ -470,7 +537,7 @@ test('roster is the filtered Enemy Index with exact HP and no legacy IDs', funct
 
 test('gear and event data contain no removed card items or effects', function () {
   const allowedGearFields = new Set([
-    'id', 'name', 'rarity', 'desc', 'postCombatHeal', 'startBlock', 'firstTurnEnergy',
+    'id', 'name', 'rarity', 'desc', 'postCombatHeal', 'startBlock', 'startSp',
     'shopDiscount', 'creditMult', 'startStrength', 'startDexterity', 'startDamage',
     'startThorns', 'startRegen', 'beacon'
   ]);
@@ -508,10 +575,10 @@ test('gear and event data contain no removed card items or effects', function ()
   }
 });
 
-test('keyword info is trimmed to the non-card rules', function () {
+test('keyword info is trimmed to the non-card rules and describes SP and Burn', function () {
   const expectedKeys = [
     'block', 'burn', 'damage', 'debuff', 'defenseDown', 'dexterity', 'frail', 'heal', 'hp',
-    'nrg', 'regen', 'strength', 'thorns', 'toxin', 'vulnerable', 'weak'
+    'regen', 'sp', 'strength', 'thorns', 'toxin', 'vulnerable', 'weak'
   ].sort();
   assert.deepEqual(Object.keys(R.keywordInfo).sort(), expectedKeys);
   for (const key of Object.keys(R.keywordInfo)) {
@@ -521,6 +588,14 @@ test('keyword info is trimmed to the non-card rules', function () {
   for (const status of Object.keys(R.statusInfo)) {
     assert.ok(R.keywordInfo[status], 'status has no keyword entry: ' + status);
   }
+  assert.equal(R.keywordInfo.nrg, undefined, 'NRG keyword is gone');
+  assert.equal(R.keywordInfo.sp.label, 'SP');
+  assert.match(R.keywordInfo.sp.desc, /max 3/i);
+  assert.match(R.keywordInfo.sp.desc, /every second turn/i);
+  assert.match(R.keywordInfo.burn.desc, /1 damage/i);
+  assert.match(R.keywordInfo.burn.desc, /remaining turns/i);
+  assert.match(R.statusInfo.burn.desc, /1 damage/i);
+  assert.match(R.statusInfo.burn.desc, /remaining turns/i);
   for (const cardOnly of ['attack', 'exhaust', 'draw', 'unplayable', 'upgrade', 'card']) {
     assert.equal(R.keywordInfo[cardOnly], undefined, 'card keyword still present: ' + cardOnly);
   }
@@ -529,13 +604,13 @@ test('keyword info is trimmed to the non-card rules', function () {
 /* ------------------------------------------------------------------ */
 /* Run creation and map                                                */
 /* ------------------------------------------------------------------ */
-test('createRun builds cardless runs for every class, weapon and doctrine', function () {
+test('createRun builds no-deck runs for every class, weapon and doctrine', function () {
   for (const classId of R.classIds) {
     for (const weaponId of R.weaponIds) {
       for (const doctrineId of R.doctrineIds) {
         const run = E.createRun({ classId: classId, weaponId: weaponId, doctrineId: doctrineId, seed: 5, now: 0 });
         const label = classId + '/' + weaponId + '/' + doctrineId;
-        assert.equal(run.v, 2, label);
+        assert.equal(run.v, 3, label);
         assert.equal(run.classId, classId, label);
         assert.equal(run.weaponId, weaponId, label);
         assert.equal(run.doctrineId, doctrineId, label);
@@ -545,6 +620,7 @@ test('createRun builds cardless runs for every class, weapon and doctrine', func
         assert.equal(run.act, 0, label);
         assert.equal(run.credits, E.START_CREDITS, label);
         assert.deepEqual(run.gear, [], label);
+        assert.deepEqual(run.moves, [], label + ' moves start empty');
         assert.deepEqual(run.gearState, {}, label);
         assert.equal(run.combat, null, label);
         assert.equal(run.rewards, null, label);
@@ -659,7 +735,7 @@ test('run state stays JSON-serialisable after actions', function () {
 });
 
 /* ------------------------------------------------------------------ */
-/* Action timing, targets, NRG                                         */
+/* Action timing, targets, SP                                          */
 /* ------------------------------------------------------------------ */
 test('action timing table follows thresholds and rounding', function () {
   assert.deepEqual(E.actionOutcomeDamage(R.actions.ball, { bounced: false }), [1]);
@@ -668,6 +744,13 @@ test('action timing table follows thresholds and rounding', function () {
   assert.deepEqual(E.actionOutcomeDamage(R.actions.sword, { perfect: true }), [2]);
   assert.deepEqual(E.actionOutcomeDamage(R.actions.launcher, {}), [2]);
   assert.deepEqual(E.actionOutcomeDamage(R.actions.defense_down, {}), []);
+  assert.deepEqual(E.actionOutcomeDamage(R.actions.linebounce, {}), [2], 'linebounce primary representation');
+  assert.deepEqual(E.actionOutcomeDamage(R.actions.power_stab, { perfect: true }), [3]);
+  assert.deepEqual(E.actionOutcomeDamage(R.actions.power_stab, { perfect: false }), [2]);
+  assert.deepEqual(E.actionOutcomeDamage(R.actions.power_stab, {}), [2]);
+  assert.deepEqual(E.actionOutcomeDamage(R.actions.rocket_boots, { perfect: true }), [1]);
+  assert.deepEqual(E.actionOutcomeDamage(R.actions.rocket_boots, { perfect: false }), [0]);
+  assert.deepEqual(E.actionOutcomeDamage(R.actions.rocket_boots, {}), [0]);
   const otherCases = [
     [-50, 0], [0, 0], [24, 0], [24.4, 0], [24.5, 1], [25, 1],
     [49.9, 1], [74, 1], [74.9, 2], [75, 2], [99, 2], [99.9, 3],
@@ -682,32 +765,59 @@ test('action timing table follows thresholds and rounding', function () {
   }
 });
 
-test('actions cost 1 NRG and reject invalid use without side effects', function () {
-  assert.equal(E.START_NRG, 3);
+test('actions spend their SP cost and reject invalid use without side effects', function () {
+  assert.equal(E.MAX_SP, 3);
+  assert.equal(E.START_NRG, undefined);
   for (const actionId of Object.keys(R.actions)) {
     const action = R.actions[actionId];
     const classId = action.classes ? action.classes[0] : 'vanguard';
     const run = freshCombat({ classId: classId, enemies: ['nooblet'] });
+    run.moves = R.moveCardIds.slice();
     const e = setEnemyTough(run, 0, 50);
-    quietCombat(run);
-    run.combat.player.nrg = 1;
-    assert.equal(E.canUseAction(run, actionId).ok, true, actionId + ' should be usable by ' + classId + ' with 1 NRG');
+    quietCombat(run, { sp: action.spCost });
+    assert.equal(
+      E.canUseAction(run, actionId).ok, true,
+      actionId + ' should be usable by ' + classId + ' with exactly its spCost'
+    );
     const outcome = { bounced: false, perfect: false, percent: 100 };
     const res = E.useAction(run, actionId, e.uid, outcome);
     assert.ok(res.ok, actionId + ' failed: ' + JSON.stringify(res));
-    assert.equal(run.combat.player.nrg, 0, actionId + ' should cost 1 NRG');
-    const can = E.canUseAction(run, actionId);
-    assert.equal(can.ok, false);
-    assert.equal(can.error, 'Not enough NRG.');
-    const snapshot = JSON.stringify(run);
-    const rejected = E.useAction(run, actionId, e.uid, { bounced: true, perfect: true, percent: 100 });
-    assert.equal(rejected.ok, false);
-    assert.equal(rejected.error, 'Not enough NRG.');
-    assert.equal(JSON.stringify(run), snapshot, actionId + ' rejected use had side effects');
+    assert.equal(run.combat.player.sp, 0, actionId + ' should spend its full spCost');
+    assert.equal(run.combat.movesThisTurn, 1, actionId + ' should consume one move');
+    assert.equal(run.stats.actionsUsed, 1, actionId + ' actionsUsed');
+    if (action.spCost > 0) {
+      const can = E.canUseAction(run, actionId);
+      assert.equal(can.ok, false, actionId + ' should be unaffordable at 0 SP');
+      assert.equal(can.error, 'Not enough SP.');
+      const snapshot = JSON.stringify(run);
+      const rejected = E.useAction(run, actionId, e.uid, { bounced: true, perfect: true, percent: 100 });
+      assert.equal(rejected.ok, false);
+      assert.equal(rejected.error, 'Not enough SP.');
+      assert.equal(JSON.stringify(run), snapshot, actionId + ' rejected use had side effects');
+    } else {
+      assert.equal(
+        E.canUseAction(run, actionId).ok, true,
+        actionId + ' is free, so SP cannot block a second move'
+      );
+    }
   }
 
+  /* A third move is rejected even when SP is plentiful. */
   const run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
-  quietCombat(run);
+  const e = setEnemyTough(run, 0, 50);
+  quietCombat(run, { sp: 3 });
+  assert.ok(E.useAction(run, 'sword', e.uid, { perfect: false }).ok);
+  assert.ok(E.useAction(run, 'sword', e.uid, { perfect: false }).ok);
+  assert.equal(run.combat.movesThisTurn, 2);
+  const can = E.canUseAction(run, 'ball');
+  assert.equal(can.ok, false);
+  assert.equal(can.error, 'You already used both moves this turn.');
+  const snapshot = JSON.stringify(run);
+  const rejected = E.useAction(run, 'ball', e.uid, { bounced: false });
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.error, 'You already used both moves this turn.');
+  assert.equal(JSON.stringify(run), snapshot, 'third-move rejection had side effects');
+
   const unknown = E.canUseAction(run, 'not-an-action');
   assert.equal(unknown.ok, false);
   assert.equal(unknown.error, 'Unknown action.');
@@ -726,12 +836,13 @@ test('actions require a live target and hit the chosen enemy', function () {
   const e1 = setEnemyTough(run, 1, 50);
   const e2 = setEnemyTough(run, 2, 50);
   quietCombat(run);
-  const nrgBefore = run.combat.player.nrg;
+  const spBefore = run.combat.player.sp;
 
   let res = E.useAction(run, 'sword', null, { perfect: true });
   assert.equal(res.ok, false);
   assert.equal(res.error, 'Choose a target.');
-  assert.equal(run.combat.player.nrg, nrgBefore);
+  assert.equal(run.combat.player.sp, spBefore);
+  assert.equal(run.combat.movesThisTurn, 0);
   assert.equal(run.stats.actionsUsed, 0);
   assert.equal(e0.hp, 50);
   assert.equal(e1.hp, 50);
@@ -740,20 +851,23 @@ test('actions require a live target and hit the chosen enemy', function () {
   res = E.useAction(run, 'sword', 'e999', { perfect: true });
   assert.equal(res.ok, false);
   assert.equal(res.error, 'Choose a target.');
-  assert.equal(run.combat.player.nrg, nrgBefore);
+  assert.equal(run.combat.player.sp, spBefore);
+  assert.equal(run.combat.movesThisTurn, 0);
 
   e0.alive = false;
   res = E.useAction(run, 'sword', e0.uid, { perfect: true });
   assert.equal(res.ok, false);
   assert.equal(res.error, 'Choose a target.');
-  assert.equal(run.combat.player.nrg, nrgBefore);
+  assert.equal(run.combat.player.sp, spBefore);
+  assert.equal(run.combat.movesThisTurn, 0);
   assert.equal(e2.hp, 50);
 
   res = E.useAction(run, 'sword', e2.uid, { perfect: true });
   assert.ok(res.ok);
   assert.equal(e2.hp, 48);
   assert.equal(e1.hp, 50);
-  assert.equal(run.combat.player.nrg, nrgBefore - 1);
+  assert.equal(run.combat.player.sp, spBefore, 'Sword is free');
+  assert.equal(run.combat.movesThisTurn, 1);
 
   const solo = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
   const lone = setEnemyTough(solo, 0, 50);
@@ -767,62 +881,108 @@ test('actions require a live target and hit the chosen enemy', function () {
   assert.equal(noTargets.error, 'There are no targets.');
 });
 
-test('NRG refills to 3 each turn and first-turn energy expires', function () {
+test('SP carries over, regenerates on turns 3/5/7 and moves reset every turn', function () {
   const run = freshCombat({ classId: 'vanguard', weaponId: 'knife', doctrineId: 'phantom', enemies: ['helmet_noob'] });
   const e = run.combat.enemies[0];
   e.pattern = ['b'];
   e.moveIndex = 0;
-  quietCombat(run);
-  assert.equal(run.combat.player.nrg, 5, 'knife and phantom each add first-turn NRG');
-  assert.equal(run.combat.flags.firstTurnEnergy, 2);
-  run.combat.player.nrg = 1;
-  assert.ok(E.useAction(run, 'ball', e.uid, { bounced: false }).ok);
-  assert.equal(run.combat.player.nrg, 0);
-  assert.equal(run.combat.actionsThisTurn, 1);
-  assert.equal(E.canUseAction(run, 'ball').ok, false);
+  quietCombat(run, { sp: 1 });
+  assert.equal(run.combat.turn, 1);
+  assert.equal(run.combat.player.sp, 1);
+  assert.equal(run.combat.movesThisTurn, 0);
 
+  /* Two free Sword moves fill the turn; the third move is rejected. SP is not
+   * reset per turn and free actions leave it alone. */
+  assert.ok(E.useAction(run, 'sword', e.uid, { perfect: false }).ok);
+  assert.ok(E.useAction(run, 'sword', e.uid, { perfect: false }).ok);
+  assert.equal(run.combat.movesThisTurn, 2);
+  assert.equal(run.combat.player.sp, 1, 'SP is untouched by free actions');
+  assert.equal(E.canUseAction(run, 'ball').ok, false);
+  assert.equal(E.canUseAction(run, 'ball').error, 'You already used both moves this turn.');
+
+  /* Turn 2: no regeneration, SP carries over, moves reset. */
   E.endTurn(run);
+  assert.equal(run.combat.turn, 2);
+  assert.equal(run.combat.player.sp, 1, 'SP does not regenerate on turn 2');
+  assert.equal(run.combat.movesThisTurn, 0);
+  assert.ok(E.useAction(run, 'sword', e.uid, { perfect: false }).ok);
+  assert.ok(E.useAction(run, 'sword', e.uid, { perfect: false }).ok);
+  assert.equal(E.canUseAction(run, 'ball').ok, false);
+  run.combat.player.sp = 0;
+
+  /* Turn 3: +1 SP after the first pair of completed turns. */
+  E.endTurn(run);
+  assert.equal(run.combat.turn, 3);
+  assert.equal(run.combat.player.sp, 1, 'SP regenerates at the start of turn 3');
+  assert.equal(run.combat.movesThisTurn, 0);
+  run.combat.player.sp = 0;
+
+  /* Turn 4: no regeneration. */
+  E.endTurn(run);
+  assert.equal(run.combat.turn, 4);
+  assert.equal(run.combat.player.sp, 0, 'no regeneration on turn 4');
+  run.combat.player.sp = 2;
+
+  /* Turn 5: +1, capped at MAX_SP. */
+  E.endTurn(run);
+  assert.equal(run.combat.turn, 5);
+  assert.equal(run.combat.player.sp, 3);
+
+  /* Turn 6: no regeneration while capped. */
+  E.endTurn(run);
+  assert.equal(run.combat.turn, 6);
+  assert.equal(run.combat.player.sp, 3);
+  run.combat.player.sp = 1;
+
+  /* Turn 7: +1 again. */
+  E.endTurn(run);
+  assert.equal(run.combat.turn, 7);
+  assert.equal(run.combat.player.sp, 2);
+
+  /* Turn 8: no regeneration. */
+  E.endTurn(run);
+  assert.equal(run.combat.turn, 8);
+  assert.equal(run.combat.player.sp, 2);
+
+  /* Turn 9: +1 again. */
+  E.endTurn(run);
+  assert.equal(run.combat.turn, 9);
+  assert.equal(run.combat.player.sp, 3);
   assert.equal(run.phase, 'combat');
-  assert.equal(run.combat.player.nrg, 3, 'later turns refill to base NRG only');
-  assert.equal(run.combat.actionsThisTurn, 0);
-  assert.equal(run.combat.flags.firstTurnEnergy, 2, 'the flag stays in combat state but is no longer applied');
 });
 
-test('Ball deals 1 or 2 damage and tracks hits, NRG and stats', function () {
+test('Ball deals 1 or 2 damage and tracks hits, SP, moves and stats', function () {
   let run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
   let e = setEnemyTough(run, 0, 50);
   quietCombat(run);
-  run.combat.player.nrg = 3;
   let res = E.useAction(run, 'ball', e.uid, { bounced: false });
   assert.ok(res.ok);
   assert.equal(res.damage, 1);
   assert.equal(res.hits, 1);
   assert.equal(e.hp, 49);
-  assert.equal(run.combat.player.nrg, 2);
+  assert.equal(run.combat.player.sp, 3, 'Ball is free');
+  assert.equal(run.combat.movesThisTurn, 1);
   assert.equal(run.stats.actionsUsed, 1);
-  assert.equal(run.combat.actionsThisTurn, 1);
   assert.equal(run.stats.damageDealt, 1);
 
   run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
   e = setEnemyTough(run, 0, 50);
   quietCombat(run);
-  run.combat.player.nrg = 3;
   res = E.useAction(run, 'ball', e.uid, { bounced: true });
   assert.ok(res.ok);
   assert.equal(res.damage, 2);
   assert.equal(res.hits, 2);
   assert.equal(e.hp, 48);
-  assert.equal(run.combat.player.nrg, 2);
+  assert.equal(run.combat.player.sp, 3, 'a bounced Ball is still one free move');
+  assert.equal(run.combat.movesThisTurn, 1, 'both hits belong to one move');
   assert.equal(run.stats.actionsUsed, 1);
-  assert.equal(run.combat.actionsThisTurn, 1);
   assert.equal(run.stats.damageDealt, 2);
 });
 
-test('staged Ball first hit lands before the bounce follow-up', function () {
+test('staged Ball first hit lands before the bounce follow-up and bounce is free', function () {
   let run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
   let e = setEnemyTough(run, 0, 50);
   quietCombat(run);
-  run.combat.player.nrg = 3;
 
   const firstFx = [];
   let res = E.useBallFirstHit(run, e.uid, { bounced: true }, firstFx);
@@ -831,9 +991,9 @@ test('staged Ball first hit lands before the bounce follow-up', function () {
   assert.equal(res.hits, 1);
   assert.equal(res.canBounce, true);
   assert.equal(e.hp, 49);
-  assert.equal(run.combat.player.nrg, 2);
+  assert.equal(run.combat.player.sp, 3);
   assert.equal(run.stats.actionsUsed, 1);
-  assert.equal(run.combat.actionsThisTurn, 1);
+  assert.equal(run.combat.movesThisTurn, 1, 'the first hit consumes the Ball move');
   assert.equal(run.stats.damageDealt, 1);
   assert.equal(firstFx.length, 1);
   assert.equal(firstFx[0].hpAfter, 49);
@@ -844,43 +1004,45 @@ test('staged Ball first hit lands before the bounce follow-up', function () {
   assert.equal(res.damage, 1);
   assert.equal(res.hits, 1);
   assert.equal(e.hp, 48);
-  assert.equal(run.combat.player.nrg, 2, 'the bounce follow-up does not cost extra NRG');
+  assert.equal(run.combat.player.sp, 3, 'the bounce follow-up does not cost SP');
+  assert.equal(run.combat.movesThisTurn, 1, 'the bounce follow-up does not consume another move');
   assert.equal(run.stats.actionsUsed, 1, 'both hits belong to the same action');
   assert.equal(run.stats.damageDealt, 2);
   assert.equal(bounceFx.length, 1);
   assert.equal(bounceFx[0].hpAfter, 48);
+  assert.equal(E.canUseAction(run, 'sword').ok, true, 'the second move is still available');
 
   run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
   e = setEnemyTough(run, 0, 50);
   quietCombat(run);
-  run.combat.player.nrg = 3;
   res = E.useBallFirstHit(run, e.uid, { bounced: false });
   assert.ok(res.ok);
   assert.equal(res.canBounce, false, 'no click means no bounce follow-up');
   assert.equal(e.hp, 49);
-  assert.equal(run.combat.player.nrg, 2);
+  assert.equal(run.combat.player.sp, 3);
+  assert.equal(run.combat.movesThisTurn, 1);
 });
 
 test('staged Ball bounce respects Predator and rejects dead targets', function () {
   let run = freshCombat({ classId: 'ghost', enemies: ['helmet_noob'] });
   let e = setEnemyTough(run, 0, 50);
   quietCombat(run, { firstHitUsed: false });
-  run.combat.player.nrg = 3;
   let res = E.useBallFirstHit(run, e.uid, { bounced: true });
   assert.ok(res.ok);
   assert.equal(res.damage, 3, 'the first hit still gets Ghost Predator');
   assert.equal(res.canBounce, true);
   assert.equal(e.hp, 47);
   assert.equal(run.combat.flags.firstHitUsed, true);
+  assert.equal(run.combat.movesThisTurn, 1);
   res = E.useBallBounce(run, e.uid);
   assert.ok(res.ok);
   assert.equal(res.damage, 1, 'the bounce hit does not repeat the first-hit bonus');
   assert.equal(e.hp, 46);
+  assert.equal(run.combat.movesThisTurn, 1);
 
   run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
   e = setEnemyTough(run, 0, 1);
   quietCombat(run);
-  run.combat.player.nrg = 3;
   res = E.useBallFirstHit(run, e.uid, { bounced: true });
   assert.ok(res.ok);
   assert.equal(res.damage, 1);
@@ -890,41 +1052,42 @@ test('staged Ball bounce respects Predator and rejects dead targets', function (
   assert.equal(E.useBallBounce(run, e.uid).ok, false);
 });
 
-test('Sword deals 1 or 2 damage by timing', function () {
+test('Sword deals 1 or 2 damage by timing and is free', function () {
   let run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
   let e = setEnemyTough(run, 0, 50);
   quietCombat(run);
-  run.combat.player.nrg = 3;
   let res = E.useAction(run, 'sword', e.uid, { perfect: false });
   assert.ok(res.ok);
   assert.equal(res.damage, 1);
   assert.equal(res.hits, 1);
   assert.equal(e.hp, 49);
+  assert.equal(run.combat.player.sp, 3);
+  assert.equal(run.combat.movesThisTurn, 1);
 
   run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
   e = setEnemyTough(run, 0, 50);
   quietCombat(run);
-  run.combat.player.nrg = 3;
   res = E.useAction(run, 'sword', e.uid, { perfect: true });
   assert.ok(res.ok);
   assert.equal(res.damage, 2);
   assert.equal(res.hits, 1);
   assert.equal(e.hp, 48);
+  assert.equal(run.combat.player.sp, 3);
 });
 
-test('Dynamite deals 0, 1, 2 or 3 damage by charge', function () {
+test('Dynamite deals 0, 1, 2 or 3 damage by charge and costs 2 SP', function () {
   const cases = [[0, 0], [25, 1], [75, 2], [100, 3]];
   for (const [percent, expected] of cases) {
     const run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
     const e = setEnemyTough(run, 0, 50);
-    quietCombat(run);
-    run.combat.player.nrg = 10;
+    quietCombat(run, { sp: 2 });
     const res = E.useAction(run, 'other', e.uid, { percent: percent });
     assert.ok(res.ok, 'Dynamite ' + percent + '% failed');
     assert.equal(res.damage, expected, 'Dynamite ' + percent + '% damage');
     assert.equal(res.hits, expected > 0 ? 1 : 0, 'Dynamite ' + percent + '% hits');
     assert.equal(e.hp, 50 - expected);
-    assert.equal(run.combat.player.nrg, 9);
+    assert.equal(run.combat.player.sp, 0, 'Dynamite costs 2 SP');
+    assert.equal(run.combat.movesThisTurn, 1);
     assert.equal(run.stats.actionsUsed, 1);
   }
 });
@@ -938,7 +1101,6 @@ test('Strength, Weak, Vulnerable and Block combine in action damage', function (
   p.statuses.weak = 1;
   e.statuses.vulnerable = 1;
   e.block = 1;
-  p.nrg = 3;
   const res = E.useAction(run, 'ball', e.uid, { bounced: true });
   /* Per hit: floor((1 + 2) * 0.75) = 2, then floor(2 * 1.5) = 3.
    * Enemy Block absorbs the first hit's 3, so HP loss is 2 + 3 = 5. */
@@ -956,7 +1118,7 @@ test('Ghost first-hit bonus applies once per combat to the first damaging hit', 
   e.pattern = ['b'];
   e.moveIndex = 0;
   quietCombat(run, { firstHitUsed: false });
-  assert.equal(run.combat.player.nrg, 5);
+  assert.equal(run.combat.player.sp, E.MAX_SP, 'the helper fills SP to the cap');
   assert.equal(run.combat.flags.firstHitUsed, false);
 
   let res = E.useAction(run, 'ball', e.uid, { bounced: true });
@@ -965,13 +1127,16 @@ test('Ghost first-hit bonus applies once per combat to the first damaging hit', 
   assert.equal(res.hits, 2);
   assert.equal(e.hp, 46);
   assert.equal(run.combat.flags.firstHitUsed, true);
+  assert.equal(run.combat.movesThisTurn, 1);
 
   res = E.useAction(run, 'sword', e.uid, { perfect: true });
   assert.equal(res.damage, 2, 'later actions get no Predator bonus');
   assert.equal(e.hp, 44);
+  assert.equal(run.combat.movesThisTurn, 2);
 
   E.endTurn(run);
   assert.equal(run.phase, 'combat');
+  assert.equal(run.combat.movesThisTurn, 0, 'moves reset on the new turn');
   assert.equal(run.combat.flags.firstHitUsed, true, 'the bonus does not reset each turn');
   e.block = 0;
   res = E.useAction(run, 'sword', e.uid, { perfect: true });
@@ -990,12 +1155,15 @@ test('Ghost first-hit bonus skips zero-damage actions', function () {
   assert.equal(res.hits, 0);
   assert.equal(run.combat.flags.firstHitUsed, false, 'a zero-damage action does not consume the bonus');
   assert.equal(e.hp, 50);
+  assert.equal(run.combat.player.sp, 1, 'Dynamite spent 2 of the default 3 SP');
+  assert.equal(run.combat.movesThisTurn, 1);
 
   res = E.useAction(run, 'sword', e.uid, { perfect: true });
   assert.ok(res.ok);
   assert.equal(res.damage, 4, '2 base + 2 Predator');
   assert.equal(e.hp, 46);
   assert.equal(run.combat.flags.firstHitUsed, true);
+  assert.equal(run.combat.movesThisTurn, 2);
 });
 
 test('Vanguard starts with Defense and Cipher no longer starts enemies Vulnerable', function () {
@@ -1067,7 +1235,7 @@ test('Vanguard Defense floors at zero and leaves Burn and Toxin ticks alone', fu
   run.combat.player.statuses.burn = 2;
   run.combat.player.statuses.toxin = 2;
   E.endTurn(run);
-  assert.equal(run.combat.player.hp, 46, 'Burn and Toxin ignore Defense and Block');
+  assert.equal(run.combat.player.hp, 47, 'Burn now deals 1 and Toxin deals 2; both ignore Defense and Block');
   assert.equal(run.combat.player.statuses.burn, 1);
   assert.equal(run.combat.player.statuses.toxin, 1);
 });
@@ -1106,14 +1274,13 @@ test('Vanguard Defense combines with doctrine and gear Block', function () {
   assert.equal(fx[0].blockAfter, 5);
 });
 
-test('Cipher Defense Down marks every living enemy for 1 NRG', function () {
+test('Cipher Defense Down marks every living enemy for 1 SP', function () {
   const run = freshCombat({ classId: 'cipher', enemies: ['nooblet', 'sharp_nooblet', 'cultist_noob'] });
   const e0 = setEnemyTough(run, 0, 50);
   const e1 = setEnemyTough(run, 1, 50);
   const e2 = setEnemyTough(run, 2, 50);
   e2.alive = false;
   quietCombat(run);
-  run.combat.player.nrg = 3;
   const strategies = R.actionCategoriesFor('cipher').find(function (c) { return c.id === 'strategies'; });
   assert.equal(strategies.actionId, 'defense_down');
   assert.equal(R.actionCategoriesById.strategies.actionId, null, 'base Strategies stays empty');
@@ -1125,9 +1292,9 @@ test('Cipher Defense Down marks every living enemy for 1 NRG', function () {
   assert.ok(res.ok);
   assert.equal(res.damage, 0);
   assert.equal(res.hits, 0);
-  assert.equal(run.combat.player.nrg, 2, 'Defense Down costs 1 NRG');
+  assert.equal(run.combat.player.sp, 2, 'Defense Down costs 1 SP');
+  assert.equal(run.combat.movesThisTurn, 1);
   assert.equal(run.stats.actionsUsed, 1);
-  assert.equal(run.combat.actionsThisTurn, 1);
   for (const enemy of [e0, e1]) {
     assert.equal(enemy.statuses.defenseDown, 2);
     assert.equal(enemy.statuses.vulnerable, 0);
@@ -1141,22 +1308,26 @@ test('Cipher Defense Down adds +1 per hit after Vulnerable and before Block', fu
   const run = freshCombat({ classId: 'cipher', enemies: ['nooblet'] });
   const e = setEnemyTough(run, 0, 50);
   quietCombat(run);
-  run.combat.player.nrg = 10;
 
   assert.ok(E.useAction(run, 'defense_down', e.uid, {}).ok);
   assert.equal(e.statuses.defenseDown, 2);
+  assert.equal(run.combat.player.sp, 2);
+  resetTurn(run);
   let res = E.useAction(run, 'ball', e.uid, { bounced: true });
   assert.equal(res.damage, 4, 'two hits of (1 + 1)');
   assert.equal(res.hits, 2);
   assert.equal(e.hp, 46);
+  assert.equal(run.combat.player.sp, 2, 'Ball is free');
 
   e.statuses.defenseDown = 4;
+  resetTurn(run);
   res = E.useAction(run, 'sword', e.uid, { perfect: true });
   assert.equal(res.damage, 3, '4 stacks still add only +1 per hit');
   assert.equal(e.hp, 43);
 
   e.statuses.vulnerable = 1;
   e.statuses.defenseDown = 1;
+  resetTurn(run);
   res = E.useAction(run, 'ball', e.uid, { bounced: false });
   assert.equal(res.damage, 2, 'floor(1 * 1.5) = 1, then Defense Down adds +1');
   assert.equal(e.hp, 41);
@@ -1164,10 +1335,12 @@ test('Cipher Defense Down adds +1 per hit after Vulnerable and before Block', fu
   e.statuses.vulnerable = 0;
   e.statuses.defenseDown = 1;
   e.block = 2;
+  resetTurn(run);
   res = E.useAction(run, 'ball', e.uid, { bounced: false });
   assert.equal(res.damage, 0, 'Defense Down adds before Block, which absorbs all 2');
   assert.equal(e.hp, 41);
   assert.equal(e.block, 0);
+  assert.equal(run.combat.player.sp, 2, 'only Defense Down cost SP');
 });
 
 test('Cipher Defense Down decays at the end of each afflicted enemy turn', function () {
@@ -1180,8 +1353,8 @@ test('Cipher Defense Down decays at the end of each afflicted enemy turn', funct
   }
   quietCombat(run);
   run.combat.player.hp = 50;
-  run.combat.player.nrg = 3;
   assert.ok(E.useAction(run, 'defense_down', null, {}).ok);
+  assert.equal(run.combat.player.sp, 2, 'Defense Down costs 1 SP');
   assert.equal(e0.statuses.defenseDown, 2);
   assert.equal(e1.statuses.defenseDown, 2);
 
@@ -1201,7 +1374,6 @@ test('Wraith Launcher replaces Ball and splashes nearest living neighbors', func
   let e1 = setEnemyTough(run, 1, 50);
   let e2 = setEnemyTough(run, 2, 50);
   quietCombat(run);
-  run.combat.player.nrg = 3;
 
   const ball = E.canUseAction(run, 'ball');
   assert.equal(ball.ok, false);
@@ -1209,7 +1381,8 @@ test('Wraith Launcher replaces Ball and splashes nearest living neighbors', func
   const ballUse = E.useAction(run, 'ball', e1.uid, { bounced: true });
   assert.equal(ballUse.ok, false);
   assert.equal(ballUse.error, 'That action is not available to this class.');
-  assert.equal(run.combat.player.nrg, 3, 'the rejected Ball costs no NRG');
+  assert.equal(run.combat.player.sp, 3, 'the rejected Ball costs no SP');
+  assert.equal(run.combat.movesThisTurn, 0, 'the rejected Ball consumes no move');
 
   let res = E.useAction(run, 'launcher', e1.uid, {});
   assert.ok(res.ok);
@@ -1218,8 +1391,8 @@ test('Wraith Launcher replaces Ball and splashes nearest living neighbors', func
   assert.equal(e0.hp, 49);
   assert.equal(e1.hp, 48);
   assert.equal(e2.hp, 49);
-  assert.equal(run.combat.player.nrg, 2);
-  assert.equal(run.combat.actionsThisTurn, 1);
+  assert.equal(run.combat.player.sp, 2, 'Launcher is a 1 SP class ability, not free');
+  assert.equal(run.combat.movesThisTurn, 1);
   assert.equal(run.combat.player.block, 0, 'Wraith no longer gains Siphon Block');
 
   run = freshCombat({ classId: 'wraith', enemies: enemies });
@@ -1340,31 +1513,52 @@ test('Wraith Launcher splash uses Defense Down and per-target Block', function (
 /* ------------------------------------------------------------------ */
 /* Loadout and gear passives                                           */
 /* ------------------------------------------------------------------ */
-test('weapon and doctrine bonuses apply at combat start', function () {
+test('weapon and doctrine bonuses apply at combat start, including SP', function () {
   let run = freshCombat({ classId: 'ghost', weaponId: 'rifle', doctrineId: 'breach', enemies: ['nooblet'] });
   assert.equal(run.combat.player.statuses.strength, 2);
   assert.equal(run.maxHp, 72);
+  assert.equal(run.combat.player.sp, 0, 'rifle and Assault Doctrine grant no starting SP');
+  assert.equal(run.combat.player.maxSp, E.MAX_SP);
   assert.ok(!('firstTurnDraw' in run.combat.flags));
 
   run = freshCombat({ classId: 'ghost', weaponId: 'knife', doctrineId: 'phantom', enemies: ['nooblet'] });
-  assert.equal(run.combat.flags.firstTurnEnergy, 2);
-  assert.equal(run.combat.player.nrg, 5);
+  assert.equal(run.combat.player.sp, 2, 'knife 1 + Phantom Doctrine 1');
 
   run = freshCombat({ classId: 'ghost', weaponId: 'breacher', doctrineId: 'phantom', enemies: ['nooblet'] });
   assert.equal(run.maxHp, 80);
-  assert.equal(run.combat.flags.firstTurnEnergy, 1);
-  assert.equal(run.combat.player.nrg, 4);
+  assert.equal(run.combat.player.sp, 1, 'Phantom Doctrine only');
 
   run = freshCombat({ classId: 'ghost', weaponId: 'breacher', doctrineId: 'bastion', enemies: ['nooblet'] });
   assert.equal(run.maxHp, 80);
   assert.equal(run.combat.player.block, 4);
-  assert.equal(run.combat.player.nrg, 3);
-  assert.equal(run.combat.flags.firstTurnEnergy, 0);
+  assert.equal(run.combat.player.sp, 0);
 
   run = freshCombat({ classId: 'vanguard', weaponId: 'knife', doctrineId: 'phantom', enemies: ['nooblet'] });
   assert.equal(run.combat.player.block, 0, 'Vanguard no longer starts with class Block');
   assert.equal(run.combat.player.defense, 1);
-  assert.equal(run.combat.player.nrg, 5);
+  assert.equal(run.combat.player.sp, 2);
+
+  /* The default knife + bastion loadout in the game starts at 1 SP. */
+  run = freshCombat({ classId: 'ghost', weaponId: 'knife', doctrineId: 'bastion', enemies: ['nooblet'] });
+  assert.equal(run.combat.player.sp, 1);
+});
+
+test('E.startingSp sums weapon, doctrine and gear startSp and caps at 3', function () {
+  assert.equal(E.startingSp({ weaponId: 'rifle', doctrineId: 'breach', gear: [] }), 0);
+  assert.equal(E.startingSp({ weaponId: 'knife', doctrineId: 'bastion', gear: [] }), 1);
+  assert.equal(E.startingSp({ weaponId: 'knife', doctrineId: 'phantom', gear: [] }), 2);
+  assert.equal(E.startingSp({ weaponId: 'knife', doctrineId: 'phantom', gear: ['powercell'] }), 3);
+  assert.equal(E.startingSp({ weaponId: 'knife', doctrineId: 'phantom', gear: ['powercell', 'powercell'] }), 3, 'capped at MAX_SP');
+  assert.equal(E.startingSp({ weaponId: 'rifle', doctrineId: 'breach', gear: ['powercell'] }), 1);
+  assert.equal(E.startingSp({ weaponId: 'knife', doctrineId: 'breach', gear: [] }), 1);
+  assert.equal(E.startingSp({ weaponId: 'rifle', doctrineId: 'phantom', gear: [] }), 1);
+  assert.equal(E.startingSp({ weaponId: 'breacher', doctrineId: 'phantom', gear: ['powercell'] }), 2);
+  assert.equal(E.startingSp(null), 0);
+
+  const noSp = freshCombat({ classId: 'ghost', weaponId: 'rifle', doctrineId: 'breach', gear: ['powercell'], enemies: ['nooblet'] });
+  assert.equal(noSp.combat.player.sp, 1, 'Power Cell adds 1 to a kit with no other startSp');
+  const maxed = freshCombat({ classId: 'ghost', weaponId: 'knife', doctrineId: 'phantom', gear: ['powercell'], enemies: ['nooblet'] });
+  assert.equal(maxed.combat.player.sp, 3, 'start SP is capped at MAX_SP');
 });
 
 test('gear start hooks apply and stack with loadout bonuses', function () {
@@ -1382,8 +1576,9 @@ test('gear start hooks apply and stack with loadout bonuses', function () {
   assert.equal(p.statuses.dexterity, 1);
   assert.equal(p.statuses.thorns, 2);
   assert.equal(p.statuses.regen, 1);
-  assert.equal(p.nrg, 4, '3 base + 1 Power Cell');
-  assert.equal(run.combat.flags.firstTurnEnergy, 1);
+  assert.equal(p.sp, 1, 'Power Cell grants 1 starting SP');
+  assert.equal(p.maxSp, E.MAX_SP);
+  assert.ok(!('firstTurnEnergy' in run.combat.flags));
   assert.equal(p.statuses.vulnerable, 0);
   assert.equal(p.statuses.weak, 0);
   assert.equal(p.statuses.frail, 0);
@@ -1587,8 +1782,8 @@ test('Vulnerable, Weak and Frail decay at the end of the owner turn', function (
   assert.equal(e.statuses.frail, 0);
 });
 
-test('Burn and Toxin tick at the right time and ignore Block', function () {
-  /* Player Burn at end of player turn, despite Block. */
+test('Burn is 1 damage per remaining turn, Toxin is stack damage; both ignore Block', function () {
+  /* Player Burn at end of player turn: a large value still deals only 1. */
   let run = freshCombat({ classId: 'vanguard', enemies: ['helmet_noob'] });
   let e = run.combat.enemies[0];
   e.pattern = ['b'];
@@ -1596,12 +1791,13 @@ test('Burn and Toxin tick at the right time and ignore Block', function () {
   quietCombat(run);
   run.combat.player.hp = 50;
   run.combat.player.block = 5;
-  run.combat.player.statuses.burn = 2;
+  run.combat.player.statuses.burn = 5;
   E.endTurn(run);
-  assert.equal(run.combat.player.hp, 48);
-  assert.equal(run.combat.player.statuses.burn, 1);
+  assert.equal(run.combat.player.hp, 49, 'Burn 5 deals only 1 this turn');
+  assert.equal(run.combat.player.statuses.burn, 4, 'Burn value is remaining turns');
+  assert.equal(run.combat.player.block, 0, 'player Block resets at the start of the next turn');
 
-  /* Player Toxin at the start of the player turn. */
+  /* Player Toxin at the start of the player turn deals its stack value. */
   run = freshCombat({ classId: 'vanguard', enemies: ['helmet_noob'] });
   e = run.combat.enemies[0];
   e.pattern = ['b'];
@@ -1624,7 +1820,8 @@ test('Burn and Toxin tick at the right time and ignore Block', function () {
   assert.equal(e.hp, 48);
   assert.equal(e.statuses.toxin, 1);
 
-  /* Enemy Burn at the end of the enemy turn, despite its Feint Block. */
+  /* Enemy Burn at the end of the enemy turn, despite its Feint Block. It deals
+   * 1 damage for each remaining turn, then expires. */
   run = freshCombat({ classId: 'vanguard', enemies: ['fella'] });
   e = setEnemyTough(run, 0, 50);
   e.pattern = ['b'];
@@ -1632,9 +1829,36 @@ test('Burn and Toxin tick at the right time and ignore Block', function () {
   quietCombat(run);
   e.statuses.burn = 2;
   E.endTurn(run);
-  assert.equal(e.hp, 48);
+  assert.equal(e.hp, 49, 'Burn deals 1, not its remaining-turn value');
   assert.equal(e.statuses.burn, 1);
-  assert.equal(e.block, 5);
+  assert.equal(e.block, 5, 'Burn ignores the Feint Block');
+  E.endTurn(run);
+  assert.equal(e.hp, 48);
+  assert.equal(e.statuses.burn, 0);
+  E.endTurn(run);
+  assert.equal(e.hp, 48, 'no Burn damage after its turns expire');
+});
+
+test('Temple Guardian Beam applies 2 turns of Burn that deal 1 each', function () {
+  const run = freshCombat({ classId: 'ghost', enemies: ['temple_guardian'] });
+  const e = run.combat.enemies[0];
+  e.pattern = ['a'];
+  e.moveIndex = 0;
+  quietCombat(run);
+  run.combat.player.hp = 50;
+  E.endTurn(run);
+  assert.equal(run.combat.player.hp, 38, 'Beam deals its exact base 12');
+  assert.equal(run.combat.player.statuses.burn, 2, 'Beam applies Burn with 2 remaining turns');
+  e.pattern = ['b']; /* Focus: Block and Strength only, so burn ticks are isolated. */
+  e.moveIndex = 0;
+  E.endTurn(run);
+  assert.equal(run.combat.player.hp, 37, 'first Burn tick deals 1');
+  assert.equal(run.combat.player.statuses.burn, 1);
+  E.endTurn(run);
+  assert.equal(run.combat.player.hp, 36, 'second Burn tick deals 1');
+  assert.equal(run.combat.player.statuses.burn, 0);
+  E.endTurn(run);
+  assert.equal(run.combat.player.hp, 36, 'no Burn damage after the 2 turns expire');
 });
 
 test('Regen heals at the end of turn and decays', function () {
@@ -1790,6 +2014,7 @@ test('boss phase two triggers below the HP threshold', function () {
   assert.equal(e.phase2, false, 'above the threshold');
 
   e.hp = 20;
+  resetTurn(run, { sp: 3 });
   const res = E.useAction(run, 'other', e.uid, { percent: 100 });
   assert.ok(res.ok);
   assert.equal(e.hp, 17, 'floor(50 * 0.4) = 20 is the threshold');
@@ -1815,7 +2040,7 @@ test('boss phase two triggers below the HP threshold', function () {
 /* ------------------------------------------------------------------ */
 /* Victories, rewards and completion                                   */
 /* ------------------------------------------------------------------ */
-test('normal victory grants CRED, INTEL and no card choices', function () {
+test('normal victory grants CRED, INTEL and no move card or gear', function () {
   const run = freshCombat({ classId: 'ghost', enemies: ['nooblet'] });
   const e = setEnemyTough(run, 0, 1);
   quietCombat(run);
@@ -1824,9 +2049,10 @@ test('normal victory grants CRED, INTEL and no card choices', function () {
   assert.ok(res.ok);
   assert.equal(run.phase, 'reward');
   const rew = run.rewards;
-  assert.deepEqual(Object.keys(rew).sort(), ['credits', 'gears', 'intel', 'kind', 'turns']);
+  assert.deepEqual(Object.keys(rew).sort(), ['credits', 'gears', 'intel', 'kind', 'moveId', 'turns']);
   assert.ok(!('cards' in rew));
   assert.equal(rew.cards, undefined);
+  assert.equal(rew.moveId, null, 'normal combats never drop a move card');
   assert.equal(rew.kind, 'combat');
   assert.ok(rew.credits >= 18 && rew.credits <= 26);
   assert.equal(rew.intel, 1);
@@ -1852,12 +2078,13 @@ test('normal victory grants CRED, INTEL and no card choices', function () {
   assert.equal(run.rewards, null);
   assert.equal(run.stats.roomsCleared, 1);
   assert.equal(run.gear.length, 0);
+  assert.deepEqual(run.moves, [], 'claiming a normal reward does not unlock a move card');
 });
 
-test('elite and boss victories offer gear choices and higher intel', function () {
+test('elite and boss victories offer gear choices and higher intel; only elites drop a move card', function () {
   const cases = [
-    { kind: 'elite', enemy: 'blue_noob', intel: 2, gearCount: 2, min: 40, max: 50 },
-    { kind: 'boss', enemy: 'robur', intel: 5, gearCount: 3, min: 70, max: 85 }
+    { kind: 'elite', enemy: 'blue_noob', intel: 2, gearCount: 2, min: 40, max: 50, move: true },
+    { kind: 'boss', enemy: 'robur', intel: 5, gearCount: 3, min: 70, max: 85, move: false }
   ];
   for (const spec of cases) {
     const run = freshCombat({ kind: spec.kind, classId: 'ghost', enemies: [spec.enemy] });
@@ -1878,16 +2105,73 @@ test('elite and boss victories offer gear choices and higher intel', function ()
     assert.ok(run.rewards.credits >= spec.min && run.rewards.credits <= spec.max);
     assert.ok(!('cards' in run.rewards));
     assert.equal(run.rewards.cards, undefined);
+    assert.ok('moveId' in run.rewards, 'reward objects always carry moveId');
+    if (spec.move) {
+      assert.ok(R.moveCardIds.includes(run.rewards.moveId), 'elite drops an unowned move card');
+      assert.ok(!run.moves.includes(run.rewards.moveId));
+      assert.equal(R.actions[run.rewards.moveId].moveCard, true);
+      assert.ok(!run.rewards.gears.includes(run.rewards.moveId), 'a move card is not a gear choice');
+    } else {
+      assert.equal(run.rewards.moveId, null, spec.kind + ' never drops a move card');
+    }
   }
 });
 
-test('claiming elite rewards adds the chosen gear and advances the map', function () {
+test('elite move drops come from unowned class-legal cards and are seeded', function () {
+  function eliteReward(classId, ownedMoves, seed) {
+    const run = E.createRun({
+      classId: classId, weaponId: 'knife', doctrineId: 'phantom',
+      seed: seed == null ? 1234 : seed, now: 0
+    });
+    run.moves = ownedMoves.slice();
+    run.node = { type: 'elite' };
+    E.startCombat(run, 'elite', ['blue_noob']);
+    const e = setEnemyTough(run, 0, 1);
+    quietCombat(run);
+    assert.ok(E.useAction(run, 'sword', e.uid, { perfect: true }).ok);
+    assert.equal(run.phase, 'reward');
+    return run;
+  }
+
+  for (const classId of R.classIds) {
+    const classLegal = R.moveCardIds.filter(function (id) {
+      return R.actions[id].classes == null || R.actions[id].classes.includes(classId);
+    });
+    for (let mask = 0; mask < (1 << classLegal.length); mask++) {
+      const owned = classLegal.filter(function (id, i) { return (mask & (1 << i)) !== 0; });
+      const run = eliteReward(classId, owned);
+      const unownedLegal = classLegal.filter(function (id) { return !owned.includes(id); });
+      if (unownedLegal.length) {
+        assert.ok(unownedLegal.includes(run.rewards.moveId),
+          classId + ' owned ' + JSON.stringify(owned) + ' got ' + run.rewards.moveId);
+      } else {
+        assert.equal(run.rewards.moveId, null, classId + ' has no unowned legal move cards');
+      }
+    }
+  }
+
+  /* The pick is driven by the run RNG, so identical states and seeds agree. */
+  const a = eliteReward('ghost', []);
+  const b = eliteReward('ghost', []);
+  assert.equal(a.rewards.moveId, b.rewards.moveId);
+  assert.equal(a.rngState, b.rngState);
+  const seen = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    seen.add(eliteReward('ghost', [], seed).rewards.moveId);
+  }
+  assert.ok(seen.size > 1, 'seeded RNG does not always pick the same move card');
+});
+
+test('claiming elite rewards adds the chosen gear and the dropped move card, then advances the map', function () {
   const run = freshCombat({ kind: 'elite', classId: 'ghost', enemies: ['blue_noob'] });
   const e = setEnemyTough(run, 0, 1);
   quietCombat(run);
   E.useAction(run, 'ball', e.uid, { bounced: false });
   const offered = run.rewards.gears.slice();
   const chosen = offered[0];
+  const droppedMove = run.rewards.moveId;
+  assert.ok(droppedMove, 'the elite dropped a move card');
+  assert.deepEqual(run.moves, []);
   const stageBefore = run.map.stageIndex;
 
   const bad = E.claimRewards(run, { gearId: 'visor' });
@@ -1895,12 +2179,14 @@ test('claiming elite rewards adds the chosen gear and advances the map', functio
   assert.equal(run.phase, 'reward');
   assert.equal(run.map.stageIndex, stageBefore);
   assert.deepEqual(run.rewards.gears, offered);
+  assert.deepEqual(run.moves, [], 'a rejected claim unlocks nothing');
   assert.equal(run.stats.roomsCleared, 0);
 
   const res = E.claimRewards(run, { gearId: chosen });
   assert.ok(res.ok);
   assert.ok(run.gear.includes(chosen));
   assert.equal(run.gear.filter(function (id) { return id === chosen; }).length, 1);
+  assert.deepEqual(run.moves, [droppedMove], 'the elite move drop is added to run.moves');
   assert.equal(run.phase, 'map');
   assert.equal(run.map.stageIndex, stageBefore + 1);
   assert.equal(run.rewards, null);
@@ -1919,7 +2205,7 @@ test('a boss clear leads to act clear, healing and +5 INTEL', function () {
   run.hp = 40;
   run.node = { type: 'boss' };
   run.phase = 'reward';
-  run.rewards = { kind: 'boss', credits: 0, intel: 0, gears: [], turns: 1 };
+  run.rewards = { kind: 'boss', credits: 0, intel: 0, gears: [], moveId: null, turns: 1 };
   const res = E.claimRewards(run, {});
   assert.ok(res.ok);
   assert.equal(run.phase, 'actClear');
@@ -1945,7 +2231,7 @@ test('defeating the Act III boss wins the run and completes meta once', function
   run.act = 2;
   run.phase = 'reward';
   run.node = { type: 'boss' };
-  run.rewards = { kind: 'boss', credits: 0, intel: 0, gears: [], turns: 1 };
+  run.rewards = { kind: 'boss', credits: 0, intel: 0, gears: [], moveId: null, turns: 1 };
   run.stats.actsCleared = 2;
   run.stats.actionsUsed = 7;
   run.intelEarned = 9;
@@ -2402,6 +2688,312 @@ test('blocked enemy hits emit FX with the absorbed Block amount', function () {
 });
 
 /* ------------------------------------------------------------------ */
+/* Move cards and new actions                                          */
+/* ------------------------------------------------------------------ */
+test('move cards require an elite unlock and respect category and class rules', function () {
+  const vanguard = freshCombat({ classId: 'vanguard', enemies: ['nooblet', 'sharp_nooblet'] });
+  const e0 = setEnemyTough(vanguard, 0, 50);
+  setEnemyTough(vanguard, 1, 50);
+  quietCombat(vanguard);
+  assert.deepEqual(vanguard.moves, []);
+  for (const moveId of R.moveCardIds) {
+    const can = E.canUseAction(vanguard, moveId);
+    assert.equal(can.ok, false, moveId + ' should be locked');
+    assert.equal(can.error, 'That move card has not been unlocked.');
+    const snapshot = JSON.stringify(vanguard);
+    const res = E.useAction(vanguard, moveId, e0.uid, {});
+    assert.equal(res.ok, false, moveId + ' useAction should be locked');
+    assert.equal(res.error, 'That move card has not been unlocked.');
+    assert.equal(JSON.stringify(vanguard), snapshot, moveId + ' locked rejection had side effects');
+  }
+  assert.equal(E.canUseAction(vanguard, 'sword').ok, true, 'base actions are always available');
+  assert.equal(E.canUseAction(vanguard, 'ball').ok, true);
+  assert.equal(E.canUseAction(vanguard, 'other').ok, true, 'base Other remains available with 3 SP');
+
+  /* Unlocking does not bypass class restrictions. */
+  for (const classId of R.classIds) {
+    for (const moveId of R.moveCardIds) {
+      const action = R.actions[moveId];
+      const allowed = !action.classes || action.classes.includes(classId);
+      const run = freshCombat({ classId: classId, enemies: ['nooblet'] });
+      run.moves = [moveId];
+      quietCombat(run);
+      const can = E.canUseAction(run, moveId);
+      assert.equal(can.ok, allowed, classId + ' with owned ' + moveId);
+      assert.equal(run.moves.length, 1);
+      if (!allowed) {
+        assert.equal(can.error, 'That action is not available to this class.');
+        const snapshot = JSON.stringify(run);
+        const res = E.useAction(run, moveId, run.combat.enemies[0].uid, {});
+        assert.equal(res.ok, false);
+        assert.equal(res.error, 'That action is not available to this class.');
+        assert.equal(JSON.stringify(run), snapshot, classId + '/' + moveId + ' rejection had side effects');
+      }
+    }
+  }
+
+  /* Wraith can never use Linebounce, while every class can use Power Stab and
+   * Rocket Boots once they are owned. */
+  for (const moveId of ['power_stab', 'rocket_boots']) {
+    for (const classId of R.classIds) {
+      const run = freshCombat({ classId: classId, enemies: ['nooblet'] });
+      run.moves = [moveId];
+      quietCombat(run);
+      assert.equal(E.canUseAction(run, moveId).ok, true, classId + '/' + moveId);
+    }
+  }
+  const wraith = freshCombat({ classId: 'wraith', enemies: ['nooblet'] });
+  wraith.moves = ['linebounce'];
+  quietCombat(wraith);
+  assert.equal(E.canUseAction(wraith, 'linebounce').ok, false);
+  assert.equal(E.canUseAction(wraith, 'linebounce').error, 'That action is not available to this class.');
+});
+
+test('actionsInCategory lists class-legal base actions plus owned move cards', function () {
+  function ids(run, categoryId) {
+    return R.actionsInCategory(run, categoryId).map(function (action) { return action.id; });
+  }
+
+  const vanguard = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
+  assert.deepEqual(ids(vanguard, 'ball'), ['ball']);
+  assert.deepEqual(ids(vanguard, 'sword'), ['sword']);
+  assert.deepEqual(ids(vanguard, 'other'), ['other']);
+  assert.deepEqual(ids(vanguard, 'strategies'), []);
+  vanguard.moves = ['rocket_boots'];
+  assert.deepEqual(ids(vanguard, 'other'), ['other', 'rocket_boots']);
+  assert.deepEqual(ids(vanguard, 'ball'), ['ball'], 'owned cards only join their own category');
+  assert.equal(ids(vanguard, 'not-a-category').length, 0);
+
+  const ghost = freshCombat({ classId: 'ghost', enemies: ['nooblet'] });
+  ghost.moves = ['linebounce', 'power_stab'];
+  assert.deepEqual(ids(ghost, 'ball'), ['ball', 'linebounce']);
+  assert.deepEqual(ids(ghost, 'sword'), ['sword', 'power_stab']);
+  assert.deepEqual(ids(ghost, 'other'), ['other']);
+  assert.deepEqual(ids(ghost, 'strategies'), []);
+
+  const cipher = freshCombat({ classId: 'cipher', enemies: ['nooblet'] });
+  cipher.moves = R.moveCardIds.slice();
+  assert.deepEqual(ids(cipher, 'ball'), ['ball', 'linebounce']);
+  assert.deepEqual(ids(cipher, 'sword'), ['sword', 'power_stab']);
+  assert.deepEqual(ids(cipher, 'other'), ['other', 'rocket_boots']);
+  assert.deepEqual(ids(cipher, 'strategies'), ['defense_down']);
+
+  const wraith = freshCombat({ classId: 'wraith', enemies: ['nooblet'] });
+  wraith.moves = R.moveCardIds.slice();
+  assert.deepEqual(ids(wraith, 'ball'), ['launcher'], 'Wraith cannot use Linebounce');
+  assert.deepEqual(ids(wraith, 'sword'), ['sword', 'power_stab']);
+  assert.deepEqual(ids(wraith, 'other'), ['other', 'rocket_boots']);
+  assert.deepEqual(ids(wraith, 'strategies'), []);
+
+  assert.deepEqual(ids(null, 'ball'), [], 'no run means no menu actions');
+});
+
+test('Linebounce hits every living enemy once for 2 damage, in formation order', function () {
+  const run = freshCombat({ classId: 'vanguard', enemies: ['nooblet', 'sharp_nooblet', 'cultist_noob'] });
+  const e0 = setEnemyTough(run, 0, 50);
+  const e1 = setEnemyTough(run, 1, 50);
+  const e2 = setEnemyTough(run, 2, 50);
+  run.moves = ['linebounce'];
+  quietCombat(run);
+  const fx = [];
+  let res = E.useAction(run, 'linebounce', null, {}, fx);
+  assert.ok(res.ok);
+  assert.equal(res.damage, 6);
+  assert.equal(res.hits, 3);
+  assert.equal(e0.hp, 48);
+  assert.equal(e1.hp, 48);
+  assert.equal(e2.hp, 48);
+  assert.equal(run.combat.player.sp, 2, 'Linebounce costs 1 SP');
+  assert.equal(run.combat.movesThisTurn, 1);
+  assert.equal(fx.length, 3);
+  assert.deepEqual(fx.map(function (ev) { return ev.targetUid; }), [e0.uid, e1.uid, e2.uid]);
+  assert.ok(fx.every(function (ev) { return ev.groupId === fx[0].groupId; }));
+  assert.deepEqual(fx.map(function (ev) { return ev.incoming; }), [2, 2, 2]);
+
+  /* A lone enemy takes 2 damage once; no target is required. */
+  let solo = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
+  let lone = setEnemyTough(solo, 0, 50);
+  solo.moves = ['linebounce'];
+  quietCombat(solo);
+  res = E.useAction(solo, 'linebounce');
+  assert.ok(res.ok, 'Linebounce does not need a target');
+  assert.equal(res.damage, 2);
+  assert.equal(res.hits, 1);
+  assert.equal(lone.hp, 48);
+
+  /* Dead enemies are skipped. */
+  const group = freshCombat({ classId: 'vanguard', enemies: ['nooblet', 'sharp_nooblet', 'cultist_noob'] });
+  const g0 = setEnemyTough(group, 0, 50);
+  const g1 = setEnemyTough(group, 1, 50);
+  const g2 = setEnemyTough(group, 2, 50);
+  g1.alive = false;
+  group.moves = ['linebounce'];
+  quietCombat(group);
+  res = E.useAction(group, 'linebounce', null, {});
+  assert.ok(res.ok);
+  assert.equal(res.damage, 4);
+  assert.equal(res.hits, 2);
+  assert.equal(g0.hp, 48);
+  assert.equal(g1.hp, 50, 'the dead enemy is not hit');
+  assert.equal(g2.hp, 48);
+
+  /* With no living enemies there is nothing to bounce through. */
+  lone.alive = false;
+  solo.combat.movesThisTurn = 0;
+  const noTargets = E.canUseAction(solo, 'linebounce');
+  assert.equal(noTargets.ok, false);
+  assert.equal(noTargets.error, 'There are no targets.');
+});
+
+test('Linebounce uses the attack pipeline for Strength, Weak, Vulnerable, Defense Down, Block and Predator', function () {
+  /* Ghost Predator applies to the first hit only. */
+  let run = freshCombat({ classId: 'ghost', enemies: ['nooblet', 'sharp_nooblet', 'cultist_noob'] });
+  let e0 = setEnemyTough(run, 0, 50);
+  let e1 = setEnemyTough(run, 1, 50);
+  let e2 = setEnemyTough(run, 2, 50);
+  run.moves = ['linebounce'];
+  quietCombat(run, { firstHitUsed: false });
+  const fx = [];
+  let res = E.useAction(run, 'linebounce', null, {}, fx);
+  assert.ok(res.ok);
+  assert.equal(res.damage, 8, 'first target takes 4, later targets 2 each');
+  assert.equal(res.hits, 3);
+  assert.deepEqual(fx.map(function (ev) { return ev.incoming; }), [4, 2, 2]);
+  assert.equal(e0.hp, 46);
+  assert.equal(e1.hp, 48);
+  assert.equal(e2.hp, 48);
+  assert.equal(run.combat.flags.firstHitUsed, true, 'Predator is consumed by the first hit');
+
+  /* Strength, Vulnerable, Defense Down and per-target Block. */
+  run = freshCombat({ classId: 'vanguard', enemies: ['nooblet', 'sharp_nooblet', 'cultist_noob'] });
+  e0 = setEnemyTough(run, 0, 50);
+  e1 = setEnemyTough(run, 1, 50);
+  e2 = setEnemyTough(run, 2, 50);
+  run.moves = ['linebounce'];
+  quietCombat(run);
+  run.combat.player.statuses.strength = 1;
+  e0.statuses.vulnerable = 1;
+  e1.statuses.defenseDown = 1;
+  e2.block = 1;
+  res = E.useAction(run, 'linebounce', null, {});
+  assert.ok(res.ok);
+  assert.equal(res.damage, 10, '4 + 4 + 3 minus 1 Block');
+  assert.equal(res.hits, 3);
+  assert.equal(e0.hp, 46);
+  assert.equal(e1.hp, 46);
+  assert.equal(e2.hp, 48);
+  assert.equal(e2.block, 0);
+
+  /* Weak reduces every hit. */
+  run = freshCombat({ classId: 'vanguard', enemies: ['nooblet', 'sharp_nooblet', 'cultist_noob'] });
+  e0 = setEnemyTough(run, 0, 50);
+  e1 = setEnemyTough(run, 1, 50);
+  e2 = setEnemyTough(run, 2, 50);
+  run.moves = ['linebounce'];
+  quietCombat(run);
+  run.combat.player.statuses.weak = 1;
+  res = E.useAction(run, 'linebounce', null, {});
+  assert.ok(res.ok);
+  assert.equal(res.damage, 3, 'floor(2 * 0.75) = 1 per enemy');
+  assert.equal(res.hits, 3);
+  assert.equal(e0.hp, 49);
+  assert.equal(e1.hp, 49);
+  assert.equal(e2.hp, 49);
+});
+
+test('Power Stab uses outcome.perfect for 2 or 3 damage and costs 1 SP', function () {
+  const run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
+  const e = setEnemyTough(run, 0, 50);
+  run.moves = ['power_stab'];
+  quietCombat(run);
+
+  let res = E.useAction(run, 'power_stab', e.uid, { perfect: false });
+  assert.ok(res.ok);
+  assert.equal(res.damage, 2, 'non-perfect Power Stab deals 2');
+  assert.equal(res.hits, 1);
+  assert.equal(e.hp, 48);
+  assert.equal(run.combat.player.sp, 2, 'Power Stab costs 1 SP');
+  assert.equal(run.combat.movesThisTurn, 1);
+
+  resetTurn(run, { sp: 3 });
+  res = E.useAction(run, 'power_stab', e.uid, { perfect: true });
+  assert.ok(res.ok);
+  assert.equal(res.damage, 3, 'perfect Power Stab deals 3');
+  assert.equal(e.hp, 45);
+  assert.equal(run.combat.player.sp, 2);
+
+  /* It is a real attack, so Strength applies to the hit. */
+  run.combat.player.statuses.strength = 1;
+  resetTurn(run, { sp: 3 });
+  res = E.useAction(run, 'power_stab', e.uid, { perfect: true });
+  assert.equal(res.damage, 4, '3 base + 1 Strength');
+  assert.equal(e.hp, 41);
+
+  /* A missing outcome object is treated as a non-perfect tap. */
+  run.combat.player.statuses.strength = 0;
+  resetTurn(run, { sp: 3 });
+  res = E.useAction(run, 'power_stab', e.uid, {});
+  assert.equal(res.damage, 2);
+  assert.equal(e.hp, 39);
+});
+
+test('Rocket Boots applies 2 turns of Burn on a perfect hit, but not on a miss or a kill', function () {
+  /* A perfect hit applies Burn even when Block absorbs the kick. */
+  let run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
+  let e = setEnemyTough(run, 0, 50);
+  run.moves = ['rocket_boots'];
+  quietCombat(run);
+  e.block = 1;
+  let res = E.useAction(run, 'rocket_boots', e.uid, { perfect: true });
+  assert.ok(res.ok);
+  assert.equal(res.damage, 0, 'Block absorbed the 1-damage kick');
+  assert.equal(res.hits, 1, 'the hit still connected');
+  assert.equal(e.hp, 50);
+  assert.equal(e.block, 0);
+  assert.equal(e.statuses.burn, 2, 'Burn is applied despite the blocked hit');
+  assert.equal(run.combat.player.sp, 2, 'Rocket Boots costs 1 SP');
+  assert.equal(run.combat.movesThisTurn, 1);
+  assert.match(run.combat.log.join(' '), /is burning for 2 turns/);
+  /* Burn ticks after the enemy acts, ignoring any Block it gains. */
+  e.pattern = ['b'];
+  e.moveIndex = 0;
+  E.endTurn(run);
+  assert.equal(e.hp, 49, 'Burn tick 1');
+  assert.equal(e.statuses.burn, 1);
+  E.endTurn(run);
+  assert.equal(e.hp, 48, 'Burn tick 2');
+  assert.equal(e.statuses.burn, 0);
+  E.endTurn(run);
+  assert.equal(e.hp, 48, 'no Burn after it expires');
+
+  /* A miss deals 0 and applies no Burn. */
+  run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
+  e = setEnemyTough(run, 0, 50);
+  run.moves = ['rocket_boots'];
+  quietCombat(run);
+  res = E.useAction(run, 'rocket_boots', e.uid, { perfect: false });
+  assert.ok(res.ok);
+  assert.equal(res.damage, 0);
+  assert.equal(res.hits, 0);
+  assert.equal(e.hp, 50);
+  assert.equal(e.statuses.burn, 0);
+  assert.match(run.combat.log.join(' '), /does no damage/);
+
+  /* No Burn is applied to a target that died from the kick. */
+  run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
+  e = setEnemyTough(run, 0, 1);
+  run.moves = ['rocket_boots'];
+  quietCombat(run);
+  res = E.useAction(run, 'rocket_boots', e.uid, { perfect: true });
+  assert.ok(res.ok);
+  assert.equal(e.hp, 0);
+  assert.equal(e.alive, false);
+  assert.equal(e.statuses.burn, 0, 'no Burn on a dead target');
+  assert.equal(run.phase, 'reward');
+  assert.ok(!/is burning/.test(run.combat.log.join(' ')));
+});
+
+/* ------------------------------------------------------------------ */
 /* Exhaustive execution coverage                                       */
 /* ------------------------------------------------------------------ */
 test('every action executes for allowed classes and is rejected for others', function () {
@@ -2415,7 +3007,12 @@ test('every action executes for allowed classes and is rejected for others', fun
     { action: 'other', outcome: { percent: 75 }, hits: 1 },
     { action: 'other', outcome: { percent: 100 }, hits: 1 },
     { action: 'launcher', outcome: {}, hits: 2, damage: 3 },
-    { action: 'defense_down', outcome: {}, hits: 0, damage: 0, marks: true }
+    { action: 'defense_down', outcome: {}, hits: 0, damage: 0, marks: true },
+    { action: 'linebounce', outcome: {}, hits: 2, damage: 4 },
+    { action: 'power_stab', outcome: { perfect: false }, hits: 1, damage: 2 },
+    { action: 'power_stab', outcome: { perfect: true }, hits: 1, damage: 3 },
+    { action: 'rocket_boots', outcome: { perfect: false }, hits: 0, damage: 0 },
+    { action: 'rocket_boots', outcome: { perfect: true }, hits: 1, damage: 1, burns: true }
   ];
   for (const classId of R.classIds) {
     for (const spec of cases) {
@@ -2423,10 +3020,10 @@ test('every action executes for allowed classes and is rejected for others', fun
       const action = R.actions[spec.action];
       const allowed = !action.classes || action.classes.includes(classId);
       const run = freshCombat({ classId: classId, enemies: ['nooblet', 'sharp_nooblet'] });
+      run.moves = R.moveCardIds.slice();
       const target = setEnemyTough(run, 0, 9999);
       const other = setEnemyTough(run, 1, 9999);
       quietCombat(run);
-      run.combat.player.nrg = 99;
 
       if (!allowed) {
         const snapshot = JSON.stringify(run);
@@ -2446,16 +3043,25 @@ test('every action executes for allowed classes and is rejected for others', fun
       assert.ok(res.ok, label + ' failed: ' + JSON.stringify(res));
       assert.equal(res.hits, spec.hits, label + ' hits');
       if (spec.damage != null) assert.equal(res.damage, spec.damage, label + ' damage');
-      assert.equal(run.combat.player.nrg, 98, label + ' NRG');
+      assert.equal(run.combat.player.sp, 3 - action.spCost, label + ' SP');
       assert.equal(run.stats.actionsUsed, 1, label + ' actionsUsed');
-      assert.equal(run.combat.actionsThisTurn, 1, label + ' actionsThisTurn');
+      assert.equal(run.combat.movesThisTurn, 1, label + ' movesThisTurn');
       assert.equal(run.phase, 'combat', label + ' phase');
-      if (spec.hits > 0) assert.ok(target.hp < 9999, label + ' should damage the target');
-      else assert.equal(target.hp, 9999, label + ' should not damage the target');
+      if (spec.action === 'linebounce' || spec.action === 'defense_down') {
+        if (spec.action === 'linebounce') {
+          assert.ok(target.hp < 9999, label + ' should damage the first target');
+          assert.ok(other.hp < 9999, label + ' should damage every target');
+        }
+      } else if (spec.hits > 0) {
+        assert.ok(target.hp < 9999, label + ' should damage the target');
+      } else {
+        assert.equal(target.hp, 9999, label + ' should not damage the target');
+      }
       if (spec.marks) {
         assert.equal(target.statuses.defenseDown, 2, label + ' target Defense Down');
         assert.equal(other.statuses.defenseDown, 2, label + ' other Defense Down');
       }
+      if (spec.burns) assert.equal(target.statuses.burn, 2, label + ' Burn');
     }
   }
 });

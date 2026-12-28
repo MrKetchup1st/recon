@@ -39,16 +39,36 @@ function setEnemyTough(run, index, hp) {
   return e;
 }
 
-/* Clear one-shot start state and player statuses so a test can check exactly
- * one mechanic. Class defense is left in place: use a class without defense
- * (or pass opts.defense) when checking raw incoming damage. */
+/* Clear one-shot start state, per-turn move state and player statuses so a
+ * test can check exactly one mechanic. Class defense is left in place: use a
+ * class without defense (or pass opts.defense) when checking raw incoming
+ * damage.
+ *
+ * SP is filled to the cap by default so a single-action test can pay any
+ * action's spCost. Pass opts.sp when the SP budget itself matters. Pass
+ * opts.moves to pre-load the two-move counter (default 0). */
 function quietCombat(run, opts) {
   opts = opts || {};
   const c = run.combat;
   c.player.block = opts.block != null ? opts.block : 0;
   zeroStatuses(c.player);
   c.flags.firstHitUsed = opts.firstHitUsed != null ? opts.firstHitUsed : true;
+  c.player.sp = opts.sp != null ? opts.sp : E.MAX_SP;
+  c.player.maxSp = E.MAX_SP;
+  c.movesThisTurn = opts.moves != null ? opts.moves : 0;
   if (opts.defense != null) c.player.defense = opts.defense;
+}
+
+/* Clear the per-turn move counter (and optionally set SP) without running an
+ * enemy turn. Tests that resolve several actions in a row use this when the
+ * mechanic under test depends on statuses that would decay on a real endTurn.
+ * Engine rules that involve ending a turn should still call E.endTurn. */
+function resetTurn(run, opts) {
+  opts = opts || {};
+  const c = run.combat;
+  if (!c) return;
+  c.movesThisTurn = opts.moves != null ? opts.moves : 0;
+  if (opts.sp != null) c.player.sp = opts.sp;
 }
 
 module.exports = {
@@ -56,6 +76,7 @@ module.exports = {
   E: E,
   freshCombat: freshCombat,
   quietCombat: quietCombat,
+  resetTurn: resetTurn,
   zeroStatuses: zeroStatuses,
   setEnemyTough: setEnemyTough
 };
