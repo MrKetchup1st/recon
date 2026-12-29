@@ -1387,7 +1387,7 @@
       ['SP', 'Special points, max 3. SP carries over between turns and battles. Each battle starts with your saved SP, or with your gear starting SP if that is higher. You also gain 1 SP at the start of turns 3, 5, 7… Sword, Ball, Sword Toss and Focus cost 0 SP; linebounce, Power Stab, Rocket Boots, Fireball, Infect, Extra Fire, Venom, Dodge and Defense Down cost 1 SP; Dynamite costs 2 SP.'],
       ['Move menus', 'Click Ball/Launcher, Sword, Other or Strategies in the top-left panel to open a menu containing only that category’s moves. Pick a move, then a target if needed. Move cards appear in their category menu. Affinity moves appear in Strategies; Extra Fire does not use a move.'],
       ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Sword, Power Stab and Infect can only target the closest living enemy. Sword Toss can target any enemy, including one behind others. Extra Fire and Dodge can target any unit, including yourself — click the hero to target yourself. Linebounce, Fireball, Venom, Focus and Defense Down need no target.'],
-      ['Blocking', 'Enemy attacks show a block window: 0.5s for instant rushes, 0.6s for stand-off rushes, 0.8s for jump slams. Press SPACE or tap the hero during the window to block that enemy action’s attack damage. Debuffs from the move still apply. Training Wheel puts a red ! above you only while the window is open; without it, you must time the block from the attack animation. You start with 15 HP.'],
+      ['Blocking', 'Enemy attacks show a block window: 0.5s for instant rushes, 0.6s for stand-off rushes, 0.8s for jump slams. Press SPACE or tap the hero during the window to block that enemy action’s attack damage. Debuffs from the move still apply. Training Wheel puts a red ! above you only while the window is open and you are not already invincible from Dodge 1; without Training Wheel, you must time the block from the attack animation. You start with 15 HP.'],
       ['Doctrines', 'Training Wheel reveals the block window with a red !. HP+ adds 10 max HP. Card Choice starts you with one of four cards: Sword Toss, Fireball, Focus or Infect. The other three starter cards remain in the elite drop pool, and Training Wheel or HP+ can find all four from elites.'],
       ['Affinities', 'Weapons are gone. Choose one affinity instead. No Affinity banks 1% more INTEL on every run. Fire adds Extra Fire, Poison adds Venom, and Wind adds Dodge to Strategies; affinity moves last the whole run.'],
       ['Ball', 'The first hit lands for 1 damage after a 1-second flight. Click during that flight to bounce it back, catch it and throw it again; the second hit also deals 1 damage. Wraith replaces Ball with the Launcher.'],
@@ -1952,9 +1952,19 @@
     }
   }
 
+  function playerIsInvincible() {
+    const run = state.run;
+    const c = run && run.combat;
+    const p = c && c.player;
+    return !!(p && p.statuses && p.statuses.dodge > 0);
+  }
+
   function blockIndicatorEnabled() {
     const run = state.run;
     const doctrine = run && R.doctrines ? R.doctrines[run.doctrineId] : null;
+    /* Dodge 1 already makes the operative invincible. Do not prompt for a
+     * timed dodge/block when there is no incoming damage to avoid. */
+    if (playerIsInvincible()) return false;
     return !!(doctrine && doctrine.blockIndicator);
   }
 
@@ -2096,7 +2106,9 @@
     if (actor.unit) actor.unit.classList.add('is-attacking');
     if (actor.side) actor.side.classList.add('is-attacking');
     art.classList.add('lunging');
-    updateActionHint('Incoming attack — press SPACE or tap the hero to block!');
+    updateActionHint(playerIsInvincible()
+      ? 'Dodge 1 is active — this attack will be dodged automatically.'
+      : 'Incoming attack — press SPACE or tap the hero to block!');
     sfx('enemy');
 
     if (styleId !== 'instant') {

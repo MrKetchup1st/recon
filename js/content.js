@@ -80,7 +80,7 @@
   R.doctrines = {
     training_wheel: {
       id: 'training_wheel', name: 'Training Wheel', glyph: '!', color: '#ff6b5a',
-      bonus: 'Shows a red ! above you during each block window. Blocking also works without it, but the timing is hidden.',
+      bonus: 'Shows a red ! above you during each block window. The prompt hides while Dodge 1 already protects you. Blocking also works without it, but the timing is hidden.',
       blockIndicator: true
     },
     hp_plus: {
