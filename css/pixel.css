@@ -1,6 +1,6 @@
 /* RECON — bright pixel-adventure skin.
  * Loaded after style.css; it repaints the shell and adds the blocky HUD,
- * action palette, action-command bars, and hero weapon poses.
+ * action palette, action-command bars, and hero action poses.
  */
 :root {
   --ink: #2d2431;
@@ -984,6 +984,7 @@ kbd {
 .option-grid { display: grid; gap: 12px; }
 .class-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .option-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.option-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .option-card {
   position: relative;
   display: flex;
@@ -2327,6 +2328,7 @@ kbd {
 .float-number.heal { color: #9cf47e; }
 .float-number.block { color: #8febff; font-size: clamp(13px, 1.4vw, 18px); }
 .float-number.info { color: var(--yellow); font-size: clamp(12px, 1.3vw, 16px); }
+.float-number.dodge { color: #aef8ff; font-size: clamp(14px, 1.5vw, 20px); }
 
 @keyframes target-bob {
   0%, 100% { transform: translateY(0) scale(1); }
@@ -2563,6 +2565,7 @@ kbd {
   .screen-actions { margin-top: 18px; }
 
   .option-grid.three { grid-template-columns: 1fr; }
+  .option-grid.four { grid-template-columns: 1fr; }
   .starter-grid { grid-template-columns: 1fr; }
   .class-grid { grid-template-columns: 1fr; }
   .option-art { width: 54px; height: 66px; }
@@ -2859,6 +2862,24 @@ kbd {
 }
 
 /* ---------- Hero action poses + held props ---------- */
+.hero-unit.targetable { cursor: pointer; }
+.hero-unit.targetable .hero-art { filter: drop-shadow(0 0 12px rgba(255, 210, 74, 0.85)) drop-shadow(0 8px 0 rgba(45, 36, 49, 0.28)); }
+.hero-target-flag {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  z-index: 4;
+  padding: 3px 6px 2px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 6px;
+  line-height: 1.3;
+  transform: translateX(-50%);
+  animation: target-flag-bob 0.8s ease-in-out infinite;
+}
 .hero-art { position: relative; }
 .hero-art.action-throw svg { animation: hero-action-throw 420ms ease-out !important; }
 .hero-art.action-catch svg { animation: hero-action-catch 360ms ease-out !important; }
@@ -2868,6 +2889,30 @@ kbd {
 .hero-art.action-launcher-aim svg { animation: hero-action-launcher-aim 420ms ease-out forwards !important; }
 .hero-art.action-launcher-fire svg { animation: hero-action-launcher-fire 360ms ease-out !important; }
 .hero-art.action-scan svg { animation: hero-action-scan 560ms ease-in-out !important; }
+.hero-art.action-dodge svg { animation: hero-action-dodge 560ms ease-out !important; }
+.hero-art.action-dodge::before,
+.hero-art.action-dodge::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 41%;
+  width: 58%;
+  height: 14%;
+  z-index: 2;
+  border: 4px solid #2d2431;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fffdf4 0%, #e8dcc6 100%);
+  box-shadow: 0 3px 0 rgba(45, 36, 49, 0.25);
+  pointer-events: none;
+}
+.hero-art.action-dodge::before { transform: translate(-50%, -50%) rotate(24deg); }
+.hero-art.action-dodge::after { transform: translate(-50%, -50%) rotate(-24deg); }
+@keyframes hero-action-dodge {
+  0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  20% { transform: translate(-18px, 0) rotate(-8deg) scale(1.06); }
+  45% { transform: translate(-8px, 5px) rotate(6deg) scale(1.1); }
+  70% { transform: translate(4px, -2px) rotate(-3deg) scale(1.04); }
+}
 @keyframes hero-action-throw {
   0%, 100% { transform: translateY(0) rotate(0deg); }
   35% { transform: translateY(-3px) rotate(-7deg); }
@@ -3146,6 +3191,14 @@ kbd {
   transform: translate(-50%, -50%);
   animation: fx-scan 700ms ease-out forwards;
   pointer-events: none;
+}
+.fx-scan.fire {
+  border-color: #ffb34d;
+  box-shadow: 0 0 0 4px rgba(255, 143, 90, 0.32), inset 0 0 0 10px rgba(255, 211, 122, 0.2);
+}
+.fx-scan.venom {
+  border-color: #93e875;
+  box-shadow: 0 0 0 4px rgba(67, 166, 56, 0.3), inset 0 0 0 10px rgba(147, 232, 117, 0.16);
 }
 @keyframes fx-scan {
   0% { opacity: 1; transform: translate(-50%, -50%) scale(0.25) rotate(0deg); }

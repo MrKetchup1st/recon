@@ -24,7 +24,7 @@
     run: null,
     settings: { sound: true },
     screen: 'title',
-    loadout: { classId: 'vanguard', weaponId: 'knife', doctrineId: 'training_wheel', starterCardId: 'sword_toss' },
+    loadout: { classId: 'vanguard', affinityId: 'none', doctrineId: 'training_wheel', starterCardId: 'sword_toss' },
     modal: null,
     rewardPick: { ref: null, gearId: null, gearSkipped: false },
     selectedAction: null,
@@ -246,11 +246,16 @@
   /* ------------------------------------------------------------------ */
   /* Persistence                                                         */
   /* ------------------------------------------------------------------ */
+  function formatIntel(value) {
+    const n = Math.round((Number(value) || 0) * 100) / 100;
+    return String(n);
+  }
+
   function normalizeMeta(meta) {
     const src = meta && typeof meta === 'object' ? meta : {};
     const def = R.defaultMeta();
     const out = {
-      intel: Math.max(0, Math.floor(Number(src.intel) || 0)),
+      intel: Math.max(0, Math.round((Number(src.intel) || 0) * 100) / 100),
       unlocked: Array.isArray(src.unlocked) ? src.unlocked.filter(function (id) { return !!R.classes[id]; }) : def.unlocked.slice(),
       runs: Math.max(0, Math.floor(Number(src.runs) || 0)),
       wins: Math.max(0, Math.floor(Number(src.wins) || 0)),
@@ -288,15 +293,17 @@
     if (saved && saved.v === SAVE_VERSION) {
       if (saved.meta) state.meta = normalizeMeta(saved.meta);
       if (saved.settings && typeof saved.settings.sound === 'boolean') state.settings.sound = saved.settings.sound;
-      if (saved.loadout && R.classes[saved.loadout.classId] && R.weapons[saved.loadout.weaponId] && R.doctrines[saved.loadout.doctrineId]) {
+      if (saved.loadout && R.classes[saved.loadout.classId] && R.doctrines[saved.loadout.doctrineId]) {
         state.loadout.classId = saved.loadout.classId;
-        state.loadout.weaponId = saved.loadout.weaponId;
+        if (R.affinities && R.affinities[saved.loadout.affinityId]) {
+          state.loadout.affinityId = saved.loadout.affinityId;
+        }
         state.loadout.doctrineId = saved.loadout.doctrineId;
         if (R.starterCardIds && R.starterCardIds.indexOf(saved.loadout.starterCardId) !== -1) {
           state.loadout.starterCardId = saved.loadout.starterCardId;
         }
       }
-      if (saved.run && saved.run.v === 4 && R.classes[saved.run.classId] && R.weapons[saved.run.weaponId] && R.doctrines[saved.run.doctrineId] && validPhase(saved.run.phase)) {
+      if (saved.run && saved.run.v === 5 && R.classes[saved.run.classId] && R.affinities[saved.run.affinityId] && R.doctrines[saved.run.doctrineId] && validPhase(saved.run.phase)) {
         state.run = saved.run;
         if (typeof state.run.sp !== 'number' || !isFinite(state.run.sp)) {
           state.run.sp = E.bankedSp ? E.bankedSp(state.run) : 0;
@@ -353,7 +360,10 @@
     strategies: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#24b3d5" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#b8f1fb" stroke-width="2" stroke-dasharray="2 3"/><rect x="18" y="20" width="28" height="25" rx="2" fill="none" stroke="#fff6e3" stroke-width="2.5"/><path d="M18 30h13v-10M31 30l7 7M38 37h8M27 45l7-7" fill="none" stroke="#fff6e3" stroke-width="2.5" stroke-linecap="round"/></svg>',
     linebounce: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#6b2a9f" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#e0b4f2" stroke-width="2" stroke-dasharray="2 3"/><path d="M16 48L27 29L38 48L49 29" fill="none" stroke="#ffd56b" stroke-width="4" stroke-linejoin="miter"/><circle cx="16" cy="48" r="6" fill="#fff4e6" stroke="#201827" stroke-width="2.5"/><circle cx="27" cy="29" r="6" fill="#fff4e6" stroke="#201827" stroke-width="2.5"/><circle cx="38" cy="48" r="6" fill="#fff4e6" stroke="#201827" stroke-width="2.5"/><circle cx="49" cy="29" r="6" fill="#fff4e6" stroke="#201827" stroke-width="2.5"/></svg>',
     power_stab: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#9e1850" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#f0b6d4" stroke-width="2" stroke-dasharray="2 3"/><path d="M42 15l8 5-27 29-9-9z" fill="#fff6e3" stroke="#201827" stroke-width="2.5"/><path d="M15 43l10 10M21 49l-4 5M17 38l12 11" fill="none" stroke="#ffd56b" stroke-width="4" stroke-linecap="round"/><path d="M43 51l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#ffd56b" stroke="#201827" stroke-width="2"/></svg>',
-    rocket_boots: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#d87d12" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#ffe0a0" stroke-width="2" stroke-dasharray="2 3"/><path d="M25 19h12v18h10l7 8v8H25z" fill="#7a4a32" stroke="#201827" stroke-width="2.5" stroke-linejoin="round"/><path d="M26 52c-5 3-5 10-12 13 7 2 12-2 15-8M39 52c4 4 3 9 9 13 2-6-1-10-4-13" fill="#ffd24a" stroke="#201827" stroke-width="2" stroke-linejoin="round"/><path d="M30 23h4v13h-4z" fill="#ffd56b"/><path d="M47 30h9v3h-9z" fill="#c9d5e0" stroke="#201827" stroke-width="1.5"/></svg>'
+    rocket_boots: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#d87d12" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#ffe0a0" stroke-width="2" stroke-dasharray="2 3"/><path d="M25 19h12v18h10l7 8v8H25z" fill="#7a4a32" stroke="#201827" stroke-width="2.5" stroke-linejoin="round"/><path d="M26 52c-5 3-5 10-12 13 7 2 12-2 15-8M39 52c4 4 3 9 9 13 2-6-1-10-4-13" fill="#ffd24a" stroke="#201827" stroke-width="2" stroke-linejoin="round"/><path d="M30 23h4v13h-4z" fill="#ffd56b"/><path d="M47 30h9v3h-9z" fill="#c9d5e0" stroke="#201827" stroke-width="1.5"/></svg>',
+    extra_fire: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#d86824" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#ffe0a0" stroke-width="2" stroke-dasharray="2 3"/><path d="M32 13c8 11 14 17 14 27 0 8-6 14-14 14s-14-6-14-14c0-7 5-13 9-18 0 6 6 8 5 15 4-6 3-14 0-24z" fill="#ffd24a" stroke="#201827" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 36c3 4 5 7 5 11 0 3-2 5-5 5s-5-2-5-5c0-4 2-7 5-11z" fill="#d83b3f"/></svg>',
+    venom: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#4b9b48" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#d7f2b5" stroke-width="2" stroke-dasharray="2 3"/><path d="M32 13c7 12 15 20 15 30 0 8-7 14-15 14s-15-6-15-14c0-10 8-18 15-30z" fill="#93e875" stroke="#201827" stroke-width="3"/><path d="M25 43c1 5 4 8 8 9M42 23l5 5" fill="none" stroke="#fff6e3" stroke-width="2.5" stroke-linecap="round"/></svg>',
+    dodge: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#248fa8" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#bdefff" stroke-width="2" stroke-dasharray="2 3"/><path d="M32 13l17 7v17c0 11-7 18-17 22-10-4-17-11-17-22V20z" fill="#aef8ff" stroke="#201827" stroke-width="3" stroke-linejoin="round"/><path d="M24 32l7 7 12-14" fill="none" stroke="#1d5a68" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
 
   function actionPanelHTML(run) {
@@ -366,7 +376,8 @@
       const label = cat.label;
       if (cat.menu) {
         const inCategory = R.actionsInCategory ? R.actionsInCategory(run, cat.id) : [];
-        const available = inCombat && !locked && movesLeft > 0 && inCategory.length > 0;
+        const canUseWithoutMove = inCategory.some(function (a) { return a.usesMove === false; });
+        const available = inCombat && !locked && inCategory.length > 0 && (movesLeft > 0 || canUseWithoutMove);
         const selected = !!(selectedAction && selectedAction.category === cat.id);
         const classes = ['action-btn', 'tone-' + cat.tone, 'has-menu'];
         if (selected) classes.push('is-selected');
@@ -374,7 +385,7 @@
         let title = 'Open ' + label + ' moves';
         if (inCategory.length) title += ': ' + inCategory.map(function (a) { return a.name; }).join(', ');
         if (!inCombat) title += ' (combat only)';
-        else if (movesLeft <= 0) title += '. You already used both moves this turn.';
+        else if (movesLeft <= 0) title += canUseWithoutMove ? '. Extra Fire is still usable without a move.' : '. You already used both moves this turn.';
         return (
           '<button type="button" class="' + classes.join(' ') + '" data-action="openActionMenu" data-id="' + esc(cat.id) + '"' +
             ' aria-label="' + esc('Open ' + label + ' moves') + '" aria-haspopup="dialog" aria-pressed="' + (selected ? 'true' : 'false') + '"' +
@@ -462,7 +473,7 @@
       ['RUNS', state.meta.runs],
       ['WINS', state.meta.wins],
       ['BEST ACT', state.meta.bestAct ? ROMAN[state.meta.bestAct] : '—'],
-      ['INTEL', state.meta.intel]
+      ['INTEL', formatIntel(state.meta.intel)]
     ];
     return (
       '<div class="title-records" aria-label="Save records">' +
@@ -514,12 +525,10 @@
 
   function titleCardConfig() {
     if (state.run) return runCardConfig(state.run);
-    const weapon = R.weapons[state.loadout.weaponId];
     const cls = R.classes[state.loadout.classId];
     const doctrine = R.doctrines[state.loadout.doctrineId] || {};
-    const maxHp = cls.hp + (weapon.maxHp || 0) + (doctrine.maxHp || 0);
+    const maxHp = cls.hp + (doctrine.maxHp || 0);
     const sp = E.startingSp({
-      weaponId: state.loadout.weaponId,
       doctrineId: state.loadout.doctrineId,
       gear: []
     });
@@ -582,7 +591,7 @@
     return (
       '<div class="run-purse">' +
         '<span class="purse-chip" title="Credits">' + ico('coin', 'ico-sm') + '<b>' + run.credits + '</b><em>CRED</em></span>' +
-        '<span class="purse-chip" title="Intel earned this run">' + ico('intel', 'ico-sm') + '<b>' + run.intelEarned + '</b><em>INTEL</em></span>' +
+        '<span class="purse-chip" title="Intel earned this run">' + ico('intel', 'ico-sm') + '<b>' + formatIntel(run.intelEarned) + '</b><em>INTEL</em></span>' +
         (run.combat
           ? '<button type="button" class="pix-icon-btn" data-action="openLog" aria-label="Combat log" title="Combat log">' + ico('pulse') + '</button>'
           : '') +
@@ -681,9 +690,9 @@
   function renderLoadout() {
     const lo = state.loadout;
     const cls = R.classes[lo.classId];
-    const weapon = R.weapons[lo.weaponId];
+    const affinity = R.affinities[lo.affinityId] || R.affinities.none;
     const doctrine = R.doctrines[lo.doctrineId] || {};
-    const maxHp = cls.hp + (weapon.maxHp || 0) + (doctrine.maxHp || 0);
+    const maxHp = cls.hp + (doctrine.maxHp || 0);
 
     const classCards = R.classIds.map(function (id) {
       const c = R.classes[id];
@@ -709,18 +718,18 @@
       );
     }).join('');
 
-    const weaponCards = R.weaponIds.map(function (id) {
-      const w = R.weapons[id];
-      const selected = lo.weaponId === id;
+    const affinityCards = R.affinityIds.map(function (id) {
+      const a = R.affinities[id];
+      const selected = lo.affinityId === id;
       return (
         '<div class="option-card option-compact' + (selected ? ' selected' : '') + '">' +
-          '<button type="button" class="option-main" data-action="pickWeapon" data-id="' + id + '" aria-pressed="' + (selected ? 'true' : 'false') + '">' +
+          '<button type="button" class="option-main" data-action="pickAffinity" data-id="' + id + '" aria-pressed="' + (selected ? 'true' : 'false') + '">' +
             '<span class="option-top">' +
-              '<span class="emblem" style="--cc:' + w.color + '">' + esc(w.glyph) + '</span>' +
-              '<span class="option-titles"><span class="option-name">' + esc(w.name) + '</span><span class="option-role">Weapon</span></span>' +
-              (selected ? '<span class="option-check">EQUIPPED</span>' : '') +
+              '<span class="emblem" style="--cc:' + a.color + '">' + esc(a.glyph) + '</span>' +
+              '<span class="option-titles"><span class="option-name">' + esc(a.name) + '</span><span class="option-role">Affinity</span></span>' +
+              (selected ? '<span class="option-check">ATTUNED</span>' : '') +
             '</span>' +
-            '<span class="option-blurb">' + esc(w.bonus) + '</span>' +
+            '<span class="option-blurb">' + esc(a.bonus) + '</span>' +
           '</button>' +
         '</div>'
       );
@@ -784,6 +793,10 @@
       }
       return null;
     }).filter(function (entry) { return !!entry; });
+    const affinityAction = affinity.strategyAction ? R.actions[affinity.strategyAction] : null;
+    if (affinityAction && !kitActions.some(function (entry) { return entry.action.id === affinityAction.id; })) {
+      kitActions.push({ label: 'Strategies', action: affinityAction, tone: 'cyan' });
+    }
     if (lo.doctrineId === 'card_choice' && startingCard && !kitActions.some(function (entry) { return entry.action.id === startingCard.id; })) {
       kitActions.push({ label: startingCard.category === 'strategies' ? 'Strategies' : startingCard.category === 'ball' ? 'Ball' : 'Sword', action: startingCard, tone: startingCard.tone });
     }
@@ -801,7 +814,7 @@
           '<div class="page-heading">' +
             '<p class="eyebrow">INSERTION PREP</p>' +
             '<h2>Build your operative</h2>' +
-            '<p class="lead">Choose a class, a weapon, and a doctrine. Every operative starts at 15 HP, gets free Sword and Ball basic attacks, makes 2 moves a turn, blocks enemy attacks with a timed SPACE/tap, and uses SP for special moves. Train, pick HP+, or pick one of four starting cards. Elite fights can drop new move cards.</p>' +
+            '<p class="lead">Choose a class, an affinity, and a doctrine. Every operative starts at 15 HP, gets free Sword and Ball basic attacks, makes 2 moves a turn, blocks enemy attacks with a timed SPACE/tap, and uses SP for special moves. No Affinity adds 1% INTEL; Fire, Poison and Wind each add a Strategies move. Elite fights can also contain a squad of regular enemies and drop new move cards.</p>' +
           '</div>' +
           '<div class="loadout-grid">' +
             '<div class="loadout-main">' +
@@ -810,8 +823,8 @@
                 '<div class="option-grid class-grid">' + classCards + '</div>' +
               '</section>' +
               '<section class="builder-step">' +
-                '<div class="step-head"><span class="step-num">2</span><span class="step-title">Weapon</span><span class="step-desc">A permanent passive bonus.</span></div>' +
-                '<div class="option-grid three">' + weaponCards + '</div>' +
+                '<div class="step-head"><span class="step-num">2</span><span class="step-title">Affinity</span><span class="step-desc">No Affinity, Fire, Poison or Wind — permanent for the run.</span></div>' +
+                '<div class="option-grid four">' + affinityCards + '</div>' +
               '</section>' +
               '<section class="builder-step">' +
                 '<div class="step-head"><span class="step-num">3</span><span class="step-title">Doctrine</span><span class="step-desc">Choose a training aid, more HP, or a starting card.</span></div>' +
@@ -827,14 +840,14 @@
               '<div class="summary-block">' +
                 '<span class="summary-label">Operative</span>' +
                 '<div class="summary-statline">' +
-                  '<span><b>' + maxHp + '</b>HP' + ((weapon.maxHp || doctrine.maxHp) ? ' (incl. +' + ((weapon.maxHp || 0) + (doctrine.maxHp || 0)) + ')' : '') + '</span>' +
+                  '<span><b>' + maxHp + '</b>HP' + (doctrine.maxHp ? ' (incl. +' + doctrine.maxHp + ')' : '') + '</span>' +
                   (cls.defense ? '<span><b>' + cls.defense + '</b>DEF</span>' : '') +
                   '<span><b>2</b>moves / turn</span>' +
                   '<span><b>' + E.MAX_SP + '</b>max SP</span>' +
                 '</div>' +
               '</div>' +
               '<div class="summary-block"><span class="summary-label">Class ability</span><div class="summary-value"><strong>' + esc(cls.passive.name) + '</strong> — ' + esc(cls.passive.desc) + '</div></div>' +
-              '<div class="summary-block"><span class="summary-label">Weapon</span><div class="summary-value"><strong>' + esc(weapon.name) + '</strong> — ' + esc(weapon.bonus) + '</div></div>' +
+              '<div class="summary-block"><span class="summary-label">Affinity</span><div class="summary-value"><strong>' + esc(affinity.name) + '</strong> — ' + esc(affinity.bonus) + '</div></div>' +
               '<div class="summary-block"><span class="summary-label">Doctrine</span><div class="summary-value"><strong>' + esc(doctrine.name) + '</strong> — ' + esc(doctrine.bonus) +
                 (lo.doctrineId === 'card_choice' && startingCard
                   ? '<div class="summary-starting">Starting card: <strong>' + esc(startingCard.name) + '</strong> — ' + esc(startingCard.desc) + '</div>'
@@ -848,7 +861,7 @@
               '</div></div>' +
               '<div class="summary-actions">' +
                 '<button type="button" class="btn btn-primary btn-lg btn-block" data-action="deploy">' + ico('play') + ' DEPLOY</button>' +
-                '<div class="summary-note">INTEL BANK: <strong style="color:var(--amber)">' + state.meta.intel + '</strong> — unlock Cipher and Wraith in the class list. Unlocks are permanent and saved locally.</div>' +
+                '<div class="summary-note">INTEL BANK: <strong style="color:var(--amber)">' + formatIntel(state.meta.intel) + '</strong> — unlock Cipher and Wraith in the class list. Unlocks are permanent and saved locally.</div>' +
               '</div>' +
             '</aside>' +
           '</div>' +
@@ -997,7 +1010,10 @@
     const c = run.combat;
     const labels = enemyLabels(c);
     const selected = state.selectedAction && R.actions[state.selectedAction] ? R.actions[state.selectedAction] : null;
-    const targeting = !!(selected && selected.target === 'enemy' && !state.busy && !state.animating);
+    const targetingEnemy = !!(selected && selected.target === 'enemy' && !state.busy && !state.animating);
+    const targetingAny = !!(selected && selected.target === 'any' && !state.busy && !state.animating);
+    const targeting = targetingEnemy || targetingAny;
+    const playerTargetable = targetingAny && c.player.hp > 0;
     const eligibleUids = {};
     if (targeting) {
       E.eligibleTargets(run, state.selectedAction).forEach(function (e) { eligibleUids[e.uid] = true; });
@@ -1010,7 +1026,8 @@
     let hint;
     if (state.busy) hint = 'Hostile action in progress…';
     else if (state.animating) hint = state.actionHint || 'Action in progress…';
-    else if (targeting && selected.closestOnly) hint = 'Select the closest enemy for <strong>' + esc(selected.name) + '</strong> — only the closest can be targeted. <span class="fineprint">Esc cancels.</span>';
+    else if (targetingEnemy && selected.closestOnly) hint = 'Select the closest enemy for <strong>' + esc(selected.name) + '</strong> — only the closest can be targeted. <span class="fineprint">Esc cancels.</span>';
+    else if (targetingAny) hint = 'Select a target for <strong>' + esc(selected.name) + '</strong> — choose an enemy or yourself. <span class="fineprint">Esc cancels.</span>';
     else if (targeting) hint = 'Select a target for <strong>' + esc(selected.name) + '</strong> — choose an enemy. <span class="fineprint">Esc cancels.</span>';
     else if ((c.movesThisTurn || 0) >= E.MAX_MOVES) hint = 'Both moves used. <strong>Enemies act now.</strong>';
     else hint = 'Open a move menu from the top-left. Sword and Ball are free; special moves spend SP. You get <strong>2 moves</strong> before the enemies act. <span class="fineprint">E passes.</span>';
@@ -1018,7 +1035,8 @@
     return (
       '<div class="combat-stage">' +
         '<div class="stage-floor" aria-hidden="true"></div>' +
-        '<div class="hero-unit" data-unit="player">' +
+        '<div class="hero-unit' + (playerTargetable ? ' targetable' : '') + '" data-unit="player"' + (playerTargetable ? ' data-action="targetPlayer" role="button" tabindex="0" aria-label="Select yourself as the target"' : '') + '>' +
+          (playerTargetable ? '<span class="hero-target-flag" aria-hidden="true">TARGET</span>' : '') +
           heroBadgesHTML(run) +
           '<div class="hero-art">' + R.sprites.classSVG(run.classId) + '</div>' +
         '</div>' +
@@ -1086,7 +1104,7 @@
         '<h2>' + title + '</h2>' +
         '<div class="reward-gains">' +
           '<span class="gain-chip cred">+' + rew.credits + ' CRED</span>' +
-          '<span class="gain-chip intel">+' + rew.intel + ' INTEL</span>' +
+          '<span class="gain-chip intel">+' + formatIntel(rew.intel) + ' INTEL</span>' +
           '<span class="gain-chip">' + rew.turns + ' TURN' + (rew.turns === 1 ? '' : 'S') + '</span>' +
         '</div>' +
       '</section>' +
@@ -1245,7 +1263,7 @@
         '<p class="lead">' + esc(from.name) + ' is behind you. ' + (ac.healed > 0 ? 'You patch your wounds before the next descent.' : 'You are already at full strength.') + '</p>' +
         '<div class="act-stats">' +
           '<div class="act-stat"><span class="hud-label">HP RESTORED</span><b>+' + ac.healed + '</b></div>' +
-          '<div class="act-stat"><span class="hud-label">INTEL</span><b>+' + ac.intel + '</b></div>' +
+          '<div class="act-stat"><span class="hud-label">INTEL</span><b>+' + formatIntel(ac.intel) + '</b></div>' +
           '<div class="act-stat"><span class="hud-label">NEXT</span><b class="next-act">' + esc(next.tag) + '</b></div>' +
         '</div>' +
         '<p class="lead"><span class="next-act">' + esc(next.name) + '</span> — ' + esc(next.blurb) + '</p>' +
@@ -1266,7 +1284,7 @@
       return '<div class="screen"><div class="run-body"><p class="fineprint">No debrief available.</p></div></div>';
     }
     const cls = R.classes[s.classId];
-    const weapon = R.weapons[s.weaponId];
+    const affinity = R.affinities[s.affinityId] || R.affinities.none;
     const doctrine = R.doctrines[s.doctrineId];
     const title = s.victory ? 'Extraction complete' : (s.abandoned ? 'Run abandoned' : 'Operative down');
     const eyebrow = s.victory ? 'MISSION COMPLETE' : 'SIGNAL LOST';
@@ -1280,7 +1298,7 @@
       ['ACTIONS USED', s.actionsUsed],
       ['DAMAGE DEALT', s.damageDealt],
       ['DAMAGE TAKEN', s.damageTaken],
-      ['INTEL EARNED', '+' + s.intel, true],
+      ['INTEL EARNED', '+' + formatIntel(s.intel), true],
       ['TIME', U.formatTime(s.durationMs)]
     ].map(function (st) {
       return '<div class="summary-stat"><div class="summary-label">' + st[0] + '</div><div class="summary-value' + (st[2] ? ' amber' : '') + '">' + st[1] + '</div></div>';
@@ -1302,7 +1320,7 @@
             '<p class="eyebrow">' + eyebrow + '</p>' +
             '<h2>' + title + '</h2>' +
             '<p class="lead">' + lead + '</p>' +
-            '<p class="fineprint" style="margin-top:12px">' + esc(cls.name) + ' · ' + esc(weapon.name) + ' · ' + esc(doctrine.name) + '</p>' +
+            '<p class="fineprint" style="margin-top:12px">' + esc(cls.name) + ' · ' + esc(affinity.name) + ' · ' + esc(doctrine.name) + '</p>' +
             '<div class="end-summary">' + stats + '</div>' +
             unlockHint +
             '<div class="end-actions">' +
@@ -1362,11 +1380,12 @@
   function helpModal() {
     const rules = [
       ['Turns', 'You get 2 moves each turn. After your second move, the enemies act automatically. The End Turn button or E lets you pass the rest of the turn early.'],
-      ['SP', 'Special points, max 3. SP carries over between turns and battles. Each battle starts with your saved SP, or with your weapon/gear starting SP if that is higher. You also gain 1 SP at the start of turns 3, 5, 7… Sword, Ball, Sword Toss and Focus cost 0 SP; linebounce, Power Stab, Rocket Boots, Fireball, Infect and Defense Down cost 1 SP; Dynamite costs 2 SP.'],
-      ['Move menus', 'Click Ball/Launcher, Sword, Other or Strategies in the top-left panel to open a menu containing only that category’s moves. Pick a move, then a target if needed. Move cards appear in their category menu.'],
-      ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Sword, Power Stab and Infect can only target the closest living enemy. Sword Toss can target any enemy, including one behind others. Linebounce, Fireball, Focus and Defense Down need no target.'],
+      ['SP', 'Special points, max 3. SP carries over between turns and battles. Each battle starts with your saved SP, or with your gear starting SP if that is higher. You also gain 1 SP at the start of turns 3, 5, 7… Sword, Ball, Sword Toss and Focus cost 0 SP; linebounce, Power Stab, Rocket Boots, Fireball, Infect, Extra Fire, Venom, Dodge and Defense Down cost 1 SP; Dynamite costs 2 SP.'],
+      ['Move menus', 'Click Ball/Launcher, Sword, Other or Strategies in the top-left panel to open a menu containing only that category’s moves. Pick a move, then a target if needed. Move cards appear in their category menu. Affinity moves appear in Strategies; Extra Fire does not use a move.'],
+      ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Sword, Power Stab and Infect can only target the closest living enemy. Sword Toss can target any enemy, including one behind others. Extra Fire and Dodge can target any unit, including yourself — click the hero to target yourself. Linebounce, Fireball, Venom, Focus and Defense Down need no target.'],
       ['Blocking', 'Enemy attacks show a block window: 0.5s for instant rushes, 0.6s for stand-off rushes, 0.8s for jump slams. Press SPACE or tap the hero during the window to block that enemy action’s attack damage. Debuffs from the move still apply. Training Wheel puts a red ! above you only while the window is open; without it, you must time the block from the attack animation. You start with 15 HP.'],
       ['Doctrines', 'Training Wheel reveals the block window with a red !. HP+ adds 10 max HP. Card Choice starts you with one of four cards: Sword Toss, Fireball, Focus or Infect.'],
+      ['Affinities', 'Weapons are gone. Choose one affinity instead. No Affinity banks 1% more INTEL on every run. Fire adds Extra Fire, Poison adds Venom, and Wind adds Dodge to Strategies; affinity moves last the whole run.'],
       ['Ball', 'The first hit lands for 1 damage after a 1-second flight. Click during that flight to bounce it back, catch it and throw it again; the second hit also deals 1 damage. Wraith replaces Ball with the Launcher.'],
       ['Launcher', 'Wraith fires a rocket launcher at the chosen target for 2 damage. The closest enemy on each side of the target takes 1 splash damage. The rocket fires immediately after you pick the target.'],
       ['Sword', 'The operative walks in with the sword. Tap or click when the marker is in the green area to deal 3 damage; otherwise it deals 2. Only targets the closest enemy. Basic Sword costs 0 SP.'],
@@ -1378,12 +1397,15 @@
       ['Infect', 'Move card. Closest enemy only; uses the Sword timing. A perfect tap deals 2 damage and 2 turns of Poison; a miss deals 1 and applies no Poison. Costs 1 SP.'],
       ['Fireball', 'Move card. A ball card that ignites every living enemy with 2 turns of Burn. It deals no direct damage. Costs 1 SP.'],
       ['Focus', 'Strategy move card. Trade the rest of your turn for 1 SP. Focus ends your turn immediately. Costs 0 SP.'],
-      ['Strategies', 'The Strategies menu holds Cipher’s Defense Down and any owned Strategy cards. Defense Down costs 1 SP and affects all enemies for 2 turns.'],
+      ['Extra Fire', 'Fire Affinity strategy. Costs 1 SP and targets any unit, including yourself or an enemy. Give it Extra Fire 1: its next attack inflicts Burn for 3 turns. One stack is spent when the attack triggers. Extra Fire does not use one of your two moves.'],
+      ['Venom', 'Poison Affinity strategy. Costs 1 SP and uses one move. Inflict Poison for 2 turns on every enemy. Poison deals 1 damage at the start of its turn and ignores Defense and Block.'],
+      ['Dodge', 'Wind Affinity strategy. Costs 1 SP and uses one move. Choose any unit. It gains Dodge 1 and is invincible to all damage until the end of the enemy phase. The player guards and dodges with a block animation.'],
+      ['Strategies', 'The Strategies menu holds Cipher’s Defense Down, your affinity move (Extra Fire, Venom or Dodge), and any owned Strategy cards. Defense Down costs 1 SP and affects all enemies for 2 turns.'],
       ['Class abilities', 'Vanguard has 1 Defense: every incoming enemy hit deals 1 less damage. Ghost’s first hit in each fight deals +2 damage. Cipher uses Defense Down from Strategies. Wraith’s Ball is replaced by the Launcher.'],
       ['Block points', 'Block points absorb incoming attack damage before HP. They are removed at the start of your turn. Dexterity adds to Block gained; Frail reduces it. Active blocking is a separate timed action and does not spend these points.'],
-      ['Burn, Poison & Toxin', 'Burn deals 1 damage at the end of the afflicted unit’s turn, ignoring Block, for its remaining number of turns. Poison deals 1 damage at the start of its turn for its remaining number of turns. Their badges show damage per turn and remaining turns (for example, Burn 1/turn · 3t). Toxin deals its stacks at the start of the turn, ignoring Block.'],
+      ['Burn, Poison & Toxin', 'Burn deals 1 damage at the end of the afflicted unit’s turn, ignoring Block, for its remaining number of turns. Poison deals 1 damage at the start of its turn, ignoring Defense and Block, for its remaining number of turns. Their badges show damage per turn and remaining turns (for example, Burn 1/turn · 3t). Toxin deals its stacks at the start of the turn, ignoring Block.'],
       ['Enemy attacks', 'Enemies use three attack styles: instant rushes, stand-off rushes and jump slams, with 0.5s, 0.6s and 0.8s block windows. Some enemy attacks also inflict Weak, Vulnerable, Frail, Burn or Toxin.'],
-      ['Elites & gear', 'Elite and boss rooms guarantee a gear choice. Elites also drop one random unowned move card your class can use; claim rewards to learn it. Gear and move cards last the whole run.'],
+      ['Elites & gear', 'Elite rooms can contain 4 to 5 regular enemies alongside the elite group. Elite and boss rooms guarantee a gear choice. Elites also drop one random unowned move card your class can use; claim rewards to learn it. Gear and move cards last the whole run.'],
       ['Hostiles', 'The roster uses Block Tales Enemy Index enemies at 51 base HP or below. Every enemy has 50% more HP in combat and deals 30% less attack damage. Enemies over 20 base HP are bosses; the official bosses below that line fill the elite slots.'],
       ['Enemy Defense', 'Act II and Act III bosses have Defense 1: each incoming hit deals 1 less damage. Enemy Defense is shown as a DEF badge. It reduces normal attacks but not Burn, Poison, Toxin, Thorns or Dynamite, which pierces Defense and Block.'],
       ['Shops & CRED', 'CRED is earned from fights and spent at Black Markets on gear and healing.'],
@@ -1396,12 +1418,12 @@
       return '<div class="rule"><h4>' + esc(s.name) + '</h4><p>' + esc(s.desc) + '</p></div>';
     }).join('');
     return modalWrap('Field Manual',
-      '<p>RECON is a turn-based roguelike action game. Pick a class, weapon and doctrine, then cross three acts, fight through each sector and defeat the act boss. Death ends the run; INTEL is kept.</p>' +
+      '<p>RECON is a turn-based roguelike action game. Pick a class, an affinity and a doctrine, then cross three acts, fight through each sector and defeat the act boss. Death ends the run; INTEL is kept.</p>' +
       '<h3>Rules of engagement</h3><div class="help-rules">' + rules.map(function (r) {
         return '<div class="rule"><h4>' + esc(r[0]) + '</h4><p>' + esc(r[1]) + '</p></div>';
       }).join('') + '</div>' +
       '<h3>Status effects</h3><div class="help-rules">' + statusRules + '</div>' +
-      '<p class="help-note">Hover or tap statuses, intents and gear for details. RECON is a fan-made game inspired by RENPŌ’s class / weapon / affinity structure and the Block Tales Enemy Index; its action mechanics, original sprites, setting and code are its own.</p>',
+      '<p class="help-note">Hover or tap statuses, intents and gear for details. RECON is a fan-made game inspired by RENPŌ’s class / affinity structure and the Block Tales Enemy Index; its action mechanics, original sprites, setting and code are its own.</p>',
       'modal-lg');
   }
 
@@ -1424,7 +1446,8 @@
           '<span class="move-option-art">' + art + '</span>' +
           '<span class="move-option-info">' +
             '<span class="move-option-head"><b>' + esc(action.name) + '</b><em class="move-cost">' + esc(cost) + '</em>' +
-              (action.moveCard ? '<span class="move-card-tag">MOVE CARD</span>' : '') + '</span>' +
+              (action.moveCard ? '<span class="move-card-tag">MOVE CARD</span>' : '') +
+              (action.affinity ? '<span class="move-card-tag">AFFINITY</span>' : '') + '</span>' +
             '<span class="move-option-desc">' + esc(action.desc) + '</span>' +
             (can.ok ? '' : '<span class="move-option-error">' + esc(can.error || 'Unavailable.') + '</span>') +
           '</span>' +
@@ -1841,18 +1864,20 @@
   function showAttackEvent(ev) {
     const anchor = attackEventAnchor(ev);
     if (anchor) {
-      if (ev.hpLoss > 0) floatAt(anchor, '-' + ev.hpLoss, 'dmg');
+      if (ev.dodged) floatAt(anchor, 'DODGED', 'dodge');
+      else if (ev.hpLoss > 0) floatAt(anchor, '-' + ev.hpLoss, 'dmg');
       else if (ev.blocked > 0) floatAt(anchor, '-' + ev.blocked, 'block');
     }
     if (ev.targetKind === 'player') {
       patchPlayerHp(ev.hpAfter, ev.maxHp);
       patchBlockBadge(appEl ? appEl.querySelector('.hero-badges') : null, ev.blockAfter);
+      if (ev.dodged) playHeroDodge();
     } else {
       patchEnemyHp(ev.targetUid, ev.hpAfter, ev.maxHp);
       const unit = foeElement(ev.targetUid);
       patchBlockBadge(unit ? unit.querySelector('.foe-status') : null, ev.blockAfter);
     }
-    if (anchor) pulseHit(anchor);
+    if (anchor && !ev.dodged) pulseHit(anchor);
   }
 
   async function showAttackEvents(events) {
@@ -1941,6 +1966,18 @@
     ring.style.top = (box.top + box.height * 0.5) + 'px';
     layer.appendChild(ring);
     setTimeout(function () { if (ring.parentNode) ring.parentNode.removeChild(ring); }, 460);
+  }
+
+  let lastHeroDodgeAt = 0;
+
+  function playHeroDodge() {
+    const heroArt = heroArtElement();
+    if (!heroArt) return;
+    const now = Date.now();
+    if (now - lastHeroDodgeAt < 320) return;
+    lastHeroDodgeAt = now;
+    setHeroAction('action-dodge', 640);
+    sfx('block');
   }
 
   function showBlockAlert() {
@@ -2143,7 +2180,7 @@
   const DYNAMITE_TIME_MS = 2000;
   const LAUNCHER_AIM_MS = 420;
   const LAUNCHER_FLIGHT_MS = 520;
-  const HERO_ACTION_CLASSES = ['action-throw', 'action-catch', 'action-aim', 'action-sword-ready', 'action-strike', 'action-launcher-aim', 'action-launcher-fire', 'action-scan'];
+  const HERO_ACTION_CLASSES = ['action-throw', 'action-catch', 'action-aim', 'action-sword-ready', 'action-strike', 'action-launcher-aim', 'action-launcher-fire', 'action-scan', 'action-dodge'];
   const ACTION_SWORD_SVG = '<svg viewBox="0 0 64 160" aria-hidden="true"><polygon points="32,5 47,34 47,103 17,103 17,34" fill="#eef8ff" stroke="#2d2431" stroke-width="5" stroke-linejoin="miter"/><rect x="25" y="23" width="9" height="76" fill="#ffffff"/><rect x="37" y="42" width="7" height="34" fill="#c6e2f5"/><rect x="7" y="101" width="50" height="15" rx="4" fill="#ffc53d" stroke="#2d2431" stroke-width="5"/><rect x="25" y="116" width="14" height="34" rx="4" fill="#7a4a32" stroke="#2d2431" stroke-width="5"/></svg>';
   const ACTION_BOOT_PROP_SVG = '<svg viewBox="0 0 96 96" aria-hidden="true"><path d="M25 14h18v25h14l16 15v15H25z" fill="#7a4a32" stroke="#2d2431" stroke-width="5" stroke-linejoin="round"/><path d="M29 24h10v17H29z" fill="#c98a4b"/><path d="M25 70c-8 7-8 16-16 22 11 2 18-4 22-13M47 70c8 6 6 16 15 23 3-9-2-17-8-23" fill="#ffd24a" stroke="#2d2431" stroke-width="3.5" stroke-linejoin="round"/><path d="M56 58h10v3H56z" fill="#c9d5e0" stroke="#2d2431" stroke-width="2"/></svg>';
   const ACTION_DYNAMITE_SVG = '<svg viewBox="0 0 96 96" aria-hidden="true"><rect x="27" y="35" width="30" height="54" rx="6" transform="rotate(24 42 62)" fill="#d83b3f" stroke="#2d2431" stroke-width="5"/><rect x="30" y="48" width="24" height="7" transform="rotate(24 42 52)" fill="#f6d36a"/><rect x="32" y="70" width="20" height="7" transform="rotate(24 42 74)" fill="#8e1e26"/><path d="M57 40c4-10 12-16 22-20" fill="none" stroke="#2d2431" stroke-width="4" stroke-linecap="round"/><circle cx="80" cy="19" r="5" fill="#ffe36b" stroke="#ff8a1f" stroke-width="2"/></svg>';
@@ -2999,6 +3036,79 @@
     return applied.ok;
   }
 
+  function targetArtForUid(uid) {
+    return uid === 'player' ? heroArtElement() : enemyTargetArt(uid);
+  }
+
+  async function playExtraFireAction(targetUid) {
+    const heroArt = heroArtElement();
+    const targetArt = targetArtForUid(targetUid);
+    if (!heroArt || !targetArt) throw new Error('Target unavailable.');
+    const layer = actionLayer();
+    const box = actionDomBox(targetArt);
+    const ring = document.createElement('span');
+    ring.className = 'fx-scan fire';
+    ring.style.left = box.cx + 'px';
+    ring.style.top = (box.top + box.height * 0.44) + 'px';
+    layer.appendChild(ring);
+    setHeroAction('action-aim', 480);
+    updateActionHint(targetUid === 'player' ? 'Extra Fire on yourself!' : 'Extra Fire on the target!');
+    sfx('power');
+    await waitMs(300);
+    const applied = await applyPlayerActionOutcome('extra_fire', targetUid, {});
+    if (applied.ok) floatAt(targetArt, 'EXTRA FIRE', 'info');
+    await waitMs(220);
+    if (ring.parentNode) ring.parentNode.removeChild(ring);
+    return applied.ok;
+  }
+
+  async function playVenomAction() {
+    const targetArts = runAliveEnemyArts();
+    if (!targetArts.length) throw new Error('Target unavailable.');
+    const layer = actionLayer();
+    const rings = [];
+    targetArts.forEach(function (art) {
+      const box = actionDomBox(art);
+      const ring = document.createElement('span');
+      ring.className = 'fx-scan venom';
+      ring.style.left = box.cx + 'px';
+      ring.style.top = (box.top + box.height * 0.44) + 'px';
+      layer.appendChild(ring);
+      rings.push(ring);
+    });
+    setHeroAction('action-scan', 520);
+    updateActionHint('Venom — poison them all!');
+    sfx('power');
+    await waitMs(330);
+    const applied = await applyPlayerActionOutcome('venom', null, {});
+    if (applied.ok) targetArts.forEach(function (art) { if (art && art.isConnected) floatAt(art, 'POISON', 'info'); });
+    await waitMs(200);
+    rings.forEach(function (ring) { if (ring.parentNode) ring.parentNode.removeChild(ring); });
+    return applied.ok;
+  }
+
+  async function playDodgeAction(targetUid) {
+    const targetArt = targetArtForUid(targetUid);
+    if (!targetArt) throw new Error('Target unavailable.');
+    const layer = actionLayer();
+    const box = actionDomBox(targetArt);
+    const ring = document.createElement('span');
+    ring.className = 'fx-scan';
+    ring.style.left = box.cx + 'px';
+    ring.style.top = (box.top + box.height * 0.44) + 'px';
+    layer.appendChild(ring);
+    setHeroAction('action-aim', 420);
+    updateActionHint(targetUid === 'player' ? 'Dodge — guard up!' : 'Dodge on the target!');
+    sfx('power');
+    if (targetUid === 'player') playHeroDodge();
+    await waitMs(330);
+    const applied = await applyPlayerActionOutcome('dodge', targetUid, {});
+    if (applied.ok) floatAt(targetArt, 'DODGE', 'dodge');
+    await waitMs(250);
+    if (ring.parentNode) ring.parentNode.removeChild(ring);
+    return applied.ok;
+  }
+
   function runAliveEnemyArts() {
     const run = state.run;
     if (!run || !run.combat) return [];
@@ -3032,6 +3142,9 @@
       else if (actionId === 'other') applied = await playDynamiteAction(targetUid);
       else if (actionId === 'launcher') applied = await playLauncherAction(targetUid);
       else if (actionId === 'defense_down') applied = await playDefenseDownAction();
+      else if (actionId === 'extra_fire') applied = await playExtraFireAction(targetUid);
+      else if (actionId === 'venom') applied = await playVenomAction();
+      else if (actionId === 'dodge') applied = await playDodgeAction(targetUid);
     } catch (err) {
       console.error(err);
       showToast('Unexpected error while resolving that action.', true);
@@ -3070,6 +3183,9 @@
     if (actionId === 'infect') return 'Tap in the green to poison the closest enemy!';
     if (actionId === 'fireball') return 'Fireball — ignite them all!';
     if (actionId === 'focus') return 'Focus — trade this turn for 1 SP.';
+    if (actionId === 'extra_fire') return 'Extra Fire — choose any unit!';
+    if (actionId === 'venom') return 'Venom — poison every enemy!';
+    if (actionId === 'dodge') return 'Dodge — guard your target!';
     return null;
   }
 
@@ -3095,6 +3211,17 @@
         const closest = E.eligibleTargets(run, actionId)[0];
         if (!closest || closest.uid !== targetUid) {
           showToast('That move can only target the closest enemy.', true);
+          sfx('error');
+          return;
+        }
+      }
+    } else if (action.target === 'any') {
+      if (targetUid === 'player') {
+        if (run.combat.player.hp <= 0) return;
+      } else {
+        const target = run.combat.enemies.find(function (e) { return e.uid === targetUid && e.alive; });
+        if (!target) {
+          showToast('Choose an enemy or yourself.', true);
           sfx('error');
           return;
         }
@@ -3127,7 +3254,8 @@
     }
     const alive = run.combat.enemies.filter(function (e) { return e.alive; });
     if (!alive.length) return;
-    if (action.target === 'enemy' && alive.length > 1) {
+    const needsChoice = action.target === 'any' || (action.target === 'enemy' && alive.length > 1);
+    if (needsChoice) {
       if (state.selectedAction === actionId) {
         state.selectedAction = null;
         sfx('select');
@@ -3226,7 +3354,7 @@
     state.screen = nextScreen || 'title';
     saveState();
     render();
-    showToast('Run abandoned. +' + (summary ? summary.intel : 0) + ' INTEL banked.');
+    showToast('Run abandoned. +' + formatIntel(summary ? summary.intel : 0) + ' INTEL banked.');
   }
 
   function handleTargetClick(uid) {
@@ -3236,6 +3364,11 @@
     if (!actionId) return;
     const action = R.actions[actionId];
     if (!action) return;
+    if (uid === 'player') {
+      if (action.target !== 'any') return;
+      startPlayerAction(actionId, 'player');
+      return;
+    }
     const eligible = E.eligibleTargets(run, actionId);
     if (!eligible.some(function (e) { return e.uid === uid; })) {
       if (action.closestOnly) {
@@ -3459,12 +3592,15 @@
         render();
         return;
       }
-      case 'pickWeapon':
-        state.loadout.weaponId = el.dataset.id;
+      case 'pickAffinity': {
+        const id = el.dataset.id;
+        if (!R.affinities[id]) return;
+        state.loadout.affinityId = id;
         saveState();
         sfx('select');
         render();
         return;
+      }
       case 'pickDoctrine': {
         const id = el.dataset.id;
         if (!R.doctrines[id]) return;
@@ -3512,7 +3648,7 @@
           lo.starterCardId = R.starterCardIds[0];
         }
         const seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-        state.run = E.createRun({ classId: lo.classId, weaponId: lo.weaponId, doctrineId: lo.doctrineId, starterCardId: lo.starterCardId, seed: seed });
+        state.run = E.createRun({ classId: lo.classId, affinityId: lo.affinityId, doctrineId: lo.doctrineId, starterCardId: lo.starterCardId, seed: seed });
         state.screen = 'run';
         state.modal = null;
         state.selectedAction = null;
@@ -3545,7 +3681,9 @@
       case 'openActionMenu': {
         const run = state.run;
         if (!run || run.phase !== 'combat' || !run.combat || state.busy || state.animating) return;
-        if ((run.combat.movesThisTurn || 0) >= E.MAX_MOVES) {
+        const inCategory = R.actionsInCategory(run, el.dataset.id);
+        const canUseWithoutMove = inCategory.some(function (a) { return a.usesMove === false; });
+        if ((run.combat.movesThisTurn || 0) >= E.MAX_MOVES && !canUseWithoutMove) {
           showToast('You already used both moves this turn.', true);
           return;
         }
@@ -3575,6 +3713,9 @@
         return;
       case 'targetEnemy':
         handleTargetClick(el.dataset.uid);
+        return;
+      case 'targetPlayer':
+        handleTargetClick('player');
         return;
       case 'endTurn':
         runAsyncSafe(doEndTurn());

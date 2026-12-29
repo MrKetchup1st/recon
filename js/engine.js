@@ -24,7 +24,7 @@
   E.ACTS = ACTS;
 
   const DEBUFFS = ['vulnerable', 'defenseDown', 'weak', 'frail', 'burn', 'poison', 'toxin'];
-  const STATUS_KEYS = ['strength', 'dexterity', 'vulnerable', 'defenseDown', 'weak', 'frail', 'burn', 'poison', 'toxin', 'regen', 'thorns'];
+  const STATUS_KEYS = ['strength', 'dexterity', 'vulnerable', 'defenseDown', 'weak', 'frail', 'burn', 'poison', 'toxin', 'regen', 'thorns', 'extraFire', 'dodge'];
   const GEAR_PRICE = { common: 85, uncommon: 115, rare: 145 };
 
   /* ------------------------------------------------------------------ */
@@ -63,6 +63,29 @@
 
   function hasGear(run, id) {
     return !!run.gear && run.gear.indexOf(id) !== -1;
+  }
+
+  function affinityOf(run) {
+    return (R.affinities && R.affinities[run && run.affinityId]) || {};
+  }
+
+  function actionAllowedByAffinity(action, run) {
+    return !action.affinity || action.affinity === ((run && run.affinityId) || 'none');
+  }
+
+  function actionUsesMove(action) {
+    return !action || action.usesMove !== false;
+  }
+
+  function intelMultiplier(run) {
+    const mult = affinityOf(run).intelMult;
+    return mult == null ? 1 : mult;
+  }
+
+  function addIntel(run, base) {
+    const gained = Math.round((Number(base) || 0) * intelMultiplier(run) * 100) / 100;
+    run.intelEarned = Math.round(((run.intelEarned || 0) + gained) * 100) / 100;
+    return gained;
   }
 
   function addLog(run, text) {
@@ -115,14 +138,14 @@
   E.createRun = function (opts) {
     opts = opts || {};
     const classId = opts.classId || 'vanguard';
-    const weaponId = opts.weaponId || 'knife';
     const doctrineId = opts.doctrineId || 'training_wheel';
+    const affinityId = opts.affinityId || 'none';
     const cls = R.classes[classId];
-    const weapon = R.weapons[weaponId];
     const doctrine = R.doctrines[doctrineId];
+    const affinity = R.affinities[affinityId];
     if (!cls) throw new Error('Unknown class: ' + classId);
-    if (!weapon) throw new Error('Unknown weapon: ' + weaponId);
     if (!doctrine) throw new Error('Unknown doctrine: ' + doctrineId);
+    if (!affinity) throw new Error('Unknown affinity: ' + affinityId);
     const starterIds = R.starterCardIds || [];
     const starterCardId = doctrine.startingCard
       ? (opts.starterCardId || starterIds[0] || null)
@@ -133,16 +156,16 @@
     const seed = opts.seed != null ? (opts.seed >>> 0) : ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
 
     const run = {
-      v: 4,
+      v: 5,
       seed: seed,
       rngState: seed || 1,
       classId: classId,
-      weaponId: weaponId,
+      affinityId: affinityId,
       doctrineId: doctrineId,
       starterCardId: starterCardId,
       act: 0,
       hp: 0,
-      maxHp: cls.hp + (weapon.maxHp || 0) + (doctrine.maxHp || 0),
+      maxHp: cls.hp + (doctrine.maxHp || 0),
       sp: 0,
       credits: START_CREDITS,
       gear: [],
@@ -271,7 +294,23 @@
       id = pick.join(',');
     }
     run.lastEncounterId = id;
-    return pick.slice();
+    const group = pick.slice();
+    if (kind === 'elite') {
+      /* Elite rooms field a full squad of 4-5 regular enemies alongside the
+       * elite group. Extra picks are drawn from the current act's normal pool. */
+      const normalPool = (R.encounters.normal[run.act] || []).reduce(function (all, wave) {
+        return all.concat(wave);
+      }, []).filter(function (enemyId) {
+        const def = R.enemies[enemyId];
+        return def && def.tag === 'normal';
+      });
+      const extras = U.rng.int(run, 4, 5);
+      for (let i = 0; i < extras; i++) {
+        const extra = U.rng.pick(run, normalPool);
+        if (extra) group.push(extra);
+      }
+    }
+    return group;
   }
 
   E.enterNode = function (run, index) {
@@ -350,8 +389,8 @@
       } else {
         const healed = Math.min(run.maxHp - run.hp, Math.floor(run.maxHp * 0.2));
         run.hp += healed;
-        run.intelEarned += 5;
-        run.actClear = { fromAct: run.act, healed: healed, intel: 5 };
+        const intel = addIntel(run, 5);
+        run.actClear = { fromAct: run.act, healed: healed, intel: intel };
         run.phase = 'actClear';
       }
     } else {
@@ -400,9 +439,7 @@
   function startingSp(run) {
     if (!run) return 0;
     let total = 0;
-    const weapon = R.weapons && R.weapons[run.weaponId];
     const doctrine = R.doctrines && R.doctrines[run.doctrineId];
-    if (weapon && weapon.startSp) total += weapon.startSp;
     if (doctrine && doctrine.startSp) total += doctrine.startSp;
     for (const gearId of run.gear || []) {
       const gear = R.gearById[gearId];
@@ -412,7 +449,7 @@
   }
   E.startingSp = startingSp;
 
-  /* Unspent SP is saved between battles. Weapon/gear starting SP is a floor
+  /* Unspent SP is saved between battles. Gear/doctrine starting SP is a floor
    * for each new battle, not an extra add-on to the saved amount. */
   function bankedSp(run) {
     if (!run) return 0;
@@ -514,11 +551,9 @@
     const c = run.combat;
     const p = c.player;
     const cls = R.classes[run.classId];
-    const weapon = R.weapons[run.weaponId];
     const doctrine = R.doctrines[run.doctrineId];
 
     p.sp = bankedSp(run);
-    if (weapon.startStrength) addStatus(p, 'strength', weapon.startStrength);
     if (doctrine.startStrength) addStatus(p, 'strength', doctrine.startStrength);
     if (doctrine.startBlock) p.block += doctrine.startBlock;
 
@@ -616,12 +651,13 @@
     const blockBefore = p.block;
     let dmg = incoming;
     let blocked = 0;
-    if (!opts.ignoreBlock) {
+    const dodged = statusOf(p, 'dodge') > 0;
+    if (!dodged && !opts.ignoreBlock) {
       blocked = Math.min(p.block, dmg);
       p.block -= blocked;
       dmg -= blocked;
     }
-    const hpLoss = dmg;
+    const hpLoss = dodged ? 0 : dmg;
     if (hpLoss > 0) {
       p.hp = Math.max(0, p.hp - hpLoss);
       run.stats.damageTaken += hpLoss;
@@ -639,14 +675,16 @@
         hpAfter: p.hp,
         blockBefore: blockBefore,
         blockAfter: p.block,
-        maxHp: run.maxHp
+        maxHp: run.maxHp,
+        dodged: dodged
       });
     }
-    return { blocked: blocked, hpLoss: hpLoss };
+    return { blocked: blocked, hpLoss: hpLoss, dodged: dodged };
   }
 
   function trueDamageEnemy(run, enemy, amount, source) {
     if (!enemy.alive) return 0;
+    if (statusOf(enemy, 'dodge') > 0) return 0;
     const dmg = Math.max(0, Math.floor(amount));
     const before = enemy.hp;
     enemy.hp = Math.max(0, enemy.hp - dmg);
@@ -673,6 +711,7 @@
     opts = opts || {};
     const p = run.combat.player;
     if (!enemy || !enemy.alive) return 0;
+    if (statusOf(enemy, 'dodge') > 0) return 0;
     let amount = Math.max(0, base);
     if (opts.isAttack) {
       amount += statusOf(p, 'strength');
@@ -729,6 +768,30 @@
       if (def.phase2.buff) addStatus(enemy, def.phase2.buff.status, def.phase2.buff.value);
       if (def.phase2.announce) addLog(run, def.phase2.announce);
     }
+  }
+
+  /* Extra Fire is an attack buff. When the buffed unit makes its next attack,
+   * every surviving target of that attack gets Burn 3 and one stack is spent. */
+  function triggerExtraFire(run, attacker, targets) {
+    if (!attacker || statusOf(attacker, 'extraFire') <= 0) return false;
+    if (!targets || !targets.length) return false;
+    const seen = {};
+    let burned = 0;
+    targets.forEach(function (target) {
+      if (!target) return;
+      const targetKey = target === run.combat.player ? 'player' : target.uid;
+      if (seen[targetKey]) return;
+      seen[targetKey] = true;
+      const alive = target === run.combat.player ? target.hp > 0 : target.alive;
+      if (alive) {
+        addStatus(target, 'burn', 3);
+        burned += 1;
+      }
+    });
+    attacker.statuses.extraFire -= 1;
+    const owner = attacker === run.combat.player ? 'Your Extra Fire' : attacker.name + '’s Extra Fire';
+    addLog(run, owner + (burned ? ' burns ' + burned + (burned === 1 ? ' target' : ' targets') + ' for 3 turns.' : ' is spent.'));
+    return true;
   }
 
   /* ------------------------------------------------------------------ */
@@ -812,6 +875,18 @@
     return eligibleTargetsForAction(run, R.actions && R.actions[actionId]);
   };
 
+  E.eligibleUnits = function (run, actionId) {
+    const action = R.actions && R.actions[actionId];
+    if (!run || !run.combat || !action) return [];
+    if (action.target === 'any') {
+      return [{ uid: 'player', name: 'You', isPlayer: true }].concat(aliveEnemies(run.combat));
+    }
+    if (action.target === 'self') {
+      return [{ uid: 'player', name: 'You', isPlayer: true }];
+    }
+    return aliveEnemies(run.combat);
+  };
+
   function moveCardUnlocked(action, run) {
     if (!action.moveCard) return true;
     return !!run.moves && run.moves.indexOf(action.id) !== -1;
@@ -830,8 +905,9 @@
     const action = R.actions && R.actions[actionId];
     if (!action) return { ok: false, error: 'Unknown action.' };
     if (!actionAllowedForClass(action, run)) return { ok: false, error: 'That action is not available to this class.' };
+    if (!actionAllowedByAffinity(action, run)) return { ok: false, error: 'That action is not available with this affinity.' };
     if (!moveCardUnlocked(action, run)) return { ok: false, error: 'That move card has not been unlocked.' };
-    if ((run.combat.movesThisTurn || 0) >= MOVES_PER_TURN) return { ok: false, error: 'You already used both moves this turn.' };
+    if (actionUsesMove(action) && (run.combat.movesThisTurn || 0) >= MOVES_PER_TURN) return { ok: false, error: 'You already used both moves this turn.' };
     if (run.combat.player.sp < (action.spCost || 0)) return { ok: false, error: 'Not enough SP.' };
     if (action.target === 'enemy' && !aliveEnemies(run.combat).length) return { ok: false, error: 'There are no targets.' };
     if (action.target === 'all' && !aliveEnemies(run.combat).length) return { ok: false, error: 'There are no targets.' };
@@ -843,10 +919,11 @@
     const action = R.actions && R.actions[actionId];
     if (!action) return { ok: false, error: 'Unknown action.' };
     if (!actionAllowedForClass(action, run)) return { ok: false, error: 'That action is not available to this class.' };
+    if (!actionAllowedByAffinity(action, run)) return { ok: false, error: 'That action is not available with this affinity.' };
     if (!moveCardUnlocked(action, run)) return { ok: false, error: 'That move card has not been unlocked.' };
     const c = run.combat;
     const p = c.player;
-    if ((c.movesThisTurn || 0) >= MOVES_PER_TURN) return { ok: false, error: 'You already used both moves this turn.' };
+    if (actionUsesMove(action) && (c.movesThisTurn || 0) >= MOVES_PER_TURN) return { ok: false, error: 'You already used both moves this turn.' };
     if (p.sp < (action.spCost || 0)) return { ok: false, error: 'Not enough SP.' };
 
     let target = null;
@@ -862,11 +939,15 @@
         if (!target && alive.length === 1) target = alive[0];
         if (!target) return { ok: false, error: 'Choose a target.' };
       }
+    } else if (action.target === 'any') {
+      if (targetUid === 'player') target = p;
+      else if (targetUid) target = c.enemies.find(function (e) { return e.uid === targetUid && e.alive; }) || null;
+      if (!target) return { ok: false, error: 'Choose a target.' };
     }
 
     p.sp -= action.spCost || 0;
     run.stats.actionsUsed += 1;
-    c.movesThisTurn = (c.movesThisTurn || 0) + 1;
+    if (actionUsesMove(action)) c.movesThisTurn = (c.movesThisTurn || 0) + 1;
     addLog(run, 'You use ' + action.name + '.');
 
     const prevFxCapture = fxCapture;
@@ -909,6 +990,29 @@
         return { ok: true, damage: 0, hits: 0, burned: targets.length };
       }
 
+      if (action.id === 'extra_fire') {
+        addStatus(target, 'extraFire', 1);
+        addLog(run, (target === p ? 'You gain' : target.name + ' gains') + ' Extra Fire.');
+        settleCombat(run);
+        return { ok: true, damage: 0, hits: 0, extraFire: target === p ? 'player' : target.uid };
+      }
+
+      if (action.id === 'venom') {
+        const turns = action.statusTurns || 2;
+        const targets = aliveEnemies(c);
+        targets.forEach(function (e) { addStatus(e, 'poison', turns); });
+        addLog(run, 'Venom poisons ' + targets.length + (targets.length === 1 ? ' enemy' : ' enemies') + ' for ' + turns + ' turns.');
+        settleCombat(run);
+        return { ok: true, damage: 0, hits: 0, poisoned: targets.length };
+      }
+
+      if (action.id === 'dodge') {
+        target.statuses.dodge = 1;
+        addLog(run, (target === p ? 'You gain' : target.name + ' gains') + ' Dodge 1 until the end of the enemy phase.');
+        settleCombat(run);
+        return { ok: true, damage: 0, hits: 0, dodge: target === p ? 'player' : target.uid };
+      }
+
       let hits;
       if (action.id === 'linebounce') {
         const targets = aliveEnemies(c);
@@ -939,6 +1043,10 @@
           ignoreBlock: !!action.pierceBlock,
           ignoreDefense: !!action.pierceDefense
         });
+      }
+
+      if (hitCount > 0) {
+        triggerExtraFire(run, p, hits.filter(function (hit) { return hit.target && hit.dmg > 0; }).map(function (hit) { return hit.target; }));
       }
 
       let appliedBurn = false;
@@ -999,6 +1107,7 @@
         bonus = cls.firstHitBonus;
       }
       hpLost = damageEnemy(run, target, BALL_HIT_DAMAGE, { isAttack: true, bonus: bonus });
+      triggerExtraFire(run, p, [target]);
       if (hpLost <= 0 && !bounceRequested) addLog(run, action.name + ' does no damage.');
       settleCombat(run);
     } finally {
@@ -1028,6 +1137,7 @@
     try {
       if (fxCapture) fxBeginGroup();
       hpLost = damageEnemy(run, target, BALL_BOUNCE_DAMAGE, { isAttack: true });
+      triggerExtraFire(run, run.combat.player, [target]);
       settleCombat(run);
     } finally {
       detachRun(run);
@@ -1064,7 +1174,11 @@
         for (let h = 0; h < hits; h++) {
           if (!enemy.alive || p.hp <= 0) break;
           const res = hurtPlayer(run, dmg, { attack: true, attackerUid: enemy.uid });
-          addLog(run, enemy.name + ' hits you for ' + dmg + (res.blocked ? ' (' + res.blocked + ' blocked)' : '') + '.');
+          if (res.dodged) {
+            addLog(run, 'You dodge ' + enemy.name + '’s attack.');
+          } else {
+            addLog(run, enemy.name + ' hits you for ' + dmg + (res.blocked ? ' (' + res.blocked + ' blocked)' : '') + '.');
+          }
           if (res.hpLoss > 0 && statusOf(p, 'thorns') > 0) {
             const th = statusOf(p, 'thorns');
             addLog(run, 'Thorns lashes ' + enemy.name + ' for ' + th + '.');
@@ -1090,6 +1204,10 @@
       } else {
         throw new Error('Unknown enemy effect: ' + eff.op);
       }
+    }
+
+    if (move.effects.some(function (eff) { return eff.op === 'atk'; }) && enemy.alive && p.hp > 0) {
+      triggerExtraFire(run, enemy, [p]);
     }
 
     if (enemy.pattern === patternBefore) {
@@ -1175,7 +1293,15 @@
   }
 
   function finishEnemyTurnInternal(run) {
-    if (run.phase === 'combat' && run.combat.player.hp > 0) startPlayerTurn(run, false);
+    if (run.phase === 'combat' && run.combat.player.hp > 0) {
+      const c = run.combat;
+      /* Dodge 1 lasts through exactly one enemy phase. */
+      if (c.player.statuses) c.player.statuses.dodge = 0;
+      c.enemies.forEach(function (enemy) {
+        if (enemy.statuses && enemy.statuses.dodge) enemy.statuses.dodge = 0;
+      });
+      startPlayerTurn(run, false);
+    }
     return { ok: true };
   }
 
@@ -1316,8 +1442,7 @@
     if (hasGear(run, 'cache')) credits = Math.round(credits * 1.25);
     run.credits += credits;
 
-    const intel = kind === 'boss' ? 5 : kind === 'elite' ? 2 : 1;
-    run.intelEarned += intel;
+    const intel = addIntel(run, kind === 'boss' ? 5 : kind === 'elite' ? 2 : 1);
 
     let gears = [];
     if (kind === 'elite' || kind === 'boss') {
@@ -1565,7 +1690,7 @@
       victory: victory,
       abandoned: !!run.abandoned,
       classId: run.classId,
-      weaponId: run.weaponId,
+      affinityId: run.affinityId,
       doctrineId: run.doctrineId,
       actsCleared: run.stats.actsCleared,
       roomsCleared: run.stats.roomsCleared,
@@ -1573,14 +1698,14 @@
       actionsUsed: run.stats.actionsUsed,
       damageDealt: run.stats.damageDealt,
       damageTaken: run.stats.damageTaken,
-      intel: run.intelEarned,
+      intel: Math.round((run.intelEarned || 0) * 100) / 100,
       credits: run.credits,
       durationMs: Math.max(0, Date.now() - run.startedAt),
       hp: run.hp,
       maxHp: run.maxHp,
       act: run.act
     };
-    meta.intel += run.intelEarned;
+    meta.intel = Math.round((meta.intel + (run.intelEarned || 0)) * 100) / 100;
     meta.runs += 1;
     if (victory) meta.wins += 1;
     meta.bestAct = Math.max(meta.bestAct, run.stats.actsCleared);

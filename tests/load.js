@@ -13,7 +13,7 @@ function freshCombat(opts) {
   opts = opts || {};
   const run = E.createRun({
     classId: opts.classId || 'vanguard',
-    weaponId: opts.weaponId || 'knife',
+    affinityId: opts.affinityId || 'none',
     doctrineId: opts.doctrineId || 'training_wheel',
     starterCardId: opts.starterCardId,
     seed: opts.seed != null ? opts.seed : 1234,

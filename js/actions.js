@@ -68,6 +68,41 @@
       statusTurns: 2,
       desc: 'Apply Defense Down to all enemies for 2 turns. Defense Down makes each hit against them deal +1 damage.'
     },
+    extra_fire: {
+      id: 'extra_fire',
+      category: 'strategies',
+      label: 'Strategies',
+      name: 'Extra Fire',
+      spCost: 1,
+      target: 'any',
+      tone: 'orange',
+      affinity: 'fire',
+      usesMove: false,
+      desc: 'Give any unit Extra Fire 1. Its next attack inflicts Burn for 3 turns. This move costs 1 SP and does not use one of your two moves.'
+    },
+    venom: {
+      id: 'venom',
+      category: 'strategies',
+      label: 'Strategies',
+      name: 'Venom',
+      spCost: 1,
+      target: 'all',
+      tone: 'cyan',
+      affinity: 'poison',
+      statusTurns: 2,
+      desc: 'Inflict Poison for 2 turns on every enemy. Poison deals 1 damage at the start of its turn and pierces Defense and Block.'
+    },
+    dodge: {
+      id: 'dodge',
+      category: 'strategies',
+      label: 'Strategies',
+      name: 'Dodge',
+      spCost: 1,
+      target: 'any',
+      tone: 'cyan',
+      affinity: 'wind',
+      desc: 'Give any unit Dodge 1 until the end of the enemy phase. A unit with Dodge is invincible to all damage.'
+    },
     linebounce: {
       id: 'linebounce',
       category: 'ball',
@@ -205,6 +240,7 @@
     return Object.keys(R.actions).map(function (id) { return R.actions[id]; }).filter(function (action) {
       if (action.category !== categoryId) return false;
       if (!R.actionAllowedForClass(action, run.classId)) return false;
+      if (action.affinity && action.affinity !== (run.affinityId || 'none')) return false;
       return !action.moveCard || moves.indexOf(action.id) !== -1;
     });
   };

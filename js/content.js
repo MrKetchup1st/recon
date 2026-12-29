@@ -1,4 +1,4 @@
-/* RECON — run content: classes, weapons, doctrines, gear, events, acts. */
+/* RECON — run content: classes, affinities, doctrines, gear, events, acts. */
 (function (global) {
   'use strict';
   const R = (global.Recon = global.Recon || {});
@@ -31,7 +31,7 @@
       defense: 1
     },
     ghost: {
-      id: 'ghost', name: 'Ghost', role: 'The knife', glyph: 'G', color: '#4fe3d0', hp: 15, unlockCost: 0,
+      id: 'ghost', name: 'Ghost', role: 'The opening', glyph: 'G', color: '#4fe3d0', hp: 15, unlockCost: 0,
       blurb: 'Be somewhere else when the shooting starts.',
       passive: { name: 'Predator', desc: 'The first hit of each fight deals +2 damage.' },
       firstHitBonus: 2
@@ -44,29 +44,38 @@
     },
     wraith: {
       id: 'wraith', name: 'Wraith', role: 'The long rot', glyph: 'W', color: '#a78bfa', hp: 15, unlockCost: 50,
-      blurb: 'Patience is a weapon. So is time.',
+      blurb: 'Patience is a tool. So is time.',
       passive: { name: 'Launcher', desc: 'Ball is replaced by the Launcher: 2 damage to the target, 1 damage to the closest enemy on each side.' },
       ballAction: 'launcher'
     }
   };
 
-  R.weapons = {
-    knife: {
-      id: 'knife', name: 'Vibroknife', glyph: '◢', color: '#4fe3d0',
-      bonus: 'Start each combat with 1 SP.',
-      startSp: 1
+  /* The four affinities replace weapons. None is deliberately small: it
+   * grants +1% INTEL on every completed run. The elemental affinities each
+   * add a permanent Strategy move for the whole run. */
+  R.affinities = {
+    none: {
+      id: 'none', name: 'No Affinity', glyph: '∅', color: '#9aa7b4',
+      bonus: 'No elemental power. Every completed run banks 1% more INTEL.',
+      intelMult: 1.01
     },
-    rifle: {
-      id: 'rifle', name: 'Rail Rifle', glyph: '⌖', color: '#f5b642',
-      bonus: 'Start each combat with 1 Strength.',
-      startStrength: 1
+    fire: {
+      id: 'fire', name: 'Fire Affinity', glyph: '♨', color: '#ff8f5a',
+      bonus: 'Strategies: Extra Fire (1 SP). Give any unit Extra Fire 1; its next attack inflicts Burn for 3 turns. Extra Fire does not use a move.',
+      strategyAction: 'extra_fire'
     },
-    breacher: {
-      id: 'breacher', name: 'Breach Shotgun', glyph: '▰', color: '#ff8f5a',
-      bonus: 'Gain 8 additional max HP.',
-      maxHp: 8
+    poison: {
+      id: 'poison', name: 'Poison Affinity', glyph: '☣', color: '#7bc96f',
+      bonus: 'Strategies: Venom (1 SP). Inflict 2 turns of Poison on every enemy. Poison ignores Defense and Block.',
+      strategyAction: 'venom'
+    },
+    wind: {
+      id: 'wind', name: 'Wind Affinity', glyph: '≋', color: '#7dd3fc',
+      bonus: 'Strategies: Dodge (1 SP). Give any unit Dodge 1 for one turn, making it invincible to damage until the end of the enemy phase.',
+      strategyAction: 'dodge'
     }
   };
+  R.affinityIds = Object.keys(R.affinities);
 
   R.doctrines = {
     training_wheel: {
@@ -169,7 +178,6 @@
   ];
 
   R.doctrineIds = Object.keys(R.doctrines);
-  R.weaponIds = Object.keys(R.weapons);
   R.classIds = Object.keys(R.classes);
 
   R.statusInfo = {
@@ -183,7 +191,9 @@
     poison: { name: 'Poison', debuff: true, desc: 'At the start of its turn, takes 1 damage (ignores Block), then drops by 1. The number is its remaining turns.' },
     toxin: { name: 'Toxin', debuff: true, desc: 'At the start of its turn, takes N damage (ignores Block), then drops by 1.' },
     regen: { name: 'Regen', debuff: false, desc: 'At the end of its turn, heals N HP, then drops by 1.' },
-    thorns: { name: 'Thorns', debuff: false, desc: 'When hit by an attack that deals HP damage, deals N damage back, ignoring Block.' }
+    thorns: { name: 'Thorns', debuff: false, desc: 'When hit by an attack that deals HP damage, deals N damage back, ignoring Block.' },
+    extraFire: { name: 'Extra Fire', debuff: false, desc: 'The next attack made by this unit inflicts Burn for 3 turns. One stack is consumed when it triggers.' },
+    dodge: { name: 'Dodge', debuff: false, desc: 'Invincible to all damage until the end of the enemy phase.' }
   };
 
   R.powerInfo = {
@@ -209,7 +219,9 @@
     dexterity: { label: 'Dexterity', desc: 'Each stack adds +1 Block whenever you gain Block.' },
     thorns: { label: 'Thorns', desc: 'When hit by an attack that deals HP damage, deals damage back equal to its stacks, ignoring Block.' },
     regen: { label: 'Regen', desc: 'At the end of its turn, heals HP equal to its stacks, then drops by 1.' },
-    sp: { label: 'SP', desc: 'Special points spent on moves. Max 3. SP carries over between turns and battles: each battle starts with your saved SP, or your weapon/gear starting SP if higher. Sword, Ball, Sword Toss and Focus cost 0; most special moves cost 1; Dynamite costs 2. Gain 1 SP at the start of every second turn after the first.' },
+    extraFire: { label: 'Extra Fire', desc: 'The next attack made by this unit inflicts Burn for 3 turns. One stack is consumed when it triggers.' },
+    dodge: { label: 'Dodge', desc: 'Invincible to all damage until the end of the enemy phase.' },
+    sp: { label: 'SP', desc: 'Special points spent on moves. Max 3. SP carries over between turns and battles: each battle starts with your saved SP, or your gear starting SP if higher. Sword, Ball, Sword Toss and Focus cost 0; most special moves cost 1; Dynamite costs 2. Gain 1 SP at the start of every second turn after the first.' },
     heal: { label: 'Heal', desc: 'Restores HP, up to your maximum HP.' },
     hp: { label: 'HP', desc: 'Health points. A unit is defeated when its HP reaches 0.' },
     debuff: { label: 'Debuff', desc: 'A negative status such as Weak, Vulnerable, Frail, Defense Down, Burn, Poison or Toxin.' }
@@ -217,7 +229,7 @@
 
   R.nodeInfo = {
     combat: { label: 'Skirmish', code: 'SKM', glyph: '⚔', desc: 'A hostile patrol blocks the route.' },
-    elite: { label: 'Elite', code: 'ELT', glyph: '☠', desc: 'A dangerous target. Guarantees gear and, when possible, a move card.' },
+    elite: { label: 'Elite', code: 'ELT', glyph: '☠', desc: 'A dangerous target with a squad of 4-5 regular enemies. Guarantees gear and, when possible, a move card.' },
     rest: { label: 'Safehouse', code: 'SAF', glyph: '✚', desc: 'Heal or move on.' },
     shop: { label: 'Black Market', code: 'MKT', glyph: '$', desc: 'Spend CRED on gear and healing.' },
     event: { label: 'Anomaly', code: 'ANM', glyph: '?', desc: 'Something unexpected.' },

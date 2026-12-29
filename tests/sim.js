@@ -9,6 +9,9 @@
  * It plays two moves per turn (using owned elite move cards), pays SP costs
  * through the engine and passes the turn when no move is legal. Focus sets the
  * move counter to MAX_MOVES, so the bot ends that turn immediately.
+ * Affinities are exercised too: Fire uses Extra Fire on the player before
+ * attacking, Poison uses Venom when an enemy is not yet poisoned, and Wind
+ * uses Dodge as a safety move when HP is low and an enemy attack is coming.
  * Usage: node tests/sim.js [runsPerClass] [firstSeed]
  */
 const { R, E } = require('./load');
@@ -33,7 +36,10 @@ const ACTION_OUTCOMES = {
   sword_toss: { perfect: true },
   fireball: {},
   focus: {},
-  infect: { perfect: true }
+  infect: { perfect: true },
+  extra_fire: {},
+  venom: {},
+  dodge: {}
 };
 
 function incomingDamage(run) {
@@ -68,6 +74,9 @@ function cardStatusValue(actionId, aliveCount) {
   if (actionId === 'rocket_boots') return 2; /* Burn 2 on the target */
   if (actionId === 'infect') return 2; /* Poison 2 on the target */
   if (actionId === 'fireball') return aliveCount * 2; /* Burn 2 on every enemy */
+  if (actionId === 'extra_fire') return 3; /* Burn 3 on the next attack */
+  if (actionId === 'venom') return aliveCount * 2; /* Poison 2 on every enemy */
+  if (actionId === 'dodge') return 0; /* purely defensive; scored by pickAction */
   return 0;
 }
 
@@ -108,7 +117,29 @@ function pickAction(run) {
   if (!alive.length) return null;
 
   const cls = R.classes[run.classId];
+  const p = c.player;
   const firstBonus = c.flags.firstHitUsed ? 0 : (cls.firstHitBonus || 0);
+  const incoming = incomingDamage(run);
+
+  /* Poison affinity: Venom whenever any living enemy is not already poisoned. */
+  if (E.canUseAction(run, 'venom').ok &&
+      alive.some(function (e) { return !(e.statuses && e.statuses.poison > 0); })) {
+    return { actionId: 'venom', targetUid: null, score: 9998 };
+  }
+  /* Fire affinity: put Extra Fire on the player before an attack. It does not
+   * use a move, so only the remaining attack move budget matters. */
+  if (E.canUseAction(run, 'extra_fire').ok &&
+      (c.movesThisTurn || 0) < E.MAX_MOVES &&
+      !(p.statuses && p.statuses.extraFire > 0)) {
+    return { actionId: 'extra_fire', targetUid: 'player', score: 9997 };
+  }
+  /* Wind affinity: Dodge is a safety move when the player is hurt or the
+   * incoming attack would finish them. */
+  if (E.canUseAction(run, 'dodge').ok &&
+      !(p.statuses && p.statuses.dodge > 0) &&
+      incoming > 0 && (p.hp <= run.maxHp * 0.6 || p.hp <= incoming)) {
+    return { actionId: 'dodge', targetUid: 'player', score: 9996 };
+  }
 
   /* Cipher opens with Defense Down whenever any enemy is not yet marked. */
   if (run.classId === 'cipher' && E.canUseAction(run, 'defense_down').ok &&
@@ -119,6 +150,8 @@ function pickAction(run) {
   let best = null;
   for (const actionId of Object.keys(ACTION_OUTCOMES)) {
     if (actionId === 'defense_down') continue;
+    /* Affinity strategies are selected by their dedicated heuristics above. */
+    if (R.actions[actionId].affinity) continue;
     if (!E.canUseAction(run, actionId).ok) continue;
     if (actionId === 'linebounce') {
       /* AOE: value the whole formation, and prefer finishing blows. */
@@ -283,7 +316,7 @@ function simulateRun(seed, opts) {
   const bot = makeBotRng(seed * 7919 + 17);
   const run = E.createRun({
     classId: opts.classId,
-    weaponId: opts.weaponId,
+    affinityId: opts.affinityId,
     doctrineId: opts.doctrineId,
     starterCardId: opts.starterCardId,
     seed: seed,
@@ -316,28 +349,29 @@ function simulateRun(seed, opts) {
 function simulateMany(count, firstSeed, opts) {
   opts = opts || {};
   const classes = R.classIds;
-  const weapons = R.weaponIds;
+  const affinities = R.affinityIds;
   const doctrines = R.doctrineIds;
   const starters = R.starterCardIds || [];
   const out = {
     runs: 0, wins: 0, crashes: 0, moves: 0,
-    classes: {}, doctrines: {}, starters: {}, seeds: []
+    classes: {}, affinities: {}, doctrines: {}, starters: {}, seeds: []
   };
   classes.forEach(function (c) { out.classes[c] = { runs: 0, wins: 0, acts: 0, moves: 0 }; });
+  affinities.forEach(function (a) { out.affinities[a] = { runs: 0, wins: 0, acts: 0 }; });
   doctrines.forEach(function (d) { out.doctrines[d] = { runs: 0, wins: 0 }; });
   starters.forEach(function (s) { out.starters[s] = { runs: 0, wins: 0 }; });
   for (let i = 0; i < count; i++) {
     const seed = (firstSeed || 1) + i;
     const classId = opts.classId || classes[i % classes.length];
-    const weaponId = opts.weaponId || weapons[Math.floor(i / classes.length) % weapons.length];
-    const doctrineId = opts.doctrineId || doctrines[Math.floor(i / (classes.length * weapons.length)) % doctrines.length];
+    const affinityId = opts.affinityId || affinities[Math.floor(i / classes.length) % affinities.length];
+    const doctrineId = opts.doctrineId || doctrines[Math.floor(i / (classes.length * affinities.length)) % doctrines.length];
     const doctrine = R.doctrines[doctrineId];
     const starterCardId = doctrine.startingCard
       ? (opts.starterCardId || starters[i % starters.length])
       : null;
     try {
       const res = simulateRun(seed, {
-        classId: classId, weaponId: weaponId, doctrineId: doctrineId, starterCardId: starterCardId
+        classId: classId, affinityId: affinityId, doctrineId: doctrineId, starterCardId: starterCardId
       });
       out.runs++;
       if (res.summary.victory) out.wins++;
@@ -346,6 +380,9 @@ function simulateMany(count, firstSeed, opts) {
       if (res.summary.victory) out.classes[classId].wins++;
       out.classes[classId].acts += res.summary.actsCleared;
       out.classes[classId].moves += res.run.moves.length;
+      out.affinities[affinityId].runs++;
+      if (res.summary.victory) out.affinities[affinityId].wins++;
+      out.affinities[affinityId].acts += res.summary.actsCleared;
       out.doctrines[doctrineId].runs++;
       if (res.summary.victory) out.doctrines[doctrineId].wins++;
       if (starterCardId) {
@@ -355,7 +392,8 @@ function simulateMany(count, firstSeed, opts) {
     } catch (err) {
       out.crashes++;
       out.seeds.push({
-        seed: seed, classId: classId, doctrineId: doctrineId, starterCardId: starterCardId,
+        seed: seed, classId: classId, affinityId: affinityId, doctrineId: doctrineId,
+        starterCardId: starterCardId,
         error: String(err && err.stack ? err.stack : err).slice(0, 500)
       });
     }
@@ -376,6 +414,10 @@ if (require.main === module) {
       'avg acts', (s.acts / Math.max(1, s.runs)).toFixed(2),
       'avg unlocked', (s.moves / Math.max(1, s.runs)).toFixed(2));
   }
+  for (const [aid, s] of Object.entries(out.affinities)) {
+    console.log('  affinity ' + aid.padEnd(9), 'runs', String(s.runs).padStart(4), 'wins', String(s.wins).padStart(4),
+      'avg acts', (s.acts / Math.max(1, s.runs)).toFixed(2));
+  }
   for (const [did, s] of Object.entries(out.doctrines)) {
     console.log('  doctrine ' + did.padEnd(14), 'runs', String(s.runs).padStart(4), 'wins', String(s.wins).padStart(4));
   }
@@ -384,5 +426,7 @@ if (require.main === module) {
   }
   console.log('move cards unlocked total', out.moves);
   console.log('crashes', out.crashes, 'elapsed', ((Date.now() - started) / 1000).toFixed(1) + 's');
-  out.seeds.slice(0, 8).forEach(function (s) { console.log('  seed', s.seed, s.classId, '\n   ', s.error.replace(/\n/g, '\n    ')); });
+  out.seeds.slice(0, 8).forEach(function (s) {
+    console.log('  seed', s.seed, s.classId, s.affinityId, '\n   ', s.error.replace(/\n/g, '\n    '));
+  });
 }

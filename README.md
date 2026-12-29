@@ -6,9 +6,9 @@
 
 **A bright, blocky roguelike of infiltration, intel, and timed actions.**
 
-RECON is a free, single-player browser roguelike action game with a pixel-RPG look. Pick a class, a weapon, and a doctrine, then fight through three acts of turn-based combat against the filtered roster of the [Block Tales Enemy Index](https://block-tales.fandom.com/wiki/Enemy_Index). Each turn you make 2 moves, enemies attack in distinct rush and jump-slam styles, and SP pays for special moves. Press Ball/Launcher, Sword, Other or Strategies to open a menu for that category; starting cards and elite drops add new moves. During enemy attacks, press SPACE or tap the hero to block within the 0.5/0.6/0.8-second window.
+RECON is a free, single-player browser roguelike action game with a pixel-RPG look. Pick a class, an affinity, and a doctrine, then fight through three acts of turn-based combat against the filtered roster of the [Block Tales Enemy Index](https://block-tales.fandom.com/wiki/Enemy_Index). Each turn you make 2 moves, enemies attack in distinct rush and jump-slam styles, and SP pays for special moves. Press Ball/Launcher, Sword, Other or Strategies to open a menu for that category; starting cards and elite drops add new moves. During enemy attacks, press SPACE or tap the hero to block within the 0.5/0.6/0.8-second window.
 
-It is a fan-made game inspired by the class / weapon structure of [RENPŌ on Roblox](https://www.roblox.com/games/128197406771552/RENP) and the enemies of Block Tales. Enemy names and base HP values come from the Enemy Index; the sprites, attack patterns, terrain, action mechanics, UI and code are original to this project. The player uses a reference avatar supplied by the project owner. RECON is not affiliated with or endorsed by the creators of RENPŌ or Block Tales.
+It is a fan-made game inspired by the class / affinity / doctrine structure of [RENPŌ on Roblox](https://www.roblox.com/games/128197406771552/RENP) and the enemies of Block Tales. Enemy names and base HP values come from the Enemy Index; the sprites, attack patterns, terrain, action mechanics, UI and code are original to this project. The player uses a reference avatar supplied by the project owner. RECON is not affiliated with or endorsed by the creators of RENPŌ or Block Tales.
 
 <p align="center">
   <img src="docs/screenshots/title.webp" alt="RECON title screen: a retro low-resolution pixel forest with round trees, a large cream RECON logo with a sword, the icon menu palette, an upright classic red-shirt blue-trousers Roblox-style Vanguard avatar facing Nooblet (3 HP), Banished Knight (18 HP) and Cruel King (45 HP), and a green checkered character HUD" width="100%">
@@ -23,7 +23,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 ## Screens
 
 <p align="center">
-  <img src="docs/screenshots/loadout.webp" alt="Build your operative: all four classes start at 15 HP; the doctrine choices are Training Wheel, HP+ and Card Choice, with four starting cards shown" width="49%">
+  <img src="docs/screenshots/loadout.webp" alt="Build your operative: all four classes start at 15 HP; the four affinity choices are No Affinity, Fire, Poison and Wind; the doctrine choices are Training Wheel, HP+ and Card Choice" width="49%">
   <img src="docs/screenshots/combat.webp" alt="Turn-based action combat on a pixel forest stage with the top-left Ball, Sword, Other and Strategies category buttons, 15 HP, SP and MOVES HUD, and the hint to open a move menu" width="49%">
 </p>
 <p align="center">
@@ -48,10 +48,17 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
   <img src="docs/screenshots/block-alert.webp" alt="Training Wheel active during a rushing enemy attack: a red exclamation mark above the Vanguard and the prompt to press SPACE or tap the hero to block" width="100%">
 </p>
 <p align="center">
+  <img src="docs/screenshots/dodge-guard.webp" alt="Wind Affinity Dodge: the Vanguard crosses their arms to guard, with the hint Dodge — guard up!" width="49%">
+  <img src="docs/screenshots/extra-fire.webp" alt="Fire Affinity Extra Fire targeting: TARGET flags on the Vanguard and on enemies, with the hint Select a target for Extra Fire — choose an enemy or yourself" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/elite-squad.webp" alt="An elite room led by Banished Knight and five regular enemies: Winged Nooblet A, Sharp Nooblet, Hungry Wolf, Cheeky Eagle and Winged Nooblet B" width="100%">
+</p>
+<p align="center">
   <img src="docs/screenshots/boss.webp" alt="Act II boss fight against Cruel King, showing the BOSS tag, 45/45 HP, Cruel King's DEF 1 badge and ATK 8 Cleave intent, and the top-left action menus" width="100%">
 </p>
 <p align="center">
-  <img src="docs/screenshots/boss-summon.webp" alt="Act III boss Fear at 75/75 HP with a DEF 1 badge and Burn 1/turn, alongside Ant Army summoned by Fear at 3 HP on combat turn 5" width="100%">
+  <img src="docs/screenshots/boss-summon.webp" alt="Act III boss Fear at 75/75 HP with a DEF 1 badge and Burn 1/turn · 2t, alongside Cheeky Eagle summoned by Fear at 6 HP on combat turn 5" width="100%">
 </p>
 <p align="center">
   <img src="docs/screenshots/ball-menu.webp" alt="The Ball moves menu, containing Ball, Linebounce and Fireball" width="49%">
@@ -61,12 +68,12 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 ## What's inside
 
 - **4 classes** — Vanguard (Defense 1), Ghost (first hit each fight +2), Cipher (Defense Down in Strategies), and Wraith (Launcher replaces Ball). All four start at **15 HP**. Vanguard and Ghost are available immediately; Cipher and Wraith are unlocked with INTEL earned across runs.
-- **SP and 2-move turns** — each turn you make 2 moves, then the enemies act. Sword, Ball, Sword Toss and Focus cost 0 SP; Launcher and most other special moves cost 1 SP; Dynamite costs 2 SP. SP carries over turns and **between battles**, maxes at 3, and you gain 1 SP at the start of turns 3, 5, 7…. Each battle starts with your saved SP, or your weapon/gear starting SP if that is higher. End Turn or `E` still lets you pass early.
+- **SP and 2-move turns** — each turn you make 2 moves, then the enemies act. Sword, Ball, Sword Toss and Focus cost 0 SP; Launcher and most other special moves cost 1 SP; Dynamite costs 2 SP. SP carries over turns and **between battles**, maxes at 3, and you gain 1 SP at the start of turns 3, 5, 7…. Each battle starts with your saved SP, or your gear starting SP if that is higher. End Turn or `E` still lets you pass early.
 - **Category move menus and cards** — Ball/Launcher, Sword, Other and Strategies each open a menu containing only that category's moves. When your class has an unowned move card available, an elite drops one at random in addition to gear: **Linebounce**, **Power Stab**, **Rocket Boots**, **Sword Toss**, **Fireball**, **Focus**, or **Infect**. Card drops are permanent for the run and appear in their category's menu. There are no decks, hands, draw piles, or card shops. See [Move cards](#move-cards).
-- **3 weapons and 3 doctrines** — Weapons are Vibroknife, Rail Rifle and Breach Shotgun. The starting doctrines are **Training Wheel** (shows the red block-window `!`), **HP+** (+10 max HP), and **Card Choice** (start with one of four cards: Sword Toss, Fireball, Focus or Infect).
+- **4 affinities and 3 doctrines** — Weapons are removed. The affinities are **No Affinity** (+1% INTEL banked at the end of every run), **Fire** (adds Extra Fire to Strategies), **Poison** (adds Venom), and **Wind** (adds Dodge). The starting doctrines are **Training Wheel** (shows the red block-window `!`), **HP+** (+10 max HP), and **Card Choice** (start with one of four cards: Sword Toss, Fireball, Focus or Infect).
 - **Active blocking** — enemy attacks have a timed block window: 0.5s for instant rushes, 0.6s for stand-off rushes, and 0.8s for jump slams. Press SPACE or tap the hero during the window to block that enemy action's attack damage. Non-damage debuffs still apply. The red `!` above you appears only during the window, and only while Training Wheel is your doctrine.
 - **115 Block Tales enemies** — 85 regular enemies, 13 elites and 17 bosses. Every enemy over 20 base HP is a boss, and all 17 bosses have a second phase that changes their attack pattern and buffs them. Base HP above 51 is excluded. Some enemy attacks also inflict Weak, Vulnerable, Frail, Burn or Toxin. See [Enemy roster](#enemy-roster).
-- **Enemy balance** — every enemy has **50% more HP** in combat and deals **30% less attack damage** than its base move pattern. Act II and Act III bosses have **Defense 1**, reducing each incoming hit by 1. Act III bosses **summon one low-tier Act I enemy every 4th turn**; the newcomer acts starting on the next enemy turn.
+- **Enemy balance** — every enemy has **50% more HP** in combat and deals **30% less attack damage** than its base move pattern. Act II and Act III bosses have **Defense 1**, reducing each incoming hit by 1. Act III bosses **summon one low-tier Act I enemy every 4th turn**; the newcomer acts starting on the next enemy turn. Elite rooms also contain **4–5 regular enemies** alongside the elite group.
 - **10 gear items** — passive run-long effects such as starting SP, Thorns, or a once-per-run Emergency Beacon.
 - **7 events** — branching choices with CRED, healing, extra max HP and gear.
 - **Three-act runs** — two route choices per sector, elite fights, safehouses, Black Markets, and a boss at the end of every act drawn from the act's boss pool.
@@ -100,7 +107,7 @@ Enemy base HP is exact to the Enemy Index, but every combat encounter applies a 
 
 ## Class kits
 
-The original Bulwark/Predator/Scan/Siphon passives were replaced by these class abilities. All four classes start at **15 HP**. Weapons, doctrines and gear still add their own bonuses.
+The original Bulwark/Predator/Scan/Siphon passives were replaced by these class abilities. All four classes start at **15 HP**. Doctrines and gear still add their own bonuses; there is no weapon slot.
 
 | Class | HP | Class ability |
 | --- | --- | --- |
@@ -109,22 +116,33 @@ The original Bulwark/Predator/Scan/Siphon passives were replaced by these class 
 | **Cipher** | 15 | **Defense Down.** Cipher's **Strategies** menu spends 1 SP on Defense Down, applying it to all living enemies for 2 turns. Each hit against an affected enemy deals +1 damage. The status drops by 1 at the end of that enemy's turn. |
 | **Wraith** | 15 | **Launcher.** The Ball action is replaced by the Launcher (1 SP). It deals 2 damage to the chosen target and 1 splash damage to the nearest living enemy on each side. The rocket fires immediately rather than using a click-timing command. |
 
-All four abilities are implemented in the pure engine and covered by tests. Strategies is now a menu for every class: Cipher has Defense Down, and any class with an owned Focus card has Focus. Without either, the Strategies button is unavailable.
+All four abilities are implemented in the pure engine and covered by tests. Strategies is now a menu for every class: Cipher has Defense Down, and any class with an affinity move or an owned Focus card has a Strategy. Without any of those, the Strategies button is unavailable.
 
 <p align="center">
   <img src="docs/screenshots/launcher.webp" alt="Wraith aiming a shoulder-mounted rocket launcher at Mummy, with F'Ella and Skeleton as the two flanking splash targets" width="49%">
   <img src="docs/screenshots/cipher.webp" alt="Cipher's Strategies ability has applied Defense Down to F'Ella, Mummy and Skeleton" width="49%">
 </p>
 
+### Affinities
+
+Weapons are removed; the affinity slot replaces them. All four affinities are available from the start and are permanent for the run.
+
+| Affinity | Effect |
+| --- | --- |
+| **No Affinity** | Adds 1% to all INTEL earned from fights and act clears. The game tracks the bonus to two decimals. |
+| **Fire Affinity** | Adds **Extra Fire** to Strategies: 1 SP, does not use a move, targets any unit. Its next attack inflicts Burn for 3 turns. |
+| **Poison Affinity** | Adds **Venom** to Strategies: 1 SP, uses a move, inflicts Poison 2 on every enemy. Poison ignores Defense and Block. |
+| **Wind Affinity** | Adds **Dodge** to Strategies: 1 SP, uses a move, targets any unit. It is invincible to all damage until the end of the enemy phase, with a guard/dodge animation. |
+
 ### Starting doctrines
 
 | Doctrine | Effect |
 | --- | --- |
 | **Training Wheel** | Shows a red `!` above the hero only while an enemy attack can be blocked. Blocking still works without it, but the timing is hidden. |
-| **HP+** | Gain 10 additional max HP. With the 15 base HP, the operative starts at 25 HP (before weapon bonuses). |
+| **HP+** | Gain 10 additional max HP. With the 15 base HP, the operative starts at 25 HP. |
 | **Card Choice** | Choose one of four starting cards: Sword Toss, Fireball, Focus or Infect. The chosen card is owned for that run. |
 
-The old Assault, Bastion and Phantom doctrines are removed. Starting SP now comes only from the Vibroknife and Power Cell, and acts as a minimum for each battle rather than being added to saved SP.
+The old Assault, Bastion and Phantom doctrines are removed. Weapons are removed too. Starting SP now comes from saved SP or the Power Cell gear, and acts as a minimum for each battle rather than being added to saved SP.
 
 ## Move cards
 
@@ -144,8 +162,8 @@ There are still no decks, hands, draw piles, or card shops. Move cards are simpl
 
 ## How a run works
 
-1. **Build your loadout.** All classes start at 15 HP and have a unique class ability. Choose a weapon (starting SP, Strength or max HP), a doctrine (Training Wheel, HP+ or Card Choice), and — with Card Choice — one of four starting cards. Every operative can use free Sword and Ball basic attacks; Wraith replaces Ball with the 1-SP Launcher, and Cipher's Strategies menu includes Defense Down.
-2. **Choose a route.** Each act is seven sectors of two routes plus a boss. Elite rooms are dangerous but guarantee a gear choice and a move card when one is available. Safehouses heal or let you move on. Black Markets sell gear and healing.
+1. **Build your loadout.** All classes start at 15 HP and have a unique class ability. Choose an affinity: No Affinity (+1% INTEL), Fire (Extra Fire), Poison (Venom) or Wind (Dodge). Then choose a doctrine (Training Wheel, HP+ or Card Choice), and — with Card Choice — one of four starting cards. Every operative can use free Sword and Ball basic attacks; Wraith replaces Ball with the 1-SP Launcher, Cipher's Strategies menu includes Defense Down, and Fire/Poison/Wind add their Strategy move to every class.
+2. **Choose a route.** Each act is seven sectors of two routes plus a boss. Elite rooms are dangerous, contain 4–5 regular enemies alongside the elite group, and guarantee a gear choice and a move card when one is available. Safehouses heal or let you move on. Black Markets sell gear and healing.
 3. **Fight with 2 moves per turn.** Open Ball/Launcher, Sword, Other or Strategies to choose a move. After your second move, the enemies act automatically. Sword and Ball are free; Launcher and most special moves cost 1 SP; Dynamite costs 2 SP. **End Turn** or `E` still passes early.
 4. **Block the incoming attacks.** When an enemy attacks, press SPACE or tap the hero during its 0.5/0.6/0.8-second block window. Training Wheel reveals the window with a red `!`; without it the timing is hidden. A block avoids that action's attack damage, but not its non-damage debuffs.
 5. **Get stronger.** Elite and boss fights offer gear choices; elites also drop move cards. Black Markets and events provide more gear, CRED, healing, or max HP. There are no decks or hands, and move cards are used directly from their category menu.
@@ -154,8 +172,8 @@ There are still no decks, hands, draw piles, or card shops. Move cards are simpl
 ### Combat details
 
 - **Moves and turns:** you get 2 moves each player turn, then the enemies act automatically. End Turn or `E` can pass early. Every move, including free basic attacks, uses one of those two moves.
-- **SP:** max 3. Unspent SP is saved between battles. Each battle starts with your saved SP, or with the `startSp` from your weapon and gear if that is higher (Vibroknife and Power Cell each grant 1). SP also carries over turns, and you gain 1 SP at the start of turns 3, 5, 7… Sword, Ball, Sword Toss and Focus cost 0 SP; Launcher, Power Stab, Linebounce, Rocket Boots, Fireball, Infect and Defense Down cost 1 SP; Dynamite costs 2 SP. Focus ends your turn and grants 1 SP immediately.
-- **Move menus:** Ball/Launcher, Sword, Other and Strategies each open a menu containing only the moves in that category. Selecting a targeted move then asks for a target when more than one enemy is alive; when only the closest enemy is eligible, only that enemy is highlighted and selectable. Starting and newly found move cards appear in their category menu.
+- **SP:** max 3. Unspent SP is saved between battles. Each battle starts with your saved SP, or with the `startSp` from your gear if that is higher (Power Cell grants 1). SP also carries over turns, and you gain 1 SP at the start of turns 3, 5, 7… Sword, Ball, Sword Toss and Focus cost 0 SP; Launcher, Power Stab, Linebounce, Rocket Boots, Fireball, Infect, Extra Fire, Venom, Dodge and Defense Down cost 1 SP; Dynamite costs 2 SP. Focus ends your turn and grants 1 SP immediately.
+- **Move menus:** Ball/Launcher, Sword, Other and Strategies each open a menu containing only the moves in that category. Selecting a targeted move then asks for a target when more than one enemy is alive; when only the closest enemy is eligible, only that enemy is highlighted and selectable. Starting and newly found move cards appear in their category menu, and affinity moves appear in Strategies. Extra Fire and Dodge can target yourself: click the glowing TARGET-marked hero.
 - **Active blocking:** an enemy action that includes an attack shows a timed block window. Press SPACE or tap the hero during the window to prevent all attack damage from that enemy action. Debuffs and other non-attack effects still apply. Instant-rush enemies have a 0.5s window, stand-off rushers 0.6s, and jump slammers 0.8s. Training Wheel shows a red `!` above the hero only while the window is open; without the doctrine you can still block but must read the attack animation.
 - **Ball:** deals 1 base damage on its first hit after a 1-second flight. Click during that flight to bounce it back, catch it, and throw it again; the second hit also deals 1 base damage. Vanguard, Ghost and Cipher use Ball; Wraith replaces it with the Launcher.
 - **Launcher (Wraith):** shoulders the launcher, locks a reticle on the chosen target, then fires a rocket. The target takes 2 base damage; the nearest living enemy on each side takes 1 splash damage. Strength, Weak, Vulnerable, Defense Down and each target's Block apply to the hits. Costs 1 SP.
@@ -167,11 +185,15 @@ There are still no decks, hands, draw piles, or card shops. Move cards are simpl
 - **Sword Toss (move card):** choose any enemy, including one behind others, then play the Sword timing minigame. A perfect tap throws the sword for 2 damage; a miss throws it past the target for 0. Costs 0 SP.
 - **Fireball (move card):** ignites every living enemy with 2 turns of Burn. It deals no direct damage. Costs 1 SP.
 - **Focus (move card):** trade the rest of your turn for 1 SP (capped at 3). Focus ends your turn immediately. Costs 0 SP.
+- **Affinities:** there are no weapons. **No Affinity** gives +1% INTEL, applied to combat INTEL and act-clear INTEL (internally tracked to two decimals). **Fire** adds Extra Fire, **Poison** adds Venom, and **Wind** adds Dodge to Strategies. Affinity moves are permanent for the run and available to every class.
+- **Extra Fire (Fire affinity):** costs 1 SP and does **not** use one of your two moves. Choose any unit. It gains Extra Fire 1; that unit's next attack inflicts Burn for 3 turns on surviving targets. One stack is consumed when the attack triggers.
+- **Venom (Poison affinity):** costs 1 SP and uses a move. It inflicts Poison for 2 turns on every living enemy. Poison deals 1 damage at the start of its turn and ignores Defense and Block.
+- **Dodge (Wind affinity):** costs 1 SP and uses a move. Choose any unit. It gains Dodge 1 and is invincible to all damage until the end of the enemy phase. The hero plays a guard/dodge animation both when casting Dodge and when an enemy attack is dodged. Dodge expires at the end of that enemy phase.
 - **Infect (move card):** closest enemy only. It uses the Sword timing. A perfect tap deals 2 damage and inflicts 2 turns of Poison; a miss deals 1 and applies no Poison. Costs 1 SP.
-- **Strategies:** a menu for Cipher's Defense Down and any owned Strategy cards such as Focus. Defense Down costs 1 SP and applies to every living enemy for 2 turns: each hit against an affected enemy deals +1 damage, and the status drops by 1 at the end of that enemy's turn. Other classes can use Strategies only when they own a Strategy card.
-- **Defense:** Vanguard has 1 Defense, reducing each enemy attack hit by 1. Act II and Act III bosses also have 1 permanent Defense, reducing each incoming player attack hit by 1. Neither Defense stat reduces Burn, Poison, Toxin or Thorns ticks, and Dynamite pierces enemy Defense. **Defense Down** is the opposite effect for enemies: +1 damage per attack hit while active.
+- **Strategies:** a menu for Cipher's Defense Down, your affinity move (Extra Fire, Venom or Dodge), and any owned Strategy cards such as Focus. Defense Down costs 1 SP and applies to every living enemy for 2 turns: each hit against an affected enemy deals +1 damage, and the status drops by 1 at the end of that enemy's turn. Other classes can use Strategies only when they own an affinity move or a Strategy card.
+- **Defense:** Vanguard has 1 Defense, reducing each enemy attack hit by 1. Act II and Act III bosses also have 1 permanent Defense, reducing each incoming player attack hit by 1. Neither Defense stat reduces Burn, Poison, Toxin or Thorns ticks, and Dynamite and Poison pierce enemy Defense. **Defense Down** is the opposite effect for enemies: +1 damage per attack hit while active.
 - **Strength** adds damage per action hit. **Dexterity** adds Block. **Weak** reduces attack damage; **Frail** reduces Block gained; **Vulnerable** increases damage taken; **Defense Down** adds +1 per hit. Base action damage is modified by these statuses.
-- **Burn** deals exactly 1 damage at the end of the afflicted unit's turn, ignoring Block; its value is the remaining number of turns. **Poison** deals 1 damage at the start of the afflicted unit's turn for its remaining turns. Their status badges show damage per turn and remaining turns separately (for example, `Burn 1/turn · 3t`). **Toxin** deals its stacks at the start of the turn, ignoring Block.
+- **Burn** deals exactly 1 damage at the end of the afflicted unit's turn, ignoring Block; its value is the remaining number of turns. **Poison** deals 1 damage at the start of the afflicted unit's turn, ignoring Defense and Block, for its remaining turns. Their status badges show damage per turn and remaining turns separately (for example, `Burn 1/turn · 3t`). **Toxin** deals its stacks at the start of the turn, ignoring Block.
 - **Thorns** deals damage back when you take attack damage that gets through Block.
 - Enemy base HP comes from the Enemy Index, then combat applies a global 1.5× HP multiplier. Enemy attack damage is multiplied by 0.7 (30% less); enemy Block gains and healing are not reduced. Enemy attack styles are instant rush (0.5s block window), rush (0.6s), and jump slam (0.8s). Some enemy attacks also apply debuffs.
 - **Boss reinforcements:** Act III bosses (Fear, Blackrock King, Hatred, Bubonic Plant and Toothy Deer) summon one random low-tier Act I regular every 4th combat turn. The summon happens after the boss's turn and appears in combat immediately, but it cannot attack until the next enemy phase. There is no summon cap; kill the boss to stop the reinforcements.
@@ -186,7 +208,8 @@ There are still no decks, hands, draw piles, or card shops. Move cards are simpl
 | Start, continue or begin a new run | Title-screen **Play** / **New** tiles | — |
 | Open a move menu | Click **Ball**/**Launcher**, **Sword**, **Other**, or **Strategies** in the top-left palette | — |
 | Use a move | Pick a move inside that category's menu | — |
-| Cipher's Defense Down / Focus | Open **Strategies** and pick Defense Down or Focus | — |
+| Cipher's Defense Down / Focus / affinity move | Open **Strategies** and pick Defense Down, Focus, Extra Fire, Venom or Dodge | — |
+| Target yourself | After choosing Extra Fire or Dodge, click the glowing **TARGET**-marked hero | — |
 | **Block an enemy attack** | Tap/click the hero during the block window | `Space` |
 | Ball action command | Click while the ball is in flight to bounce it back for a second hit | — |
 | Launcher | Pick **Launcher** from the Launcher menu, then choose a target; the rocket fires automatically | — |
@@ -226,16 +249,16 @@ Opening `index.html` directly also works, though a local server is recommended s
 ### Tests
 
 ```bash
-# Engine test suite (112 tests)
+# Engine test suite (138 tests)
 node tests/run-tests.js
 
-# Heuristic bot smoke run: 100 full runs across classes/weapons/doctrines
-node tests/sim.js 100
+# Heuristic bot smoke run: 200 full runs across classes/affinities/doctrines
+node tests/sim.js 200
 ```
 
-The engine tests cover map generation constraints, deterministic seeds, the 115-enemy roster and its HP/boss filter, every enemy move and boss phase, boss pools, enemy HP and attack balance multipliers, act-based boss Defense, Dynamite Defense/Block piercing, Act III boss summons and low-tier pools, class action palettes and restrictions, class 15 HP, Vanguard Defense, Ghost's first-hit bonus, Cipher's Defense Down, Wraith's Launcher and splash geometry, staged Ball first-hit/bounce resolution (including the 1-damage second hit), Sword and Power Stab closest-target rules, Sword Toss any-target rules, SP saving between battles, starting values/regen/action costs, the two-move cap, SP category menus and move-card ownership, the Strategies menu, Linebounce/Power Stab/Rocket Boots/Sword Toss/Fireball/Focus/Infect, elite move drops and claims, starting cards, the three new doctrines, the Burn rework and new Poison timing, staged enemy turns, block windows and blocked attack semantics, enemy attack styles and previews, extra enemy debuffs, action outcomes and damage rules, targeting, status timing, weapon/doctrine/gear bonuses, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
+The engine tests cover map generation constraints, deterministic seeds, the 115-enemy roster and its HP/boss filter, every enemy move and boss phase, boss pools, enemy HP and attack balance multipliers, act-based boss Defense, Dynamite Defense/Block piercing, Act III boss summons and low-tier pools, elite-room 4–5 enemy squads, the four affinities and their Strategies moves, Extra Fire attack triggers, Venom/Poison Defense piercing, Dodge invincibility and expiry, any-unit/self targeting, INTEL scaling for No Affinity, class action palettes and restrictions, class 15 HP, Vanguard Defense, Ghost's first-hit bonus, Cipher's Defense Down, Wraith's Launcher and splash geometry, staged Ball first-hit/bounce resolution (including the 1-damage second hit), Sword and Power Stab closest-target rules, Sword Toss any-target rules, SP saving between battles, starting values/regen/action costs, the two-move cap, SP category menus and move-card ownership, the Strategies menu, Linebounce/Power Stab/Rocket Boots/Sword Toss/Fireball/Focus/Infect, elite move drops and claims, starting cards, the three doctrines, the Burn rework and new Poison timing, staged enemy turns, block windows and blocked attack semantics, enemy attack styles and previews, extra enemy debuffs, action outcomes and damage rules, targeting, status timing, affinity/doctrine/gear bonuses, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
 
-The simulation bot plays complete runs using base actions and unlocked move cards, with perfect action-command execution and perfect blocking. In a 200-run sample it won 200 runs with zero crashes and unlocked 1058 move cards; it is maintained as a crash/smoke check rather than a balance benchmark. Because it blocks every attack, the win rate is not a human difficulty estimate. A human player still has to time the commands and blocks, manage SP, and choose when to use move cards.
+The simulation bot plays complete runs using base actions, affinity moves and unlocked move cards, with perfect action-command execution and perfect blocking. In a 200-run sample it won 160 runs (80.0%) with zero crashes and unlocked 879 move cards; it is maintained as a crash/smoke check rather than a balance benchmark. Because it blocks every attack, the win rate is not a human difficulty estimate. A human player still has to time the commands and blocks, manage SP, and choose when to use affinity moves and move cards.
 
 A GitHub Actions workflow runs both checks on every push and pull request.
 
@@ -247,7 +270,7 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 | `js/util.js` | Deterministic seeded RNG and shared helpers. |
 | `js/actions.js` | Base actions, SP costs, starting and elite move cards, class restrictions, and category-menu lookup. |
 | `js/enemies.js` | The filtered Block Tales enemy roster (names/HP), original move patterns, boss phases, pools, and encounter tables. |
-| `js/content.js` | Classes, weapons, doctrines, gear, events, acts, and UI metadata. |
+| `js/content.js` | Classes, affinities, doctrines, gear, events, acts, and UI metadata. |
 | `js/engine.js` | Pure game engine: run creation, maps, SP combat, staged enemy turns and blocking, new cards and Poison, move-card drops, timed action resolution, rewards, shop, events, meta. |
 | `js/sprites.js` | Original blocky side-view enemy sprites generated as inline SVG, plus the shared inline-SVG frame for the reference player avatar. |
 | `js/audio.js` | Procedural Web Audio sound effects (no audio files). |
@@ -264,7 +287,7 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 
 ## Inspiration, originality, and credits
 
-- **Inspiration:** RECON is inspired by RENPŌ's structure — choosing a class, a weapon, and a doctrine; spending a combat resource; building DEF; and fighting through roguelike acts. Its enemy roster draws on the [Block Tales Enemy Index](https://block-tales.fandom.com/wiki/Enemy_Index). This is a fan-made project and is **not affiliated with, endorsed by, or connected to** Igblu Studio, Roblox, or the creators of Block Tales.
+- **Inspiration:** RECON is inspired by RENPŌ's structure — choosing a class, an affinity, and a doctrine; spending a combat resource; building DEF; and fighting through roguelike acts. Its enemy roster draws on the [Block Tales Enemy Index](https://block-tales.fandom.com/wiki/Enemy_Index). This is a fan-made project and is **not affiliated with, endorsed by, or connected to** Igblu Studio, Roblox, or the creators of Block Tales.
 - **Enemy data:** Enemy names and base HP values are sourced from the Block Tales Enemy Index; the page lists 121 entries, from which this project keeps the 115 at 51 base HP or below. Combat applies the 1.5× HP and 0.7× attack-damage balance multipliers. Entries above 51 HP are omitted. The filtered names/base HP and the index-source labels used for matching are recorded in `js/enemies.js`.
 - **Visual direction:** The bright, blocky pixel-RPG look and the classic noob player avatar draw on classic Roblox adventures such as Block Tales. The top-left category palette is based on a layout reference supplied by the project owner and redrawn with original icons. No official Block Tales images, sprites, logos, textures, fonts, or audio are included; all enemy sprites and move patterns are original RECON interpretations.
 - **Original content:** All action mechanics, gear, events, UI, icons, enemy and boss sprites, move patterns, terrain, sound effects, and code in this repository are original to this project, apart from the enemy names/HP noted above and the player avatar (based on a reference image supplied by the project owner).
