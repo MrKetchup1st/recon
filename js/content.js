@@ -9,14 +9,19 @@
     { name: 'The Core', tag: 'ACT III', blurb: 'The control spire. End this.', hue: '#ff5d6c' }
   ];
 
-  /* Enemy HP now comes directly from the Block Tales Enemy Index, so the
-   * roster is no longer scaled by act. Difficulty rises through the boss
-   * pools and the player's own gear/loadout progression. */
+  /* Enemy base HP and attack values come from the Block Tales Enemy Index.
+   * Combat applies one global enemy balance multiplier on top: every enemy
+   * gets 50% more HP and deals 30% less attack damage. The per-act scaffold is
+   * left at 1 so later acts do not stack extra scaling on this baseline. */
   R.actScaling = [
     { hp: 1, dmg: 1 },
     { hp: 1, dmg: 1 },
     { hp: 1, dmg: 1 }
   ];
+  R.enemyBalance = {
+    hpMult: 1.5,
+    damageMult: 0.7
+  };
 
   R.classes = {
     vanguard: {

@@ -82,7 +82,10 @@ function estimateActionDamage(run, actionId, enemy, firstBonus) {
   const weak = (p.statuses && p.statuses.weak) || 0;
   const vuln = (enemy.statuses && enemy.statuses.vulnerable) || 0;
   const defenseDown = (enemy.statuses && enemy.statuses.defenseDown) || 0;
-  const pierceBlock = actionId === 'other';
+  const action = R.actions[actionId] || {};
+  const pierceBlock = !!action.pierceBlock;
+  const pierceDefense = !!action.pierceDefense;
+  const defense = enemy.defense || 0;
   let total = 0;
   let block = enemy.block || 0;
   for (const base of actionBaseHits(actionId)) {
@@ -91,6 +94,7 @@ function estimateActionDamage(run, actionId, enemy, firstBonus) {
     if (weak > 0) amount = Math.floor(amount * 0.75);
     if (vuln > 0) amount = Math.floor(amount * 1.5);
     if (defenseDown > 0) amount += 1;
+    if (defense > 0 && !pierceDefense) amount = Math.max(0, amount - defense);
     const absorbed = pierceBlock ? 0 : Math.min(block, amount);
     if (!pierceBlock) block -= absorbed;
     total += amount - absorbed;

@@ -301,6 +301,14 @@
         if (typeof state.run.sp !== 'number' || !isFinite(state.run.sp)) {
           state.run.sp = E.bankedSp ? E.bankedSp(state.run) : 0;
         }
+        /* Older saves may have combat enemies without the new permanent
+         * Defense field; fill it from the enemy definition. */
+        if (state.run.combat && Array.isArray(state.run.combat.enemies)) {
+          state.run.combat.enemies.forEach(function (e) {
+            const def = R.enemies[e.defId];
+            if (def && typeof e.defense !== 'number') e.defense = def.defense || 0;
+          });
+        }
         /* Drop gear that no longer exists from older saves (for example a
          * removed Frag Grenade) and clean any offered reward or shop stock. */
         if (Array.isArray(state.run.gear)) {
@@ -472,7 +480,7 @@
       return (
         '<div class="title-foe foe-' + R.sprites.enemyArt(id) + '">' +
           '<div class="title-foe-art">' + R.sprites.enemySVG(id) + '</div>' +
-          '<div class="title-foe-hp"><span class="mini-hp" aria-hidden="true"><span style="width:100%"></span></span><b>' + def.hp[1] + '</b></div>' +
+          '<div class="title-foe-hp"><span class="mini-hp" aria-hidden="true"><span style="width:100%"></span></span><b>' + E.enemyDisplayHp(def) + '</b></div>' +
         '</div>'
       );
     }).join('');
@@ -619,7 +627,8 @@
     if (targetable) classes.push('targetable');
     if (e.phase2) classes.push('enraged');
     const status = alive ? statusPills(e) : '';
-    const badges = (alive && e.block > 0 ? blockBadgeHTML(e.block, false) : '') + status;
+    const badges = (alive && e.defense ? defenseBadgeHTML(e.defense) : '') +
+      (alive && e.block > 0 ? blockBadgeHTML(e.block, false) : '') + status;
     return (
       '<button type="button" class="' + classes.join(' ') + '" data-action="targetEnemy" data-uid="' + e.uid + '" data-unit="' + e.uid + '"' +
         (alive ? '' : ' disabled') + ' aria-label="' + esc(labels[e.uid] + (targetable ? ', select as target' : '')) + '">' +
@@ -974,7 +983,7 @@
       if (p.kind === 'atk') {
         return '<span class="intent-chip atk">ATK ' + p.value + ((p.hits || 1) > 1 ? '×' + p.hits : '') + '</span>';
       }
-      if (p.kind === 'blk') return '<span class="intent-chip blk">DEF ' + p.value + '</span>';
+      if (p.kind === 'blk') return '<span class="intent-chip blk">BLOCK ' + p.value + '</span>';
       if (p.kind === 'buff') return '<span class="intent-chip buff">' + esc((R.statusInfo[p.status] || { name: p.status }).name) + ' +' + p.value + '</span>';
       if (p.kind === 'debuff') return '<span class="intent-chip debuff">' + esc((R.statusInfo[p.status] || { name: p.status }).name) + ' ' + p.value + '</span>';
       if (p.kind === 'heal') return '<span class="intent-chip heal">HEAL ' + p.value + '</span>';
@@ -1361,7 +1370,7 @@
       ['Ball', 'The first hit lands for 1 damage after a 1-second flight. Click during that flight to bounce it back, catch it and throw it again; the second hit also deals 1 damage. Wraith replaces Ball with the Launcher.'],
       ['Launcher', 'Wraith fires a rocket launcher at the chosen target for 2 damage. The closest enemy on each side of the target takes 1 splash damage. The rocket fires immediately after you pick the target.'],
       ['Sword', 'The operative walks in with the sword. Tap or click when the marker is in the green area to deal 3 damage; otherwise it deals 2. Only targets the closest enemy. Basic Sword costs 0 SP.'],
-      ['Dynamite', 'Other is a stick of dynamite. Pick it up, aim, then spam left click for 2 seconds. Each click adds 10% to the bar. Below 25% deals 1 base damage; 25–74% deals 2, 75–99% deals 3, and 100% deals 4. Dynamite pierces Block, so enemy Block never reduces it. Dynamite costs 2 SP.'],
+      ['Dynamite', 'Other is a stick of dynamite. Pick it up, aim, then spam left click for 2 seconds. Each click adds 10% to the bar. Below 25% deals 1 base damage; 25–74% deals 2, 75–99% deals 3, and 100% deals 4. Dynamite pierces Defense and Block, so neither reduces its damage. Dynamite costs 2 SP.'],
       ['Linebounce', 'Move card. Bounce through every living enemy, hitting each one once for 2 damage in turn. A lone enemy takes only 2 damage. Costs 1 SP; no target choice.'],
       ['Power Stab', 'Move card. The green window is half the size of Sword’s. Tap in the green for 3 damage; otherwise deal 2. Only targets the closest enemy. Costs 1 SP.'],
       ['Rocket Boots', 'Move card. The operative wears both rocket boots, flies to the target, then kicks with them. Uses the same green window as Sword. Tap in the green for 1 damage and 2 turns of Burn; otherwise deal 0. Costs 1 SP.'],
@@ -1375,11 +1384,12 @@
       ['Burn, Poison & Toxin', 'Burn deals 1 damage at the end of the afflicted unit’s turn, ignoring Block, for its remaining number of turns. Poison deals 1 damage at the start of its turn for its remaining number of turns. Their badges show damage per turn and remaining turns (for example, Burn 1/turn · 3t). Toxin deals its stacks at the start of the turn, ignoring Block.'],
       ['Enemy attacks', 'Enemies use three attack styles: instant rushes, stand-off rushes and jump slams, with 0.5s, 0.6s and 0.8s block windows. Some enemy attacks also inflict Weak, Vulnerable, Frail, Burn or Toxin.'],
       ['Elites & gear', 'Elite and boss rooms guarantee a gear choice. Elites also drop one random unowned move card your class can use; claim rewards to learn it. Gear and move cards last the whole run.'],
-      ['Hostiles', 'The roster uses Block Tales Enemy Index enemies at 51 HP or below. Enemies over 20 HP are bosses; the official bosses below that line fill the elite slots.'],
+      ['Hostiles', 'The roster uses Block Tales Enemy Index enemies at 51 base HP or below. Every enemy has 50% more HP in combat and deals 30% less attack damage. Enemies over 20 base HP are bosses; the official bosses below that line fill the elite slots.'],
+      ['Enemy Defense', 'Act II and Act III bosses have Defense 1: each incoming hit deals 1 less damage. Enemy Defense is shown as a DEF badge. It reduces normal attacks but not Burn, Poison, Toxin, Thorns or Dynamite, which pierces Defense and Block.'],
       ['Shops & CRED', 'CRED is earned from fights and spent at Black Markets on gear and healing.'],
       ['Safehouses', 'A safehouse lets you heal 30% of max HP or move on.'],
       ['Meta', 'INTEL earned during a run is banked when the run ends. Spend it at the loadout screen to unlock Cipher and Wraith. Unlocks persist locally.'],
-      ['Bosses', 'Each act ends with one boss drawn from an act-specific pool. Every boss changes its pattern at low HP — read the new intents and adjust.']
+      ['Bosses', 'Each act ends with one boss drawn from an act-specific pool. Every boss changes its pattern at low HP. Act II and Act III bosses have Defense 1. Act III bosses also summon one low-tier Act I enemy every fourth turn; newcomers act starting on the next enemy turn.']
     ];
     const statusRules = Object.keys(R.statusInfo).map(function (key) {
       const s = R.statusInfo[key];

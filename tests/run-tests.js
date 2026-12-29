@@ -117,6 +117,13 @@ test('action definitions, SP costs and move cards match the current rules', func
       assert.equal(action.classes, undefined, id + ' should be available to every class');
     }
   }
+  assert.equal(R.actions.other.pierceBlock, true, 'Dynamite pierces Block');
+  assert.equal(R.actions.other.pierceDefense, true, 'Dynamite pierces Defense');
+  for (const [id, action] of Object.entries(R.actions)) {
+    if (id === 'other') continue;
+    assert.ok(!action.pierceBlock, id + ' should not pierce Block');
+    assert.ok(!action.pierceDefense, id + ' should not pierce Defense');
+  }
   for (const id of R.moveCardIds) {
     assert.equal(R.moveCardsById[id], R.actions[id], id + ' moveCardsById identity');
     assert.equal(R.actions[id].moveCard, true, id + ' moveCard flag');
@@ -522,7 +529,12 @@ test('normal encounter tables add three-enemy groups in every act', function () 
     assert.equal(new Set(run.combat.enemies.map(function (e) { return e.uid; })).size, 3);
     for (const enemy of run.combat.enemies) {
       assert.equal(enemy.alive, true);
-      assert.ok(enemy.hp > 0 && enemy.hp <= R.enemies[enemy.defId].hp[0]);
+      const def = R.enemies[enemy.defId];
+      const expectedHp = Math.max(1, Math.round(
+        def.hp[0] * R.actScaling[act].hp * R.enemyBalance.hpMult
+      ));
+      assert.equal(enemy.maxHp, expectedHp, 'act ' + act + ' ' + enemy.defId + ' effective max HP');
+      assert.equal(enemy.hp, expectedHp, 'act ' + act + ' ' + enemy.defId + ' effective HP');
     }
   }
 });
@@ -1404,24 +1416,24 @@ test('Vanguard Defense reduces enemy attack previews and per-hit damage', functi
   quietCombat(run);
   let part = E.getIntent(run, e).parts[0];
   assert.equal(part.kind, 'atk');
-  assert.equal(part.value, 2, 'Slam base 3 minus Defense 1');
+  assert.equal(part.value, 1, 'Slam: round(3 * 0.7) = 2, minus Defense 1 = 1');
   assert.equal(part.hits, 1);
   run.combat.player.hp = 50;
   E.endTurn(run);
-  assert.equal(run.combat.player.hp, 48, 'the actual Slam hit deals 2');
-  assert.equal(run.stats.damageTaken, 2);
+  assert.equal(run.combat.player.hp, 49, 'the actual Slam hit deals 1');
+  assert.equal(run.stats.damageTaken, 1);
 
-  run = freshCombat({ classId: 'vanguard', enemies: ['venom_wizard'] });
+  run = freshCombat({ classId: 'vanguard', enemies: ['blue_noob'] });
   e = run.combat.enemies[0];
   e.pattern = ['c'];
   e.moveIndex = 0;
   quietCombat(run);
   part = E.getIntent(run, e).parts[0];
-  assert.equal(part.value, 1, 'Flurry base 2 per hit minus Defense 1');
+  assert.equal(part.value, 1, 'Double Tap: round(3 * 0.7) = 2 per hit, minus Defense 1 = 1');
   assert.equal(part.hits, 2);
   run.combat.player.hp = 50;
   E.endTurn(run);
-  assert.equal(run.combat.player.hp, 48, 'both Flurry hits are reduced');
+  assert.equal(run.combat.player.hp, 48, 'both Double Tap hits are reduced by Defense');
   assert.equal(run.stats.damageTaken, 2);
 });
 
@@ -1475,17 +1487,17 @@ test('Vanguard Defense combines with gear Block and the new doctrines grant no s
   run.combat.player.hp = 15;
   assert.equal(run.combat.player.defense, 1);
   assert.equal(run.combat.player.block, 3);
-  assert.equal(E.getIntent(run, e).parts[0].value, 2);
+  assert.equal(E.getIntent(run, e).parts[0].value, 1);
   const fx = [];
   E.endTurn(run, fx);
   assert.equal(run.combat.player.hp, 15);
   assert.equal(run.phase, 'combat');
   assert.equal(fx.length, 1);
-  assert.equal(fx[0].incoming, 2);
-  assert.equal(fx[0].blocked, 2);
+  assert.equal(fx[0].incoming, 1);
+  assert.equal(fx[0].blocked, 1);
   assert.equal(fx[0].hpLoss, 0);
   assert.equal(fx[0].blockBefore, 3);
-  assert.equal(fx[0].blockAfter, 1);
+  assert.equal(fx[0].blockAfter, 2);
 });
 
 test('Cipher Defense Down marks every living enemy for 1 SP', function () {
@@ -1895,17 +1907,17 @@ test('enemy intent previews include Strength, Weak, Vulnerable, Dexterity and Fr
   attacker.moveIndex = 0;
   let part = E.getIntent(run, attacker).parts[0];
   assert.equal(part.kind, 'atk');
-  assert.equal(part.value, 3, 'Slam base 3, no act scaling');
+  assert.equal(part.value, 2, 'Slam: round(3 * 0.7) = 2, no act scaling');
   assert.equal(part.hits, 1);
 
   run.combat.player.statuses.vulnerable = 1;
-  assert.equal(E.getIntent(run, attacker).parts[0].value, 4);
+  assert.equal(E.getIntent(run, attacker).parts[0].value, 3, 'floor(2 * 1.5)');
   run.combat.player.statuses.vulnerable = 0;
 
   attacker.statuses.strength = 2;
-  assert.equal(E.getIntent(run, attacker).parts[0].value, 5);
+  assert.equal(E.getIntent(run, attacker).parts[0].value, 4, '2 + 2 Strength');
   attacker.statuses.weak = 1;
-  assert.equal(E.getIntent(run, attacker).parts[0].value, 3, 'floor((3 + 2) * 0.75)');
+  assert.equal(E.getIntent(run, attacker).parts[0].value, 3, 'floor((2 + 2) * 0.75)');
   run.combat.player.statuses.vulnerable = 1;
   assert.equal(E.getIntent(run, attacker).parts[0].value, 4, 'floor(3 * 1.5)');
   run.combat.player.statuses.vulnerable = 0;
@@ -1925,7 +1937,7 @@ test('enemy intent previews include Strength, Weak, Vulnerable, Dexterity and Fr
   assert.equal(E.getIntent(run, attacker), null);
 });
 
-test('enemy attacks apply exact damage plus Strength, Weak and Vulnerable', function () {
+test('enemy attacks apply the global damage multiplier before Strength, Weak and Vulnerable', function () {
   function bite(modify) {
     const run = freshCombat({ classId: 'ghost', enemies: ['hungry_wolf'] });
     const e = run.combat.enemies[0];
@@ -1939,19 +1951,27 @@ test('enemy attacks apply exact damage plus Strength, Weak and Vulnerable', func
   }
 
   let result = bite();
-  assert.equal(result.player.hp, 47, 'Bite deals its exact base 3');
-  assert.equal(result.run.stats.damageTaken, 3);
+  assert.equal(result.player.hp, 48, 'Bite: round(3 * 0.7) = 2');
+  assert.equal(result.run.stats.damageTaken, 2);
 
   result = bite(function (run, e) { e.statuses.strength = 2; });
-  assert.equal(result.player.hp, 45, '3 + 2 Strength');
+  assert.equal(result.player.hp, 46, 'round(3 * 0.7) = 2, then +2 Strength');
 
   result = bite(function (run, e) { e.statuses.weak = 1; });
-  assert.equal(result.player.hp, 48, 'floor(3 * 0.75)');
+  assert.equal(result.player.hp, 49, 'floor(2 * 0.75) = 1');
 
   result = bite(function (run) {
     run.combat.player.statuses.vulnerable = 2;
   });
-  assert.equal(result.player.hp, 46, 'floor(3 * 1.5) after Vulnerable decays to 1');
+  assert.equal(result.player.hp, 47, 'floor(2 * 1.5) = 3 after Vulnerable decays to 1');
+
+  result = bite(function (run, e) {
+    e.statuses.strength = 3;
+    e.statuses.weak = 1;
+    run.combat.player.statuses.vulnerable = 2;
+  });
+  assert.equal(result.player.hp, 46,
+    'order is round(2.1) + 3 Strength = 5, floor(5 * 0.75) = 3, floor(3 * 1.5) = 4');
 
   /* Enemy debuff moves still apply their statuses to the player. */
   const debuffRun = freshCombat({ classId: 'ghost', enemies: ['fella'] });
@@ -1970,9 +1990,9 @@ test('Block absorbs damage and resets at the start of the owner turn', function 
   e.moveIndex = 0;
   quietCombat(run);
   run.combat.player.hp = 50;
-  run.combat.player.block = 2;
+  run.combat.player.block = 1;
   E.endTurn(run);
-  assert.equal(run.combat.player.hp, 49);
+  assert.equal(run.combat.player.hp, 49, 'Bite deals 2, reduced to 1 by Block');
   assert.equal(run.combat.player.block, 0, 'Block resets at the start of the player turn');
   assert.equal(run.stats.damageTaken, 1);
 });
@@ -2080,18 +2100,18 @@ test('Temple Guardian Beam applies 2 turns of Burn that deal 1 each', function (
   quietCombat(run);
   run.combat.player.hp = 50;
   E.endTurn(run);
-  assert.equal(run.combat.player.hp, 38, 'Beam deals its exact base 12');
+  assert.equal(run.combat.player.hp, 42, 'Beam: round(12 * 0.7) = 8');
   assert.equal(run.combat.player.statuses.burn, 2, 'Beam applies Burn with 2 remaining turns');
   e.pattern = ['b']; /* Focus: Block and Strength only, so burn ticks are isolated. */
   e.moveIndex = 0;
   E.endTurn(run);
-  assert.equal(run.combat.player.hp, 37, 'first Burn tick deals 1');
+  assert.equal(run.combat.player.hp, 41, 'first Burn tick deals 1');
   assert.equal(run.combat.player.statuses.burn, 1);
   E.endTurn(run);
-  assert.equal(run.combat.player.hp, 36, 'second Burn tick deals 1');
+  assert.equal(run.combat.player.hp, 40, 'second Burn tick deals 1');
   assert.equal(run.combat.player.statuses.burn, 0);
   E.endTurn(run);
-  assert.equal(run.combat.player.hp, 36, 'no Burn damage after the 2 turns expire');
+  assert.equal(run.combat.player.hp, 40, 'no Burn damage after the 2 turns expire');
 });
 
 test('Regen heals at the end of turn and decays', function () {
@@ -2116,7 +2136,7 @@ test('Thorns damages attackers only when attack HP damage lands', function () {
   run.combat.player.hp = 50;
   run.combat.player.statuses.thorns = 2;
   E.endTurn(run);
-  assert.equal(run.combat.player.hp, 44, 'Slash deals its exact base 6');
+  assert.equal(run.combat.player.hp, 46, 'Slash: round(6 * 0.7) = 4');
   assert.equal(e.hp, 48);
 
   run = freshCombat({ classId: 'ghost', enemies: ['fella'] });
@@ -2132,7 +2152,7 @@ test('Thorns damages attackers only when attack HP damage lands', function () {
   assert.equal(e.hp, 50, 'fully blocked attacks do not trigger Thorns');
 });
 
-test('enemy buffs, heals, healing caps and multi-hit attacks resolve', function () {
+test('enemy buffs, heals, healing caps and multi-hit attacks resolve with the damage multiplier', function () {
   let run = freshCombat({ classId: 'vanguard', enemies: ['hungry_wolf'] });
   let e = run.combat.enemies[0];
   e.pattern = ['b'];
@@ -2151,8 +2171,8 @@ test('enemy buffs, heals, healing caps and multi-hit attacks resolve', function 
   quietCombat(run);
   run.combat.player.hp = 50;
   E.endTurn(run);
-  assert.equal(run.combat.player.hp, 40, 'Drain deals its exact base 10');
-  assert.equal(e.hp, 12, 'Drain heals its exact base 2');
+  assert.equal(run.combat.player.hp, 43, 'Drain: round(10 * 0.7) = 7');
+  assert.equal(e.hp, 12, 'Drain heals its base 2');
 
   run = freshCombatAtAct(2, { classId: 'ghost', enemies: ['temple_guardian'] });
   e = run.combat.enemies[0];
@@ -2172,7 +2192,7 @@ test('enemy buffs, heals, healing caps and multi-hit attacks resolve', function 
   quietCombat(run);
   run.combat.player.hp = 50;
   E.endTurn(run);
-  assert.equal(run.combat.player.hp, 46, 'Double Tap: two hits of 2, no act scaling');
+  assert.equal(run.combat.player.hp, 48, 'Double Tap: two hits of round(2 * 0.7) = 1');
 
   run = freshCombatAtAct(1, { classId: 'ghost', enemies: ['shotgun_bloke'] });
   e = run.combat.enemies[0];
@@ -2182,10 +2202,11 @@ test('enemy buffs, heals, healing caps and multi-hit attacks resolve', function 
   run.combat.player.hp = 50;
   e.statuses.strength = 2;
   E.endTurn(run);
-  assert.equal(run.combat.player.hp, 42, 'Strength adds to every hit of a multi-hit attack');
+  assert.equal(run.combat.player.hp, 44, 'Strength adds to every hit after the multiplier: (round(1.4) + 2) * 2');
 });
 
-test('acts use exact enemy HP with no attack, Block or healing scaling', function () {
+test('combat enemy HP uses the global multiplier for every enemy in every act', function () {
+  assert.deepEqual(R.enemyBalance, { hpMult: 1.5, damageMult: 0.7 });
   assert.deepEqual(R.actScaling, [
     { hp: 1, dmg: 1 },
     { hp: 1, dmg: 1 },
@@ -2193,14 +2214,26 @@ test('acts use exact enemy HP with no attack, Block or healing scaling', functio
   ]);
 
   for (const act of [0, 1, 2]) {
-    const run = E.createRun({ classId: 'vanguard', weaponId: 'breacher', doctrineId: 'training_wheel', seed: 13579, now: 0 });
-    run.act = act;
     for (const [id, def] of Object.entries(R.enemies)) {
+      const run = E.createRun({ classId: 'vanguard', weaponId: 'breacher', doctrineId: 'training_wheel', seed: 13579, now: 0 });
+      run.act = act;
       E.startCombat(run, 'combat', [id]);
-      assert.equal(run.combat.enemies[0].maxHp, def.hp[0], 'act ' + act + ' ' + id + ' max HP');
-      assert.equal(run.combat.enemies[0].hp, def.hp[0], 'act ' + act + ' ' + id + ' exact HP');
+      const enemy = run.combat.enemies[0];
+      const expected = Math.max(1, Math.round(
+        def.hp[0] * R.actScaling[act].hp * R.enemyBalance.hpMult
+      ));
+      assert.equal(enemy.maxHp, expected, 'act ' + act + ' ' + id + ' max HP');
+      assert.equal(enemy.hp, expected, 'act ' + act + ' ' + id + ' current HP');
     }
   }
+});
+
+test('acts keep scaling at 1 for enemy attacks, Block and healing', function () {
+  assert.deepEqual(R.actScaling, [
+    { hp: 1, dmg: 1 },
+    { hp: 1, dmg: 1 },
+    { hp: 1, dmg: 1 }
+  ]);
 
   for (const act of [0, 1, 2]) {
     let run = freshCombatAtAct(act, { classId: 'ghost', enemies: ['helmet_noob'] });
@@ -2210,7 +2243,7 @@ test('acts use exact enemy HP with no attack, Block or healing scaling', functio
     quietCombat(run);
     run.combat.player.hp = 50;
     E.endTurn(run);
-    assert.equal(run.combat.player.hp, 47, 'act ' + act + ' Slam deals 3');
+    assert.equal(run.combat.player.hp, 48, 'act ' + act + ' Slam deals round(3 * 0.7) = 2');
 
     run = freshCombatAtAct(act, { classId: 'ghost', enemies: ['helmet_noob'] });
     e = run.combat.enemies[0];
@@ -2229,7 +2262,7 @@ test('acts use exact enemy HP with no attack, Block or healing scaling', functio
     quietCombat(run);
     run.combat.player.hp = 50;
     E.endTurn(run);
-    assert.equal(run.combat.player.hp, 40, 'act ' + act + ' Drain deals 10');
+    assert.equal(run.combat.player.hp, 43, 'act ' + act + ' Drain attack deals round(10 * 0.7) = 7');
     assert.equal(e.hp, 12, 'act ' + act + ' Drain heals 2');
   }
 });
@@ -2268,6 +2301,282 @@ test('boss phase two triggers below the HP threshold', function () {
   assert.equal(doomed.hp, 0);
   assert.equal(doomed.phase2, false, 'a killing blow does not enter phase two');
   assert.equal(killRun.phase, 'reward');
+});
+
+test('boss Defense, summon cadence and the low-tier pool are configured correctly', function () {
+  assert.deepEqual(R.enemyBalance, { hpMult: 1.5, damageMult: 0.7 });
+
+  for (const [id, def] of Object.entries(R.enemies)) {
+    if (def.tag === 'boss') {
+      if (def.act === 0) {
+        assert.equal(def.defense, undefined, id + ' Act I boss must not have Defense');
+      } else {
+        assert.equal(def.defense, 1, id + ' act ' + def.act + ' boss must have Defense 1');
+      }
+      assert.equal(def.summonEvery, def.act === 2 ? 4 : undefined, id + ' summon cadence');
+    } else {
+      assert.equal(def.defense, undefined, id + ' non-boss must not have Defense');
+      assert.equal(def.summonEvery, undefined, id + ' non-boss must not summon');
+    }
+  }
+
+  for (const act of [0, 1, 2]) {
+    for (const id of R.encounters.boss[act]) {
+      const run = freshCombatAtAct(act, { classId: 'ghost', enemies: [id] });
+      const enemy = run.combat.enemies[0];
+      assert.equal(enemy.defense, R.enemies[id].defense || 0,
+        'act ' + act + ' ' + id + ' instance Defense');
+    }
+  }
+
+  const expectedPool = Object.keys(R.enemies).filter(function (id) {
+    const def = R.enemies[id];
+    return def.tag === 'normal' && def.act === 0 && def.hp[0] <= 4;
+  }).sort();
+  assert.ok(expectedPool.length > 0, 'low-tier summon pool must not be empty');
+  assert.deepEqual(R.lowTierEnemyIds.slice().sort(), expectedPool, 'low-tier pool composition');
+  for (const id of R.lowTierEnemyIds) {
+    const def = R.enemies[id];
+    assert.ok(def, 'low-tier pool references an unknown enemy: ' + id);
+    assert.equal(def.tag, 'normal', id + ' low-tier tag');
+    assert.equal(def.act, 0, id + ' low-tier act');
+    assert.ok(def.hp[0] <= 4, id + ' low-tier base HP');
+  }
+});
+
+test('enemyDisplayHp reports rounded base max HP times the global multiplier', function () {
+  assert.equal(E.enemyDisplayHp('nooblet'), 3, 'base 2 * 1.5');
+  assert.equal(E.enemyDisplayHp('helmet_noob'), 5, 'base 3 * 1.5 rounds to 5');
+  assert.equal(E.enemyDisplayHp('borange_boy'), 2, 'base 1 * 1.5 rounds to 2');
+  for (const [id, def] of Object.entries(R.enemies)) {
+    const expected = Math.max(1, Math.round(def.hp[1] * R.enemyBalance.hpMult));
+    assert.equal(E.enemyDisplayHp(id), expected, id + ' by id');
+    assert.equal(E.enemyDisplayHp(def), expected, id + ' by definition');
+  }
+  assert.equal(E.enemyDisplayHp('not_an_enemy'), 0);
+  assert.equal(E.enemyDisplayHp(null), 0);
+});
+
+test('enemy Block and healing keep their base values under the damage multiplier', function () {
+  let run = freshCombatAtAct(2, { classId: 'ghost', enemies: ['hungry_wolf'] });
+  let e = setEnemyTough(run, 0, 50);
+  e.pattern = ['b'];
+  e.moveIndex = 0;
+  quietCombat(run);
+  run.combat.player.hp = 50;
+  E.endTurn(run);
+  assert.equal(e.block, 2, 'Howl grants its base 2 Block, not 2 * 0.7');
+  assert.equal(e.statuses.strength, 1, 'Howl still grants Strength');
+
+  run = freshCombatAtAct(2, { classId: 'ghost', enemies: ['temple_guardian'] });
+  e = setEnemyTough(run, 0, 50);
+  e.hp = 10;
+  e.maxHp = 30;
+  e.pattern = ['c'];
+  e.moveIndex = 0;
+  quietCombat(run);
+  run.combat.player.hp = 50;
+  E.endTurn(run);
+  assert.equal(run.combat.player.hp, 43, 'Drain attack: round(10 * 0.7) = 7');
+  assert.equal(e.hp, 12, 'Drain heals its base 2, not 2 * 0.7');
+});
+
+test('boss Defense reduces each player attack hit and floors at zero', function () {
+  const run = freshCombatAtAct(1, { classId: 'vanguard', enemies: ['cruel_king'] });
+  const e = setEnemyTough(run, 0, 50);
+  assert.equal(e.defense, 1);
+  quietCombat(run);
+
+  let res = E.useAction(run, 'sword', e.uid, { perfect: true });
+  assert.ok(res.ok);
+  assert.equal(res.damage, 2, 'a perfect Sword deals 3 - 1 Defense');
+  assert.equal(e.hp, 48);
+
+  run.combat.player.statuses.strength = 2;
+  resetTurn(run);
+  res = E.useAction(run, 'ball', e.uid, { bounced: true });
+  assert.ok(res.ok);
+  assert.equal(res.hits, 2);
+  assert.equal(res.damage, 4, 'each of the two Ball hits loses 1 to Defense: (1 + 2 - 1) * 2');
+  assert.equal(e.hp, 44);
+
+  run.combat.player.statuses.strength = 0;
+  resetTurn(run);
+  res = E.useAction(run, 'ball', e.uid, { bounced: true });
+  assert.ok(res.ok);
+  assert.equal(res.hits, 2);
+  assert.equal(res.damage, 0, 'Defense clamps each 1-damage hit at zero');
+  assert.equal(e.hp, 44, 'zero-damage hits do not hurt the boss');
+});
+
+test('enemy Defense ignores DOTs, Thorns and non-attack damage', function () {
+  let run = freshCombatAtAct(1, { classId: 'ghost', enemies: ['cruel_king'] });
+  let e = setEnemyTough(run, 0, 50);
+  e.pattern = ['b'];
+  e.moveIndex = 0;
+  quietCombat(run);
+  assert.equal(e.defense, 1);
+  e.statuses.toxin = 2;
+  e.statuses.burn = 2;
+  E.endTurn(run);
+  assert.equal(e.hp, 47, 'Toxin 2 then Burn 1 both ignore Defense');
+  assert.equal(e.statuses.toxin, 1);
+  assert.equal(e.statuses.burn, 1);
+
+  run = freshCombatAtAct(1, { classId: 'ghost', enemies: ['cruel_king'] });
+  e = setEnemyTough(run, 0, 50);
+  e.pattern = ['a'];
+  e.moveIndex = 0;
+  quietCombat(run);
+  run.combat.player.hp = 50;
+  run.combat.player.statuses.thorns = 2;
+  E.endTurn(run);
+  assert.equal(run.combat.player.hp, 41, 'Cleave: round(13 * 0.7) = 9');
+  assert.equal(e.hp, 48, 'Thorns 2 ignores the boss Defense');
+
+  run = freshCombatAtAct(1, { classId: 'ghost', enemies: ['cruel_king'] });
+  e = setEnemyTough(run, 0, 50);
+  e.pattern = ['c'];
+  e.moveIndex = 0;
+  quietCombat(run);
+  run.combat.player.powers.push({ id: 'drones', value: 3 });
+  E.endTurn(run);
+  assert.equal(e.hp, 47, 'Drones non-attack damage ignores Defense');
+});
+
+test('Dynamite pierces enemy Defense and Block, including a defense-1, block-7 target', function () {
+  assert.equal(R.actions.other.pierceBlock, true);
+  assert.equal(R.actions.other.pierceDefense, true);
+
+  const run = freshCombatAtAct(1, { classId: 'vanguard', enemies: ['cruel_king'] });
+  const e = setEnemyTough(run, 0, 50);
+  assert.equal(e.defense, 1);
+  e.block = 7;
+  quietCombat(run, { sp: 2 });
+  const res = E.useAction(run, 'other', e.uid, { percent: 100 });
+  assert.ok(res.ok);
+  assert.equal(res.damage, 4, 'all 4 Dynamite damage ignores Defense and Block');
+  assert.equal(e.hp, 46);
+  assert.equal(e.block, 7, 'pierced Block is not consumed');
+  assert.equal(run.combat.player.sp, 0, 'Dynamite still costs 2 SP');
+});
+
+test('Act III bosses summon a low-tier Act I enemy every fourth turn', function () {
+  function setup() {
+    const run = freshCombatAtAct(2, { classId: 'ghost', enemies: ['fear'] });
+    const boss = run.combat.enemies[0];
+    setEnemyTough(run, 0, 999);
+    boss.pattern = ['b'];
+    boss.moveIndex = 0;
+    quietCombat(run);
+    run.combat.player.hp = 9999;
+    return run;
+  }
+
+  const run = setup();
+  for (let i = 0; i < 3; i++) {
+    E.endTurn(run);
+    assert.equal(run.combat.enemies.length, 1, 'no summon before combat turn 4');
+  }
+  assert.equal(run.combat.turn, 4);
+
+  const hpBeforeSummon = run.combat.player.hp;
+  E.endTurn(run);
+  assert.equal(run.combat.enemies.length, 2, 'combat turn 4 summons one enemy');
+  const first = run.combat.enemies[1];
+  assert.ok(R.lowTierEnemyIds.includes(first.defId), first.defId + ' is not in the low-tier pool');
+  assert.equal(first.uid, 'e2', 'the summon takes the next UID');
+  assert.equal(first.hp, E.enemyDisplayHp(first.defId), 'the summon uses the effective HP');
+  assert.equal(first.maxHp, first.hp);
+  assert.equal(first.defense, 0, 'low-tier summons have no Defense');
+  assert.equal(first.alive, true);
+  assert.equal(run.combat.player.hp, hpBeforeSummon,
+    'the newly summoned enemy does not act during the phase that summoned it');
+  assert.equal(run.combat.turn, 5);
+
+  const hpBeforeFive = run.combat.player.hp;
+  E.endTurn(run);
+  assert.ok(run.combat.player.hp < hpBeforeFive, 'the summon acts on the following enemy phase');
+  assert.equal(run.combat.enemies.length, 2, 'turn 5 does not summon again');
+
+  for (let turn = 6; turn <= 7; turn++) {
+    E.endTurn(run);
+    assert.equal(run.combat.enemies.length, 2, 'turn ' + turn + ' does not summon');
+  }
+  assert.equal(run.combat.turn, 8);
+  E.endTurn(run);
+  assert.equal(run.combat.enemies.length, 3, 'combat turn 8 summons another enemy');
+  assert.equal(run.combat.enemies[2].uid, 'e3');
+  assert.ok(R.lowTierEnemyIds.includes(run.combat.enemies[2].defId));
+});
+
+test('Act I and Act II bosses never summon reinforcements', function () {
+  for (const act of [0, 1]) {
+    for (const id of R.encounters.boss[act]) {
+      const run = freshCombatAtAct(act, { classId: 'ghost', enemies: [id] });
+      const boss = run.combat.enemies[0];
+      setEnemyTough(run, 0, 999);
+      boss.pattern = ['b'];
+      boss.moveIndex = 0;
+      quietCombat(run);
+      run.combat.player.hp = 9999;
+      for (let turn = 1; turn <= 4; turn++) {
+        E.endTurn(run);
+        assert.equal(run.combat.enemies.length, 1, id + ' summoned on turn ' + turn);
+      }
+      assert.equal(run.combat.turn, 5);
+    }
+  }
+});
+
+test('staged enemy turns add the Act III summon after the boss step and queue it for the next phase', function () {
+  const run = freshCombatAtAct(2, { classId: 'ghost', enemies: ['fear'] });
+  const boss = run.combat.enemies[0];
+  setEnemyTough(run, 0, 999);
+  boss.pattern = ['b'];
+  boss.moveIndex = 0;
+  quietCombat(run);
+  run.combat.player.hp = 9999;
+
+  function playStagedPhase(run) {
+    assert.ok(E.beginEnemyTurn(run).ok);
+    const queued = run.combat.enemies.filter(function (e) { return e.alive; })
+      .map(function (e) { return e.uid; });
+    for (const uid of queued) {
+      if (run.phase !== 'combat' || run.combat.player.hp <= 0) break;
+      const enemy = run.combat.enemies.find(function (e) { return e.uid === uid; });
+      if (!enemy || !enemy.alive) continue;
+      const res = E.enemyTurnStep(run, uid, false);
+      assert.ok(res.ok, 'enemyTurnStep failed for ' + uid);
+    }
+    if (run.phase === 'combat' && run.combat.player.hp > 0) {
+      assert.ok(E.finishEnemyTurn(run).ok);
+    }
+    return queued;
+  }
+
+  for (let i = 0; i < 3; i++) {
+    playStagedPhase(run);
+    assert.equal(run.combat.enemies.length, 1, 'no summon before combat turn 4');
+  }
+  assert.equal(run.combat.turn, 4);
+
+  const hpBefore = run.combat.player.hp;
+  const queuedAtFour = playStagedPhase(run);
+  assert.deepEqual(queuedAtFour, [boss.uid], 'only the boss was queued for turn 4');
+  assert.equal(run.combat.enemies.length, 2, 'the boss step adds the summon');
+  const summon = run.combat.enemies[1];
+  assert.ok(R.lowTierEnemyIds.includes(summon.defId));
+  assert.equal(summon.uid, 'e2');
+  assert.equal(run.combat.player.hp, hpBefore, 'the queued snapshot does not include the new summon');
+  assert.equal(run.combat.turn, 5);
+
+  const hpBeforeFive = run.combat.player.hp;
+  const queuedAtFive = playStagedPhase(run);
+  assert.deepEqual(queuedAtFive, [boss.uid, summon.uid], 'the summon joins the next phase queue');
+  assert.ok(run.combat.player.hp < hpBeforeFive, 'the summon acts in the next enemy phase');
+  assert.equal(run.combat.enemies.length, 2, 'turn 5 does not summon again');
+  assert.equal(run.combat.turn, 6);
 });
 
 /* ------------------------------------------------------------------ */
@@ -2894,15 +3203,15 @@ test('enemy multi-hit attacks emit grouped FX events', function () {
   assert.equal(fx[0].attackerUid, enemy.uid);
   assert.equal(fx[0].targetKind, 'player');
   assert.equal(fx[0].groupId, fx[1].groupId);
-  assert.equal(fx[0].incoming, 2);
-  assert.equal(fx[0].hpLoss, 2);
+  assert.equal(fx[0].incoming, 1, 'Flurry: round(2 * 0.7) = 1 per hit');
+  assert.equal(fx[0].hpLoss, 1);
   assert.equal(fx[0].blocked, 0);
   assert.equal(fx[0].hpBefore, 50);
-  assert.equal(fx[0].hpAfter, 48);
-  assert.equal(fx[1].hpLoss, 2);
+  assert.equal(fx[0].hpAfter, 49);
+  assert.equal(fx[1].hpLoss, 1);
   assert.equal(fx[1].hpBefore, fx[0].hpAfter);
-  assert.equal(fx[1].hpAfter, 46);
-  assert.equal(run.combat.player.hp, 46);
+  assert.equal(fx[1].hpAfter, 48);
+  assert.equal(run.combat.player.hp, 48);
 });
 
 test('blocked enemy hits emit FX with the absorbed Block amount', function () {
@@ -2911,23 +3220,23 @@ test('blocked enemy hits emit FX with the absorbed Block amount', function () {
   enemy.pattern = ['c'];
   enemy.moveIndex = 0;
   quietCombat(run);
-  run.combat.player.block = 2;
+  run.combat.player.block = 1;
   run.combat.player.hp = 50;
   const fx = [];
   E.endTurn(run, fx);
   assert.equal(fx.length, 2);
-  assert.equal(fx[0].incoming, 2);
-  assert.equal(fx[0].blocked, 2);
+  assert.equal(fx[0].incoming, 1);
+  assert.equal(fx[0].blocked, 1);
   assert.equal(fx[0].hpLoss, 0);
-  assert.equal(fx[0].blockBefore, 2);
+  assert.equal(fx[0].blockBefore, 1);
   assert.equal(fx[0].blockAfter, 0);
   assert.equal(fx[0].hpBefore, 50);
   assert.equal(fx[0].hpAfter, 50);
   assert.equal(fx[1].blocked, 0);
-  assert.equal(fx[1].hpLoss, 2);
+  assert.equal(fx[1].hpLoss, 1);
   assert.equal(fx[1].hpBefore, 50);
-  assert.equal(fx[1].hpAfter, 48);
-  assert.equal(run.combat.player.hp, 48);
+  assert.equal(fx[1].hpAfter, 49);
+  assert.equal(run.combat.player.hp, 49);
 });
 
 /* ------------------------------------------------------------------ */
@@ -3712,7 +4021,7 @@ test('blocked enemy steps skip attack damage and Thorns but still apply debuffs'
   assert.ok(res.ok);
   assert.equal(s.run.combat.player.hp, 15, 'the blocked attack deals no damage');
   assert.equal(s.run.combat.player.statuses.frail, 1, 'the blocked attack still applies Frail');
-  assert.equal(s.enemy.hp, 3, 'the blocked attack does not trigger Thorns');
+  assert.equal(s.enemy.hp, 5, 'the blocked attack does not trigger Thorns');
   assert.equal(s.run.combat.player.sp, spBefore, 'blocking costs no SP');
   assert.equal(s.run.combat.movesThisTurn, movesBefore, 'blocking consumes no moves');
   assert.match(s.run.combat.log.join(' '), /You block Helmet Noob/);
@@ -3723,18 +4032,18 @@ test('blocked enemy steps skip attack damage and Thorns but still apply debuffs'
   assert.ok(E.beginEnemyTurn(s.run).ok);
   res = E.enemyTurnStep(s.run, s.enemy.uid, false);
   assert.ok(res.ok);
-  assert.equal(s.run.combat.player.hp, 11, 'Crush deals 4 to Ghost');
+  assert.equal(s.run.combat.player.hp, 12, 'Crush: round(4 * 0.7) = 3 to Ghost');
   assert.equal(s.run.combat.player.statuses.frail, 1);
-  assert.equal(s.enemy.hp, 1, 'Thorns deals 2 back on HP damage');
+  assert.equal(s.enemy.hp, 3, 'Thorns deals 2 back on HP damage from the 5 HP Helmet Noob');
   assert.ok(E.finishEnemyTurn(s.run).ok);
   assert.equal(s.run.combat.turn, 2);
 
   /* endTurn remains atomic and resolves the same step as unblocked. */
   s = prepare();
   E.endTurn(s.run);
-  assert.equal(s.run.combat.player.hp, 11);
+  assert.equal(s.run.combat.player.hp, 12);
   assert.equal(s.run.combat.player.statuses.frail, 1);
-  assert.equal(s.enemy.hp, 1);
+  assert.equal(s.enemy.hp, 3);
   assert.equal(s.run.combat.turn, 2);
 });
 
@@ -3821,7 +4130,7 @@ test('staged enemy turns match the atomic endTurn outcome', function () {
   assert.deepEqual(staged.combat.player.statuses, atomic.combat.player.statuses);
   assert.equal(staged.combat.enemies[0].hp, atomic.combat.enemies[0].hp);
   assert.equal(staged.combat.enemies[0].moveIndex, atomic.combat.enemies[0].moveIndex);
-  assert.equal(staged.combat.player.hp, 11, 'Flurry hits twice for 2');
+  assert.equal(staged.combat.player.hp, 13, 'Flurry hits twice for round(2 * 0.7) = 1');
 });
 
 /* ------------------------------------------------------------------ */

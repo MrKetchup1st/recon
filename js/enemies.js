@@ -336,8 +336,19 @@
         buff: { status: 'strength', value: 1 },
         announce: row.name + ' drops its restraint and presses the attack.'
       };
+      /* The second- and third-act bosses field permanent Defense 1. The third
+       * act's bosses also call in a low-tier enemy every fourth combat turn. */
+      if (row.act >= 1) def.defense = 1;
+      if (row.act === 2) def.summonEvery = 4;
     }
     ENEMIES[row.id] = def;
+  });
+
+  /* Weak Act I regulars used as third-act boss reinforcements. These are
+   * deliberately limited to the low-tier end of the roster. */
+  R.lowTierEnemyIds = Object.keys(ENEMIES).filter(function (id) {
+    const def = ENEMIES[id];
+    return def.tag === 'normal' && def.act === 0 && def.hp[0] <= 4;
   });
 
   R.encounters = {

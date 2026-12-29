@@ -42,7 +42,8 @@
       target: 'enemy',
       tone: 'orange',
       pierceBlock: true,
-      desc: 'Pick up a dynamite stick and aim. Spam clicks for 2 seconds; each click adds 10% to the bar. Below 25% deals 1 base damage. 25–74% deals 2, 75–99% deals 3, and 100% deals 4. Pierces Block.'
+      pierceDefense: true,
+      desc: 'Pick up a dynamite stick and aim. Spam clicks for 2 seconds; each click adds 10% to the bar. Below 25% deals 1 base damage. 25–74% deals 2, 75–99% deals 3, and 100% deals 4. Pierces Defense and Block.'
     },
     launcher: {
       id: 'launcher',

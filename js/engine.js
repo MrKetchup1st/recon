@@ -378,6 +378,19 @@
     return list[Math.min(run.act || 0, list.length - 1)];
   }
 
+  function enemyBalance() {
+    return R.enemyBalance || { hpMult: 1, damageMult: 1 };
+  }
+
+  /* Base HP is the Enemy Index value; combat applies the global balance
+   * multiplier. This helper is also used by the title showcase so it shows the
+   * same effective health as an encounter. */
+  E.enemyDisplayHp = function (defOrId) {
+    const def = typeof defOrId === 'string' ? R.enemies[defOrId] : defOrId;
+    if (!def) return 0;
+    return Math.max(1, Math.round(def.hp[1] * (enemyBalance().hpMult || 1)));
+  };
+
   function enemyBlockGain(run, enemy, base) {
     let v = Math.round(base * actScale(run).dmg) + statusOf(enemy, 'dexterity');
     if (statusOf(enemy, 'frail') > 0) v = Math.floor(v * 0.75);
@@ -409,11 +422,52 @@
   E.bankedSp = bankedSp;
 
   function enemyAttackDamage(run, enemy, base) {
-    let v = Math.round(base * actScale(run).dmg) + statusOf(enemy, 'strength');
+    const dmgMult = enemyBalance().damageMult == null ? 1 : enemyBalance().damageMult;
+    let v = Math.round(base * actScale(run).dmg * dmgMult) + statusOf(enemy, 'strength');
     if (statusOf(enemy, 'weak') > 0) v = Math.floor(v * 0.75);
     if (statusOf(run.combat.player, 'vulnerable') > 0) v = Math.floor(v * 1.5);
     v -= (run.combat.player.defense || 0);
     return Math.max(0, v);
+  }
+
+  function makeEnemyInstance(run, defId, uid) {
+    const def = R.enemies[defId];
+    if (!def) throw new Error('Unknown enemy: ' + defId);
+    const hp = Math.max(1, Math.round(
+      U.rng.int(run, def.hp[0], def.hp[1]) * actScale(run).hp * (enemyBalance().hpMult || 1)
+    ));
+    return {
+      uid: uid,
+      defId: defId,
+      name: def.name,
+      hp: hp,
+      maxHp: hp,
+      block: 0,
+      defense: def.defense || 0,
+      statuses: emptyStatuses(),
+      alive: true,
+      moveIndex: 0,
+      pattern: def.pattern.slice(),
+      phase2: false
+    };
+  }
+
+  /* Third-act bosses call in one low-tier Act I regular every fourth turn.
+   * The summon happens after the boss's own step, so the reinforcement waits
+   * until the next enemy phase to act. */
+  function summonLowTierEnemy(run, boss) {
+    const c = run.combat;
+    if (!c || run.phase !== 'combat' || !boss || !boss.alive) return null;
+    const def = R.enemies[boss.defId];
+    const every = def && def.summonEvery;
+    if (!every || (c.turn || 0) % every !== 0) return null;
+    const pool = (R.lowTierEnemyIds || []).filter(function (id) { return !!R.enemies[id]; });
+    const defId = U.rng.pick(run, pool);
+    if (!defId) return null;
+    const minion = makeEnemyInstance(run, defId, 'e' + (c.enemies.length + 1));
+    c.enemies.push(minion);
+    addLog(run, boss.name + ' summons ' + minion.name + '!');
+    return minion;
   }
 
   function startCombat(run, kind, enemyIds) {
@@ -441,22 +495,7 @@
     };
 
     enemyIds.forEach(function (defId, i) {
-      const def = R.enemies[defId];
-      if (!def) throw new Error('Unknown enemy: ' + defId);
-      const hp = Math.max(1, Math.round(U.rng.int(run, def.hp[0], def.hp[1]) * actScale(run).hp));
-      combat.enemies.push({
-        uid: 'e' + (i + 1),
-        defId: defId,
-        name: def.name,
-        hp: hp,
-        maxHp: hp,
-        block: 0,
-        statuses: emptyStatuses(),
-        alive: true,
-        moveIndex: 0,
-        pattern: def.pattern.slice(),
-        phase2: false
-      });
+      combat.enemies.push(makeEnemyInstance(run, defId, 'e' + (i + 1)));
     });
 
     run.combat = combat;
@@ -642,6 +681,7 @@
     }
     if (statusOf(enemy, 'vulnerable') > 0) amount = Math.floor(amount * 1.5);
     if (opts.isAttack && statusOf(enemy, 'defenseDown') > 0) amount += 1;
+    if (opts.isAttack && enemy.defense && !opts.ignoreDefense) amount = Math.max(0, amount - enemy.defense);
     amount = Math.max(0, amount);
     const incoming = amount;
     const hpBefore = enemy.hp;
@@ -893,7 +933,12 @@
           bonus = cls.firstHitBonus;
         }
         hitCount += 1;
-        hpLost += damageEnemy(run, hit.target, hit.dmg, { isAttack: true, bonus: bonus, ignoreBlock: !!action.pierceBlock });
+        hpLost += damageEnemy(run, hit.target, hit.dmg, {
+          isAttack: true,
+          bonus: bonus,
+          ignoreBlock: !!action.pierceBlock,
+          ignoreDefense: !!action.pierceDefense
+        });
       }
 
       let appliedBurn = false;
@@ -1124,6 +1169,7 @@
       addLog(run, 'Burn deals ' + BURN_DAMAGE + ' to ' + enemy.name + '.');
     }
     if (enemy.alive) decayTurnStatuses(enemy);
+    if (enemy.alive) summonLowTierEnemy(run, enemy);
     settleCombat(run);
     return { ok: true, skipped: false, enemyAlive: enemy.alive, phase: run.phase };
   }
