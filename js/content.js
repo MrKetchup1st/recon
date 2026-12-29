@@ -90,7 +90,7 @@
     },
     card_choice: {
       id: 'card_choice', name: 'Card Choice', glyph: '✦', color: '#4fe3d0',
-      bonus: 'Choose 1 of 4 starting move cards: Sword Toss, Fireball, Focus, or Infect.',
+      bonus: 'Choose 1 of 4 starting move cards: Sword Toss, Fireball, Focus, or Infect. The other three remain in the elite move-card pool.',
       startingCard: true
     }
   };
@@ -229,7 +229,7 @@
 
   R.nodeInfo = {
     combat: { label: 'Skirmish', code: 'SKM', glyph: '⚔', desc: 'A hostile patrol blocks the route.' },
-    elite: { label: 'Elite', code: 'ELT', glyph: '☠', desc: 'A dangerous target with a squad of 4-5 regular enemies. Guarantees gear and, when possible, a move card.' },
+    elite: { label: 'Elite', code: 'ELT', glyph: '☠', desc: 'A dangerous target with a squad of 4-5 regular enemies. Guarantees gear and, when possible, an unowned move card, including the four starter-card options.' },
     rest: { label: 'Safehouse', code: 'SAF', glyph: '✚', desc: 'Heal or move on.' },
     shop: { label: 'Black Market', code: 'MKT', glyph: '$', desc: 'Spend CRED on gear and healing.' },
     event: { label: 'Anomaly', code: 'ANM', glyph: '?', desc: 'Something unexpected.' },

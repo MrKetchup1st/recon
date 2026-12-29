@@ -2841,6 +2841,58 @@ test('elite move drops come from unowned class-legal cards and are seeded', func
     'the elite drop pool should cover all seven move cards');
 });
 
+test('starting cards remain elite drops after Card Choice and its sibling doctrines', function () {
+  function eliteDrop(doctrineId, starterCardId, seed) {
+    const run = E.createRun({
+      classId: 'cipher', affinityId: 'none', doctrineId: doctrineId,
+      starterCardId: starterCardId, seed: seed, now: 0
+    });
+    run.node = { type: 'elite' };
+    E.startCombat(run, 'elite', ['blue_noob']);
+    const e = setEnemyTough(run, 0, 1);
+    quietCombat(run);
+    assert.ok(E.useAction(run, 'sword', e.uid, { perfect: true }).ok);
+    return run;
+  }
+
+  for (const chosen of R.starterCardIds) {
+    const run = E.createRun({
+      classId: 'cipher', affinityId: 'none', doctrineId: 'card_choice',
+      starterCardId: chosen, seed: 1, now: 0
+    });
+    const pool = E.eliteMoveCardPool(run);
+    for (const starterId of R.starterCardIds) {
+      assert.equal(pool.includes(starterId), starterId !== chosen,
+        'Card Choice ' + chosen + ' pool should include ' + starterId);
+    }
+    const seen = new Set();
+    for (let seed = 1; seed <= 120; seed++) {
+      seen.add(eliteDrop('card_choice', chosen, seed).rewards.moveId);
+    }
+    for (const starterId of R.starterCardIds) {
+      if (starterId !== chosen) {
+        assert.ok(seen.has(starterId), 'Card Choice ' + chosen + ' could not find ' + starterId);
+      }
+    }
+    assert.ok(!seen.has(chosen), 'the owned starter should never drop again');
+  }
+
+  for (const doctrineId of ['training_wheel', 'hp_plus']) {
+    const run = E.createRun({
+      classId: 'cipher', affinityId: 'none', doctrineId: doctrineId, seed: 1, now: 0
+    });
+    const pool = E.eliteMoveCardPool(run);
+    const seen = new Set();
+    for (let seed = 1; seed <= 120; seed++) {
+      seen.add(eliteDrop(doctrineId, undefined, seed).rewards.moveId);
+    }
+    for (const starterId of R.starterCardIds) {
+      assert.ok(pool.includes(starterId), doctrineId + ' pool missing ' + starterId);
+      assert.ok(seen.has(starterId), doctrineId + ' could not find ' + starterId);
+    }
+  }
+});
+
 test('claiming elite rewards adds the chosen gear and the dropped move card, then advances the map', function () {
   const run = freshCombat({ kind: 'elite', classId: 'ghost', enemies: ['blue_noob'] });
   const e = setEnemyTough(run, 0, 1);

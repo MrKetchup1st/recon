@@ -1434,6 +1434,22 @@
     return U.rng.weightPick(run, Object.keys(weights).map(function (r) { return { value: r, weight: weights[r] }; }));
   }
 
+  /* Elite move drops deliberately include the four starter-card options in
+   * addition to the normal move-card list. Card Choice removes only the one
+   * starter the player already owns; the other three remain eligible. */
+  function eliteMoveCardPool(run) {
+    const owned = Array.isArray(run.moves) ? run.moves : [];
+    const ids = [];
+    (R.moveCardIds || []).concat(R.starterCardIds || []).forEach(function (id) {
+      if (ids.indexOf(id) === -1) ids.push(id);
+    });
+    return ids.filter(function (id) {
+      const action = R.actions[id];
+      return action && action.moveCard === true && owned.indexOf(id) === -1 && actionAllowedForClass(action, run);
+    });
+  }
+  E.eliteMoveCardPool = eliteMoveCardPool;
+
   function generateRewards(run) {
     const c = run.combat;
     const kind = c.kind;
@@ -1454,11 +1470,7 @@
 
     let moveId = null;
     if (kind === 'elite') {
-      const owned = Array.isArray(run.moves) ? run.moves : [];
-      const movePool = (R.moveCardIds || []).filter(function (id) {
-        const action = R.actions[id];
-        return action && owned.indexOf(id) === -1 && actionAllowedForClass(action, run);
-      });
+      const movePool = eliteMoveCardPool(run);
       if (movePool.length) moveId = U.rng.pick(run, movePool);
     }
 

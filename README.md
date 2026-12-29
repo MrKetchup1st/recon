@@ -140,7 +140,7 @@ Weapons are removed; the affinity slot replaces them. All four affinities are av
 | --- | --- |
 | **Training Wheel** | Shows a red `!` above the hero only while an enemy attack can be blocked. Blocking still works without it, but the timing is hidden. |
 | **HP+** | Gain 10 additional max HP. With the 15 base HP, the operative starts at 25 HP. |
-| **Card Choice** | Choose one of four starting cards: Sword Toss, Fireball, Focus or Infect. The chosen card is owned for that run. |
+| **Card Choice** | Choose one of four starting cards: Sword Toss, Fireball, Focus or Infect. The chosen card is owned for that run; the other three remain in the elite move-card pool. |
 
 The old Assault, Bastion and Phantom doctrines are removed. Weapons are removed too. Starting SP now comes from saved SP or the Power Cell gear, and acts as a minimum for each battle rather than being added to saved SP.
 
@@ -158,7 +158,7 @@ If your class still has an unowned move card it can use, an elite victory drops 
 | **Focus** | Strategies | 0 | Trades the rest of your turn for 1 SP (capped at 3) and ends your turn immediately. |
 | **Infect** | Sword | 1 | Closest enemy only. Uses the Sword timing. A successful tap deals 2 damage and inflicts 2 turns of Poison; a miss deals 1 and applies no Poison. |
 
-There are still no decks, hands, draw piles, or card shops. Move cards are simply extra buttons inside their category menu; Card Choice adds one as a starting card.
+There are still no decks, hands, draw piles, or card shops. Move cards are simply extra buttons inside their category menu; Card Choice adds one as a starting card. The elite drop pool always includes all four starter-card options: with Card Choice only the chosen one is excluded because it is already owned, while Training Wheel and HP+ can find all four.
 
 ## How a run works
 
@@ -249,14 +249,14 @@ Opening `index.html` directly also works, though a local server is recommended s
 ### Tests
 
 ```bash
-# Engine test suite (138 tests)
+# Engine test suite (139 tests)
 node tests/run-tests.js
 
 # Heuristic bot smoke run: 200 full runs across classes/affinities/doctrines
 node tests/sim.js 200
 ```
 
-The engine tests cover map generation constraints, deterministic seeds, the 115-enemy roster and its HP/boss filter, every enemy move and boss phase, boss pools, enemy HP and attack balance multipliers, act-based boss Defense, Dynamite Defense/Block piercing, Act III boss summons and low-tier pools, elite-room 4–5 enemy squads, the four affinities and their Strategies moves, Extra Fire attack triggers, Venom/Poison Defense piercing, Dodge invincibility and expiry, any-unit/self targeting, INTEL scaling for No Affinity, class action palettes and restrictions, class 15 HP, Vanguard Defense, Ghost's first-hit bonus, Cipher's Defense Down, Wraith's Launcher and splash geometry, staged Ball first-hit/bounce resolution (including the 1-damage second hit), Sword and Power Stab closest-target rules, Sword Toss any-target rules, SP saving between battles, starting values/regen/action costs, the two-move cap, SP category menus and move-card ownership, the Strategies menu, Linebounce/Power Stab/Rocket Boots/Sword Toss/Fireball/Focus/Infect, elite move drops and claims, starting cards, the three doctrines, the Burn rework and new Poison timing, staged enemy turns, block windows and blocked attack semantics, enemy attack styles and previews, extra enemy debuffs, action outcomes and damage rules, targeting, status timing, affinity/doctrine/gear bonuses, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
+The engine tests cover map generation constraints, deterministic seeds, the 115-enemy roster and its HP/boss filter, every enemy move and boss phase, boss pools, enemy HP and attack balance multipliers, act-based boss Defense, Dynamite Defense/Block piercing, Act III boss summons and low-tier pools, elite-room 4–5 enemy squads, the four affinities and their Strategies moves, Extra Fire attack triggers, Venom/Poison Defense piercing, Dodge invincibility and expiry, any-unit/self targeting, INTEL scaling for No Affinity, class action palettes and restrictions, class 15 HP, Vanguard Defense, Ghost's first-hit bonus, Cipher's Defense Down, Wraith's Launcher and splash geometry, staged Ball first-hit/bounce resolution (including the 1-damage second hit), Sword and Power Stab closest-target rules, Sword Toss any-target rules, SP saving between battles, starting values/regen/action costs, the two-move cap, SP category menus and move-card ownership, the Strategies menu, Linebounce/Power Stab/Rocket Boots/Sword Toss/Fireball/Focus/Infect, elite move drops and claims, starter-card elite pools after every doctrine choice, starting cards, the three doctrines, the Burn rework and new Poison timing, staged enemy turns, block windows and blocked attack semantics, enemy attack styles and previews, extra enemy debuffs, action outcomes and damage rules, targeting, status timing, affinity/doctrine/gear bonuses, gear rewards, the shop, safehouses, events, act transitions, win/loss endings, meta progression, sprite generation, and the attack events used by the combat animation layer.
 
 The simulation bot plays complete runs using base actions, affinity moves and unlocked move cards, with perfect action-command execution and perfect blocking. In a 200-run sample it won 160 runs (80.0%) with zero crashes and unlocked 879 move cards; it is maintained as a crash/smoke check rather than a balance benchmark. Because it blocks every attack, the win rate is not a human difficulty estimate. A human player still has to time the commands and blocks, manage SP, and choose when to use affinity moves and move cards.
 
