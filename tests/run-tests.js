@@ -827,9 +827,9 @@ test('action timing table follows thresholds and rounding', function () {
   assert.deepEqual(E.actionOutcomeDamage(R.actions.fireball, {}), []);
   assert.deepEqual(E.actionOutcomeDamage(R.actions.focus, {}), []);
   const otherCases = [
-    [-50, 0], [0, 0], [24, 0], [24.4, 0], [24.5, 1], [25, 1],
-    [49.9, 1], [74, 1], [74.9, 2], [75, 2], [99, 2], [99.9, 3],
-    [100, 3], [150, 3], [NaN, 0], [undefined, 0]
+    [-50, 1], [0, 1], [24, 1], [24.4, 1], [24.5, 2], [25, 2],
+    [49.9, 2], [74, 2], [74.9, 3], [75, 3], [99, 3], [99.9, 4],
+    [100, 4], [150, 4], [NaN, 1], [undefined, 1]
   ];
   for (const [percent, expected] of otherCases) {
     assert.deepEqual(
@@ -1274,8 +1274,8 @@ test('Sword deals 2 or 3 damage by timing and is free', function () {
   assert.equal(run.combat.player.sp, 3);
 });
 
-test('Dynamite deals 0, 1, 2 or 3 damage by charge and costs 2 SP', function () {
-  const cases = [[0, 0], [25, 1], [75, 2], [100, 3]];
+test('Dynamite deals 1, 2, 3 or 4 damage by charge and costs 2 SP', function () {
+  const cases = [[0, 1], [25, 2], [75, 3], [100, 4]];
   for (const [percent, expected] of cases) {
     const run = freshCombat({ classId: 'vanguard', enemies: ['nooblet'] });
     const e = setEnemyTough(run, 0, 50);
@@ -1298,8 +1298,8 @@ test('Dynamite pierces Block without consuming it', function () {
   e.block = 7;
   const res = E.useAction(run, 'other', e.uid, { percent: 100 });
   assert.ok(res.ok);
-  assert.equal(res.damage, 3);
-  assert.equal(e.hp, 47, 'all 3 Dynamite damage ignores Block');
+  assert.equal(res.damage, 4);
+  assert.equal(e.hp, 46, 'all 4 Dynamite damage ignores Block');
   assert.equal(e.block, 7, 'pierced Block is not consumed');
 });
 
@@ -1359,14 +1359,15 @@ test('Ghost first-hit bonus skips zero-damage actions', function () {
   const run = freshCombat({ classId: 'ghost', enemies: ['helmet_noob'] });
   const e = setEnemyTough(run, 0, 50);
   quietCombat(run, { firstHitUsed: false });
+  run.moves = ['rocket_boots'];
 
-  let res = E.useAction(run, 'other', e.uid, { percent: 0 });
+  let res = E.useAction(run, 'rocket_boots', e.uid, { perfect: false });
   assert.ok(res.ok);
   assert.equal(res.damage, 0);
   assert.equal(res.hits, 0);
   assert.equal(run.combat.flags.firstHitUsed, false, 'a zero-damage action does not consume the bonus');
   assert.equal(e.hp, 50);
-  assert.equal(run.combat.player.sp, 1, 'Dynamite spent 2 of the default 3 SP');
+  assert.equal(run.combat.player.sp, 2, 'a missed Rocket Boots costs 1 SP');
   assert.equal(run.combat.movesThisTurn, 1);
 
   res = E.useAction(run, 'sword', e.uid, { perfect: true });
@@ -2242,14 +2243,14 @@ test('boss phase two triggers below the HP threshold', function () {
   quietCombat(run);
 
   E.useAction(run, 'other', e.uid, { percent: 100 });
-  assert.equal(e.hp, 47);
+  assert.equal(e.hp, 46);
   assert.equal(e.phase2, false, 'above the threshold');
 
   e.hp = 20;
   resetTurn(run, { sp: 3 });
   const res = E.useAction(run, 'other', e.uid, { percent: 100 });
   assert.ok(res.ok);
-  assert.equal(e.hp, 17, 'floor(50 * 0.4) = 20 is the threshold');
+  assert.equal(e.hp, 16, 'floor(50 * 0.4) = 20 is the threshold');
   assert.equal(e.phase2, true);
   assert.deepEqual(e.pattern, R.enemies.cruel_king.phase2.pattern);
   assert.equal(e.moveIndex, 0);
@@ -3832,10 +3833,10 @@ test('every action executes for allowed classes and is rejected for others', fun
     { action: 'ball', outcome: { bounced: true }, hits: 2 },
     { action: 'sword', outcome: { perfect: false }, hits: 1, damage: 2 },
     { action: 'sword', outcome: { perfect: true }, hits: 1, damage: 3 },
-    { action: 'other', outcome: { percent: 0 }, hits: 0 },
-    { action: 'other', outcome: { percent: 25 }, hits: 1 },
-    { action: 'other', outcome: { percent: 75 }, hits: 1 },
-    { action: 'other', outcome: { percent: 100 }, hits: 1 },
+    { action: 'other', outcome: { percent: 0 }, hits: 1, damage: 1 },
+    { action: 'other', outcome: { percent: 25 }, hits: 1, damage: 2 },
+    { action: 'other', outcome: { percent: 75 }, hits: 1, damage: 3 },
+    { action: 'other', outcome: { percent: 100 }, hits: 1, damage: 4 },
     { action: 'launcher', outcome: {}, hits: 2, damage: 3 },
     { action: 'defense_down', outcome: {}, hits: 0, damage: 0, marks: true },
     { action: 'linebounce', outcome: {}, hits: 2, damage: 4 },

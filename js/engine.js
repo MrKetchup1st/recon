@@ -741,10 +741,10 @@
     if (action.id === 'sword') return [outcome.perfect ? 3 : 2];
     if (action.id === 'other') {
       const pct = Math.max(0, Math.min(100, Math.round(Number(outcome.percent) || 0)));
-      if (pct >= 100) return [3];
-      if (pct >= 75) return [2];
-      if (pct >= 25) return [1];
-      return [0];
+      if (pct >= 100) return [4];
+      if (pct >= 75) return [3];
+      if (pct >= 25) return [2];
+      return [1];
     }
     if (action.id === 'launcher') return [2];
     if (action.id === 'linebounce') return [2];
