@@ -695,7 +695,7 @@ test('gear and event data contain no removed card items or effects', function ()
 test('keyword info is trimmed to the non-card rules and describes SP, Burn and Poison', function () {
   const expectedKeys = [
     'block', 'burn', 'damage', 'debuff', 'defenseDown', 'dexterity', 'dodge', 'extraFire', 'frail', 'heal', 'hp',
-    'poison', 'regen', 'sp', 'strength', 'thorns', 'toxin', 'vulnerable', 'weak'
+    'poison', 'regen', 'revive', 'sp', 'strength', 'thorns', 'toxin', 'vulnerable', 'weak'
   ].sort();
   assert.deepEqual(Object.keys(R.keywordInfo).sort(), expectedKeys);
   for (const key of Object.keys(R.keywordInfo)) {
@@ -706,6 +706,8 @@ test('keyword info is trimmed to the non-card rules and describes SP, Burn and P
     assert.ok(R.keywordInfo[status], 'status has no keyword entry: ' + status);
   }
   assert.equal(R.keywordInfo.nrg, undefined, 'NRG keyword is gone');
+  assert.match(R.keywordInfo.revive.desc, /one automatic revive/i);
+  assert.match(R.keywordInfo.revive.desc, /50% maximum HP/i);
   assert.equal(R.keywordInfo.sp.label, 'SP');
   assert.match(R.keywordInfo.sp.desc, /max 3/i);
   assert.match(R.keywordInfo.sp.desc, /every second turn/i);
@@ -829,6 +831,7 @@ test('createRun validates affinityId, ignores legacy weapons and keeps the run s
 });
 
 test('map generation respects act structure and guarantees', function () {
+  assert.deepEqual(R.mapLanes.map(function (lane) { return lane.id; }), ['danger', 'safe']);
   const allowed = ['combat', 'elite', 'event', 'rest', 'shop'];
   for (let seed = 1; seed <= 100; seed++) {
     for (let act = 0; act < 3; act++) {
@@ -858,6 +861,17 @@ test('map generation respects act structure and guarantees', function () {
       assert.ok(counts.rest >= 1, 'rest count ' + counts.rest + ' seed ' + seed + ' act ' + act);
       assert.ok(counts.event >= 1, 'event count ' + counts.event + ' seed ' + seed + ' act ' + act);
       assert.ok(counts.combat >= 1, 'combat count ' + counts.combat + ' seed ' + seed + ' act ' + act);
+      /* Lane 0 is the red danger route and lane 1 is the yellow safe route. */
+      const laneCount = function (lane, type) {
+        return map.stages.filter(function (stage) { return stage[lane] === type; }).length;
+      };
+      assert.equal(laneCount(0, 'elite'), 3, 'red route should have three elites');
+      assert.equal(laneCount(0, 'rest'), 0, 'red route has no safehouses');
+      assert.equal(laneCount(0, 'shop'), 0, 'red route has no shops');
+      assert.equal(laneCount(1, 'elite'), 0, 'yellow route should have no elites');
+      assert.equal(laneCount(1, 'rest'), 2, 'yellow route should have two safehouses');
+      assert.equal(laneCount(1, 'shop'), 2, 'yellow route should have two shops');
+      assert.ok(laneCount(0, 'elite') > laneCount(1, 'elite'), 'the red route must be more dangerous');
     }
   }
 });
@@ -2007,8 +2021,9 @@ test('Lucky Ledger discounts gear and heal prices by 20%', function () {
   assert.equal(s2.gear.price, Math.round(s1.gear.price * 0.8));
 });
 
-test('Emergency Beacon saves the player once per run', function () {
+test('Emergency Beacon saves the player once, then the standard revive follows', function () {
   const run = freshCombat({ classId: 'ghost', enemies: ['nooblet'], gear: ['beacon'] });
+  assert.equal(run.revivesLeft, 1, 'every run starts with one revive');
   const e = run.combat.enemies[0];
   e.pattern = ['a'];
   e.moveIndex = 0;
@@ -2017,8 +2032,38 @@ test('Emergency Beacon saves the player once per run', function () {
   E.endTurn(run);
   assert.equal(run.phase, 'combat');
   assert.equal(run.gearState.beacon, true);
+  assert.equal(run.revivesLeft, 1, 'the gear revive does not consume the standard revive');
   assert.equal(run.combat.player.hp, Math.max(1, Math.floor(run.maxHp * 0.25)));
+
   run.combat.player.hp = 1;
+  E.endTurn(run);
+  assert.equal(run.phase, 'combat', 'the standard revive keeps the run alive');
+  assert.equal(run.revivesLeft, 0);
+  assert.equal(run.combat.player.hp, Math.max(1, Math.ceil(run.maxHp * 0.5)));
+  assert.equal(run.combat.player.hp, 8, 'standard revive restores 50% max HP');
+
+  run.combat.player.hp = 1;
+  E.endTurn(run);
+  assert.equal(run.phase, 'defeat');
+  assert.equal(run.finished, true);
+});
+
+test('each run has one automatic revive at half health', function () {
+  const run = freshCombat({ classId: 'ghost', enemies: ['nooblet'] });
+  const e = run.combat.enemies[0];
+  e.pattern = ['a'];
+  e.moveIndex = 0;
+  quietCombat(run);
+  assert.equal(run.revivesLeft, 1);
+  run.combat.player.hp = 1;
+  E.endTurn(run);
+  assert.equal(run.phase, 'combat');
+  assert.equal(run.revivesLeft, 0);
+  assert.equal(run.combat.player.hp, 8);
+  assert.match(run.combat.log.join(' '), /Second Wind/);
+
+  run.combat.player.hp = 1;
+  e.moveIndex = 0;
   E.endTurn(run);
   assert.equal(run.phase, 'defeat');
   assert.equal(run.finished, true);
@@ -3007,6 +3052,7 @@ test('defeat banks INTEL and counts a run without a win', function () {
   quietCombat(run);
   run.combat.player.hp = 1;
   run.intelEarned = 7;
+  run.revivesLeft = 0;
   E.endTurn(run);
   assert.equal(run.phase, 'defeat');
   assert.equal(run.finished, true);

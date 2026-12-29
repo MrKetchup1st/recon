@@ -14,6 +14,7 @@
   const SP_REGEN_EVERY = 2;
   const STAGES = 7;
   const ACTS = 3;
+  const REVIVES_PER_RUN = 1;
 
   E.START_CREDITS = START_CREDITS;
   E.BURN_DAMAGE = BURN_DAMAGE;
@@ -22,6 +23,7 @@
   E.SP_REGEN_EVERY = SP_REGEN_EVERY;
   E.STAGES = STAGES;
   E.ACTS = ACTS;
+  E.REVIVES_PER_RUN = REVIVES_PER_RUN;
 
   const DEBUFFS = ['vulnerable', 'defenseDown', 'weak', 'frail', 'burn', 'poison', 'toxin'];
   const STATUS_KEYS = ['strength', 'dexterity', 'vulnerable', 'defenseDown', 'weak', 'frail', 'burn', 'poison', 'toxin', 'regen', 'thorns', 'extraFire', 'dodge'];
@@ -170,6 +172,7 @@
       credits: START_CREDITS,
       gear: [],
       moves: starterCardId ? [starterCardId] : [],
+      revivesLeft: REVIVES_PER_RUN,
       gearState: {},
       nextUid: 1,
       phase: 'map',
@@ -199,72 +202,23 @@
     return run;
   };
 
-  function allowedAtStage(stage, type) {
-    if (stage === 0) return type === 'combat' || type === 'event';
-    return true;
-  }
-
   function generateActMap(run) {
-    const stages = [];
-    for (let s = 0; s < STAGES; s++) stages.push([null, null]);
-    const limits = { combat: 99, elite: 2, event: 3, rest: 3, shop: 2 };
-    const counts = { combat: 0, elite: 0, event: 0, rest: 0, shop: 0 };
-    const fillWeights = { combat: 5, elite: 1.8, event: 2, rest: 1.4, shop: 1 };
-
-    function place(type) {
-      if (counts[type] >= limits[type]) return false;
-      const slots = [];
-      for (let s = 0; s < STAGES; s++) {
-        if (!allowedAtStage(s, type)) continue;
-        if (stages[s][0] === type || stages[s][1] === type) continue;
-        for (let k = 0; k < 2; k++) if (stages[s][k] === null) slots.push([s, k]);
-      }
-      if (!slots.length) return false;
-      const slot = U.rng.pick(run, slots);
-      stages[slot[0]][slot[1]] = type;
-      counts[type]++;
-      return true;
-    }
-
-    function findEmpty() {
-      const empties = [];
-      for (let s = 0; s < STAGES; s++) for (let k = 0; k < 2; k++) if (stages[s][k] === null) empties.push([s, k]);
-      return empties;
-    }
-
-    /* Guaranteed stops so every act offers at least one of each key node. */
-    place('elite');
-    place('shop');
-    place('rest');
-    place('event');
-
-    while (findEmpty().length) {
-      const empties = findEmpty();
-      const slot = U.rng.pick(run, empties);
-      const stage = slot[0], k = slot[1];
-      const other = stages[stage][k === 0 ? 1 : 0];
-      const choices = Object.keys(limits).filter(function (type) {
-        return counts[type] < limits[type] && allowedAtStage(stage, type) && type !== other;
-      });
-      if (!choices.length) {
-        /* Soft caps can be exceeded to avoid two identical nodes in one stage. */
-        const fallback = Object.keys(limits).filter(function (type) {
-          return allowedAtStage(stage, type) && type !== other;
-        });
-        if (fallback.length) {
-          const type = U.rng.weightPick(run, fallback.map(function (t) { return { value: t, weight: fillWeights[t] }; }));
-          stages[stage][k] = type;
-          counts[type]++;
-          continue;
-        }
-        stages[stage][k] = 'combat';
-        counts.combat++;
-        continue;
-      }
-      const pickedType = U.rng.weightPick(run, choices.map(function (t) { return { value: t, weight: fillWeights[t] }; }));
-      stages[stage][k] = pickedType;
-      counts[pickedType]++;
-    }
+    /* Every act has two permanent lanes. Lane 0 (red, left) is the danger
+     * route: three elites and no recovery stops. Lane 1 (yellow, right) is
+     * the safest route: no elites, with rest, shop and anomaly stops. The
+     * six middle pairs are shuffled, while every pair stays distinct; both
+     * lanes still end at the same boss. */
+    const routePairs = [
+      ['elite', 'rest'],
+      ['elite', 'rest'],
+      ['combat', 'shop'],
+      ['elite', 'combat'],
+      ['combat', 'event'],
+      ['event', 'shop']
+    ];
+    const stages = [['combat', 'event']].concat(U.rng.shuffle(run, routePairs.map(function (pair) {
+      return pair.slice();
+    })));
 
     run.map = {
       act: run.act,
@@ -642,6 +596,22 @@
     return false;
   }
 
+  /* Every run carries one automatic revive. Emergency Beacon still triggers
+   * first when owned, leaving this revive available as the next safety net. */
+  function tryRunRevive(run) {
+    const p = run.combat && run.combat.player;
+    if (!p || p.hp > 0) return false;
+    const left = run.revivesLeft == null ? REVIVES_PER_RUN : run.revivesLeft;
+    if (left <= 0) {
+      run.revivesLeft = 0;
+      return false;
+    }
+    run.revivesLeft = left - 1;
+    p.hp = Math.max(1, Math.ceil(run.maxHp * 0.5));
+    addLog(run, 'Second Wind — you revive at ' + p.hp + ' HP.');
+    return true;
+  }
+
   function hurtPlayer(run, amount, opts) {
     opts = opts || {};
     const c = run.combat;
@@ -658,10 +628,12 @@
       dmg -= blocked;
     }
     const hpLoss = dodged ? 0 : dmg;
+    let revived = false;
     if (hpLoss > 0) {
       p.hp = Math.max(0, p.hp - hpLoss);
       run.stats.damageTaken += hpLoss;
-      tryBeacon(run);
+      if (tryBeacon(run)) revived = true;
+      if (tryRunRevive(run)) revived = true;
     }
     if (opts.attack && opts.attackerUid) {
       fxEmit({
@@ -676,10 +648,11 @@
         blockBefore: blockBefore,
         blockAfter: p.block,
         maxHp: run.maxHp,
-        dodged: dodged
+        dodged: dodged,
+        revived: revived
       });
     }
-    return { blocked: blocked, hpLoss: hpLoss, dodged: dodged };
+    return { blocked: blocked, hpLoss: hpLoss, dodged: dodged, revived: revived };
   }
 
   function trueDamageEnemy(run, enemy, amount, source) {

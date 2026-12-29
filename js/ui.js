@@ -517,7 +517,9 @@
       sp: inCombat ? c.player.sp : (E.bankedSp ? E.bankedSp(run) : E.startingSp(run)),
       maxSp: inCombat ? c.player.maxSp : E.MAX_SP,
       movesLeft: inCombat ? Math.max(0, E.MAX_MOVES - (c.movesThisTurn || 0)) : null,
-      maxMoves: E.MAX_MOVES
+      maxMoves: E.MAX_MOVES,
+      revivesLeft: run.revivesLeft == null ? E.REVIVES_PER_RUN : run.revivesLeft,
+      maxRevives: E.REVIVES_PER_RUN
     };
   }
 
@@ -557,11 +559,20 @@
           '<span class="pc-num">' + cfg.movesLeft + '/' + (cfg.maxMoves || 2) + '</span>' +
         '</div>';
     }
+    let reviveBadge = '';
+    if (cfg.maxRevives) {
+      const left = Math.max(0, Math.min(cfg.maxRevives, Number(cfg.revivesLeft) || 0));
+      reviveBadge =
+        '<span class="pc-revive-badge' + (left > 0 ? '' : ' spent') + '" aria-label="' + left + ' of ' + cfg.maxRevives + ' revives left" title="A revive triggers automatically at 0 HP and restores 50% of maximum HP. Each run includes ' + cfg.maxRevives + '.">' +
+          'REVIVE <b>' + left + '</b>' +
+        '</span>';
+    }
     return (
       '<div class="player-hud' + (opts.title ? ' title-hud' : '') + '" id="player-panel">' +
         '<div class="player-card pix-checker">' +
           (opts.meta ? '<div class="pc-meta">' + esc(opts.meta) + '</div>' : '') +
           '<div class="pc-name">' + esc(cls.name) + '</div>' +
+          reviveBadge +
           '<div class="pc-row pc-hp-row">' +
             '<span class="pc-label">HP</span>' +
             '<span class="pc-bar' + (pct <= 35 ? ' low' : '') + '" role="img" aria-label="HP ' + cfg.hp + ' of ' + cfg.maxHp + '">' +
@@ -818,7 +829,7 @@
           '<div class="page-heading">' +
             '<p class="eyebrow">INSERTION PREP</p>' +
             '<h2>Build your operative</h2>' +
-            '<p class="lead">Choose a class, an affinity, and a doctrine. Every operative starts at 15 HP, gets free Sword and Ball basic attacks, makes 2 moves a turn, blocks enemy attacks with a timed SPACE/tap, and uses SP for special moves. No Affinity adds 1% INTEL; Fire, Poison and Wind each add a Strategies move. Elite fights can also contain a squad of regular enemies and drop new move cards.</p>' +
+            '<p class="lead">Choose a class, an affinity, and a doctrine. Every operative starts at 15 HP, gets free Sword and Ball basic attacks, makes 2 moves a turn, blocks enemy attacks with a timed SPACE/tap, and uses SP for special moves. You get one automatic revive per run. No Affinity adds 1% INTEL; Fire, Poison and Wind each add a Strategies move. Elite fights can also contain a squad of regular enemies and drop new move cards.</p>' +
           '</div>' +
           '<div class="loadout-grid">' +
             '<div class="loadout-main">' +
@@ -890,70 +901,151 @@
   /* ------------------------------------------------------------------ */
   /* Map                                                                */
   /* ------------------------------------------------------------------ */
+  const MAP_STAGE_X = [0.145, 0.258, 0.371, 0.484, 0.597, 0.71, 0.823];
+  const MAP_LANE_Y = [
+    [0.35, 0.325, 0.36, 0.315, 0.35, 0.325, 0.35],
+    [0.65, 0.675, 0.64, 0.685, 0.65, 0.675, 0.65]
+  ];
+  const MAP_START = { x: 0.048, y: 0.5 };
+  const MAP_BOSS = { x: 0.945, y: 0.5 };
+  const MAP_START_ART = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 10v44" fill="none" stroke="#4a2e1b" stroke-width="5" stroke-linecap="round"/><path d="M20 12h26l-7 10 7 10H20z" fill="#c84335" stroke="#4a2e1b" stroke-width="4" stroke-linejoin="round"/><path d="M27 21h7" stroke="#ffe6c0" stroke-width="3" stroke-linecap="round"/></svg>';
+  const MAP_DECOR_SVG =
+    '<svg class="map-decor" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">' +
+      '<g class="map-contours">' +
+        '<path d="M18 96C128 44 242 108 350 76S602 112 744 68"/>' +
+        '<path d="M26 338C152 292 268 352 396 316S640 342 794 298"/>' +
+        '<path d="M60 252C166 214 222 260 310 236S438 252 520 228"/>' +
+        '<path d="M690 344C748 318 820 340 884 318S934 330 980 314"/>' +
+      '</g>' +
+      '<g class="map-compass" transform="translate(925 74)">' +
+        '<circle cx="0" cy="0" r="27"/><circle cx="0" cy="0" r="18"/>' +
+        '<path d="M0-34V34M-34 0H34M0-34L7-7L34 0L7 7L0 34L-7 7L-34 0L-7-7Z"/>' +
+        '<circle cx="0" cy="0" r="4" class="map-compass-core"/>' +
+      '</g>' +
+      '<path class="map-fold" d="M500 0V440"/>' +
+      '<path class="map-ridge" d="M58 401l18-23 15 23M87 401l15-17 14 17M891 122l14-18 12 18"/>' +
+    '</svg>';
+
+  function mapBoardPoint(frac) {
+    return { x: frac.x * 1000, y: frac.y * 440, left: frac.x * 100, top: frac.y * 100 };
+  }
+
+  function mapNodePoint(stage, lane) {
+    return mapBoardPoint({ x: MAP_STAGE_X[stage], y: MAP_LANE_Y[lane][stage] });
+  }
+
+  function mapCurve(from, to) {
+    const dx = to.x - from.x;
+    return 'C ' + (from.x + dx * 0.45).toFixed(1) + ' ' + from.y.toFixed(1) + ' ' +
+      (to.x - dx * 0.45).toFixed(1) + ' ' + to.y.toFixed(1) + ' ' + to.x.toFixed(1) + ' ' + to.y.toFixed(1);
+  }
+
+  function mapPathD(points) {
+    if (!points || points.length < 2) return '';
+    return 'M ' + points[0].x.toFixed(1) + ' ' + points[0].y.toFixed(1) + ' ' +
+      points.slice(1).map(function (point, i) { return mapCurve(points[i], point); }).join(' ');
+  }
+
   function renderMap(run) {
     const act = currentAct(run);
     const map = run.map;
     const pathMap = {};
     map.path.forEach(function (p) { pathMap[p.stage] = p; });
     const stageIndex = map.stageIndex;
-    let nodes = '';
+    const lanes = R.mapLanes || [
+      { id: 'danger', label: 'Red Route' },
+      { id: 'safe', label: 'Yellow Route' }
+    ];
+    const startPoint = mapBoardPoint(MAP_START);
+    const bossPoint = mapBoardPoint(MAP_BOSS);
+    const lanePaths = [0, 1].map(function (lane) {
+      const points = [startPoint];
+      for (let s = 0; s < E.STAGES; s++) points.push(mapNodePoint(s, lane));
+      points.push(bossPoint);
+      return mapPathD(points);
+    });
+    let crossPaths = '';
+    for (let s = 0; s < E.STAGES - 1; s++) {
+      crossPaths += '<path d="' + mapCurve(mapNodePoint(s, 0), mapNodePoint(s + 1, 1)) + '"/>';
+      crossPaths += '<path d="' + mapCurve(mapNodePoint(s, 1), mapNodePoint(s + 1, 0)) + '"/>';
+    }
+    const trailPoints = [startPoint];
+    map.path.forEach(function (p) {
+      if (p.stage < E.STAGES) trailPoints.push(mapNodePoint(p.stage, p.index));
+      else if (p.stage === E.STAGES) trailPoints.push(bossPoint);
+    });
+    const trailPath = trailPoints.length > 1 ? mapPathD(trailPoints) : '';
 
+    let nodes = '';
+    let sectorMarks = '';
     for (let s = 0; s < E.STAGES; s++) {
       const active = s === stageIndex;
       const done = s < stageIndex;
-      let col = '';
+      sectorMarks += '<span class="map-sector-index" style="left:' + (MAP_STAGE_X[s] * 100).toFixed(2) + '%">' + pad2(s + 1) + '</span>';
       for (let k = 0; k < 2; k++) {
         const type = map.stages[s][k];
-        const info = R.nodeInfo[type] || { label: type, code: '', desc: '' };
+        const info = R.nodeInfo[type] || { label: type, code: '', desc: '', glyph: '' };
+        const lane = lanes[k] || lanes[0];
         const entry = pathMap[s];
         const visited = !!entry && entry.index === k;
         const available = active && !visited;
         const skipped = done && !visited;
         const future = !done && !active;
-        const classes = ['node', 'type-' + type];
+        const point = mapNodePoint(s, k);
+        const classes = ['map-node', 'lane-' + lane.id, 'type-' + type];
         if (available) classes.push('available');
         if (visited) classes.push('visited');
         if (skipped) classes.push('skipped');
         if (future) classes.push('future');
-        col += (
-          '<button type="button" class="' + classes.join(' ') + '"' +
+        nodes += (
+          '<button type="button" class="' + classes.join(' ') + '" style="left:' + point.left.toFixed(2) + '%;top:' + point.top.toFixed(2) + '%"' +
             (available ? ' data-action="enterNode" data-idx="' + k + '"' : ' disabled') +
-            ' title="' + esc(info.label + ' — ' + info.desc) + '" aria-label="' + esc(info.label) + '">' +
-            '<span class="node-icon">' + nodeIcon(type) + '</span>' +
-            '<span class="node-label">' + esc(info.label) + '</span>' +
-            '<span class="node-code">' + esc(info.code || '') + '</span>' +
+            ' title="' + esc((lane.label || '') + ' — ' + info.label + ' — ' + info.desc) + '"' +
+            ' aria-label="' + esc(info.label + ' on the ' + (lane.label || '') + ' route') + '">' +
+            '<span class="map-node-medal"><span class="node-icon">' + nodeIcon(type) + '</span></span>' +
+            '<span class="map-node-label">' + esc(info.label) + '</span>' +
+            '<span class="map-node-code">' + esc(info.code || '') + '</span>' +
           '</button>'
         );
       }
-      nodes += (
-        '<div class="stage-col' + (active ? ' active' : '') + (done ? ' done' : '') + '">' +
-          '<div class="stage-label"><span>' + pad2(s + 1) + '</span></div>' +
-          col +
-        '</div>'
-      );
     }
 
     const bossEntry = pathMap[E.STAGES];
     const bossVisited = !!bossEntry;
     const bossAvailable = stageIndex === E.STAGES && !bossVisited;
     const bossFuture = stageIndex < E.STAGES;
-    const bossClass = 'node boss' + (bossAvailable ? ' available' : '') + (bossVisited ? ' visited boss-visited' : '') + (bossFuture ? ' future' : '');
+    const bossClass = 'map-node map-boss-node type-boss' +
+      (bossAvailable ? ' available' : '') +
+      (bossVisited ? ' visited' : '') +
+      (bossFuture ? ' future' : '');
     const bossInfo = R.nodeInfo.boss;
     nodes += (
-      '<div class="stage-col boss-col' + (bossAvailable ? ' active' : '') + (bossVisited ? ' done' : '') + '">' +
-        '<div class="stage-label"><span>' + pad2(E.STAGES + 1) + '</span></div>' +
-        '<button type="button" class="' + bossClass + '"' + (bossAvailable ? ' data-action="enterNode" data-idx="0"' : ' disabled') +
-          ' title="' + esc(bossInfo.label + ' — ' + bossInfo.desc) + '" aria-label="Boss">' +
-          '<span class="node-icon">' + nodeIcon('boss') + '</span>' +
-          '<span class="node-label">' + esc(bossInfo.label) + '</span>' +
-          '<span class="node-code">' + esc(bossInfo.code) + '</span>' +
-        '</button>' +
-      '</div>'
+      '<button type="button" class="' + bossClass + '" style="left:' + bossPoint.left.toFixed(2) + '%;top:' + bossPoint.top.toFixed(2) + '%"' +
+        (bossAvailable ? ' data-action="enterNode" data-idx="0"' : ' disabled') +
+        ' title="' + esc(bossInfo.label + ' — ' + bossInfo.desc) + '" aria-label="Act boss on every route">' +
+        '<span class="map-node-medal"><span class="node-icon">' + nodeIcon('boss') + '</span></span>' +
+        '<span class="map-node-label">' + esc(bossInfo.label) + '</span>' +
+        '<span class="map-node-code">' + esc(bossInfo.code) + '</span>' +
+      '</button>'
     );
 
-    const legend = ['combat', 'elite', 'rest', 'shop', 'event', 'boss'].map(function (type) {
+    const legendTypes = ['combat', 'elite', 'rest', 'shop', 'event', 'boss'].map(function (type) {
       const info = R.nodeInfo[type];
-      return '<span class="legend-item" title="' + esc(info.desc) + '"><span class="ico ico-sm">' + nodeIcon(type) + '</span>' + esc(info.label) + '</span>';
+      return '<span class="map-legend-item" title="' + esc(info.desc) + '"><span class="map-legend-icon">' + nodeIcon(type) + '</span><span>' + esc(info.label) + '</span></span>';
+    }).join('');
+    const laneLegend = lanes.map(function (lane, laneIndex) {
+      const types = map.stages.map(function (stage) { return stage[laneIndex]; });
+      const eliteCount = types.filter(function (type) { return type === 'elite'; }).length;
+      const restCount = types.filter(function (type) { return type === 'rest'; }).length;
+      const detail = laneIndex === 0
+        ? 'Danger · ' + eliteCount + (eliteCount === 1 ? ' elite' : ' elites') + (restCount ? ' · ' + restCount + ' rest' + (restCount === 1 ? '' : 's') : ' · no rests')
+        : 'Safest · ' + eliteCount + (eliteCount === 1 ? ' elite' : ' elites') + ' · ' + restCount + ' rest' + (restCount === 1 ? '' : 's');
+      return (
+        '<div class="map-route-key lane-' + lane.id + '" title="' + esc(lane.blurb || '') + '">' +
+          '<span class="map-route-swatch"></span>' +
+          '<span class="map-route-copy"><b>' + esc(lane.label) + '</b><small>' + esc(detail) + '</small></span>' +
+        '</div>'
+      );
     }).join('');
 
     const progress = Math.min(stageIndex, E.STAGES) / E.STAGES * 100;
@@ -969,9 +1061,36 @@
           '<div class="progress-track"><span style="width:' + progress + '%"></span></div>' +
         '</div>' +
       '</div>' +
-      '<div class="route-wrap panel"><div class="route">' + nodes + '</div></div>' +
-      '<div class="map-legend">' + legend + '</div>' +
-      '<p class="map-footnote">Two routes per sector. Elite rooms drop gear; safehouses restore HP; the boss waits at the end of every act.</p>'
+      '<div class="map-layout">' +
+        '<div class="map-board-wrap">' +
+          '<div class="map-board-scroll">' +
+            '<div class="map-board">' +
+              MAP_DECOR_SVG +
+              '<svg class="map-routes" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">' +
+                '<g class="map-cross-links">' + crossPaths + '</g>' +
+                '<path class="map-route-under" d="' + lanePaths[0] + '"/>' +
+                '<path class="map-route-under" d="' + lanePaths[1] + '"/>' +
+                '<path class="map-route-danger" d="' + lanePaths[0] + '"/>' +
+                '<path class="map-route-safe" d="' + lanePaths[1] + '"/>' +
+                (trailPath ? '<path class="map-route-trail" d="' + trailPath + '"/>' : '') +
+              '</svg>' +
+              sectorMarks +
+              '<span class="map-start" style="left:' + startPoint.left.toFixed(2) + '%;top:' + startPoint.top.toFixed(2) + '%" aria-label="Route start">' +
+                '<span class="map-start-medal">' + MAP_START_ART + '</span>' +
+                '<span class="map-start-label">START</span>' +
+              '</span>' +
+              nodes +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<aside class="map-legend-panel" aria-label="Map legend">' +
+          '<div class="map-legend-title">LEGEND</div>' +
+          '<div class="map-route-keys">' + laneLegend + '</div>' +
+          '<div class="map-legend-list">' + legendTypes + '</div>' +
+          '<p class="map-legend-note">All paths converge on the act boss.</p>' +
+        '</aside>' +
+      '</div>' +
+      '<p class="map-footnote">The red route is dangerous and carries more elites; the yellow route is the safest. Choose either lane each sector — every path ends at the boss.</p>'
     );
   }
 
@@ -1388,6 +1507,8 @@
       ['Move menus', 'Click Ball/Launcher, Sword, Other or Strategies in the top-left panel to open a menu containing only that category’s moves. Pick a move, then a target if needed. Move cards appear in their category menu. Affinity moves appear in Strategies; Extra Fire does not use a move.'],
       ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Sword, Power Stab and Infect can only target the closest living enemy. Sword Toss can target any enemy, including one behind others. Extra Fire and Dodge can target any unit, including yourself — click the hero to target yourself. Linebounce, Fireball, Venom, Focus and Defense Down need no target.'],
       ['Blocking', 'Enemy attacks show a block window: 0.5s for instant rushes, 0.6s for stand-off rushes, 0.8s for jump slams. Press SPACE or tap the hero during the window to block that enemy action’s attack damage. Debuffs from the move still apply. Training Wheel puts a red ! above you only while the window is open and you are not already invincible from Dodge 1; without Training Wheel, you must time the block from the attack animation. You start with 15 HP.'],
+      ['Revive', 'Each run gives you one automatic revive. The first time your HP reaches 0, you return at 50% maximum HP and keep fighting. Emergency Beacon still triggers first if you own it, leaving the run revive available afterward.'],
+      ['Routes', 'Each act has a parchment route map with a red danger lane and a yellow safe lane. The red lane carries three elites and no safehouses or shops. The yellow lane carries no elites and offers safehouses, shops and anomalies. Pick either lane each sector; both lanes converge on the act boss.'],
       ['Doctrines', 'Training Wheel reveals the block window with a red !. HP+ adds 10 max HP. Card Choice starts you with one of four cards: Sword Toss, Fireball, Focus or Infect. The other three starter cards remain in the elite drop pool, and Training Wheel or HP+ can find all four from elites.'],
       ['Affinities', 'Weapons are gone. Choose one affinity instead. No Affinity banks 1% more INTEL on every run. Fire adds Extra Fire, Poison adds Venom, and Wind adds Dodge to Strategies; affinity moves last the whole run.'],
       ['Ball', 'The first hit lands for 1 damage after a 1-second flight. Click during that flight to bounce it back, catch it and throw it again; the second hit also deals 1 damage. Wraith replaces Ball with the Launcher.'],
@@ -1865,16 +1986,28 @@
     return dom.unit ? (dom.unit.querySelector('.foe-hp') || dom.unit) : null;
   }
 
+  function patchReviveBadge() {
+    const badge = appEl ? appEl.querySelector('.pc-revive-badge') : null;
+    const stored = state.run ? state.run.revivesLeft : null;
+    const left = stored == null ? (E.REVIVES_PER_RUN || 1) : stored;
+    if (!badge) return;
+    badge.classList.toggle('spent', left <= 0);
+    badge.innerHTML = 'REVIVE <b>' + left + '</b>';
+    badge.setAttribute('aria-label', left + ' of ' + (E.REVIVES_PER_RUN || 1) + ' revives left');
+  }
+
   function showAttackEvent(ev) {
     const anchor = attackEventAnchor(ev);
     if (anchor) {
-      if (ev.dodged) floatAt(anchor, 'DODGED', 'dodge');
+      if (ev.revived) floatAt(anchor, 'REVIVE', 'revive');
+      else if (ev.dodged) floatAt(anchor, 'DODGED', 'dodge');
       else if (ev.hpLoss > 0) floatAt(anchor, '-' + ev.hpLoss, 'dmg');
       else if (ev.blocked > 0) floatAt(anchor, '-' + ev.blocked, 'block');
     }
     if (ev.targetKind === 'player') {
       patchPlayerHp(ev.hpAfter, ev.maxHp);
       patchBlockBadge(appEl ? appEl.querySelector('.hero-badges') : null, ev.blockAfter);
+      patchReviveBadge();
       if (ev.dodged) playHeroDodge();
     } else {
       patchEnemyHp(ev.targetUid, ev.hpAfter, ev.maxHp);
@@ -1921,10 +2054,10 @@
     };
     events.forEach(function (ev) {
       if (ev.targetKind === 'player') {
-        adjusted.player.hp -= ev.hpLoss;
+        adjusted.player.hp = ev.hpAfter != null ? ev.hpAfter : adjusted.player.hp - ev.hpLoss;
       } else {
         const enemy = adjusted.enemies.find(function (e) { return e.uid === ev.targetUid; });
-        if (enemy) enemy.hp -= ev.hpLoss;
+        if (enemy) enemy.hp = ev.hpAfter != null ? ev.hpAfter : enemy.hp - ev.hpLoss;
       }
     });
     return adjusted;

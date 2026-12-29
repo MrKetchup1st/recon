@@ -224,6 +224,7 @@
     sp: { label: 'SP', desc: 'Special points spent on moves. Max 3. SP carries over between turns and battles: each battle starts with your saved SP, or your gear starting SP if higher. Sword, Ball, Sword Toss and Focus cost 0; most special moves cost 1; Dynamite costs 2. Gain 1 SP at the start of every second turn after the first.' },
     heal: { label: 'Heal', desc: 'Restores HP, up to your maximum HP.' },
     hp: { label: 'HP', desc: 'Health points. A unit is defeated when its HP reaches 0.' },
+    revive: { label: 'Revive', desc: 'Each run includes one automatic revive. The first time your HP reaches 0, you return at 50% maximum HP. Emergency Beacon still triggers first if owned.' },
     debuff: { label: 'Debuff', desc: 'A negative status such as Weak, Vulnerable, Frail, Defense Down, Burn, Poison or Toxin.' }
   };
 
@@ -235,6 +236,17 @@
     event: { label: 'Anomaly', code: 'ANM', glyph: '?', desc: 'Something unexpected.' },
     boss: { label: 'Boss', code: 'BOS', glyph: '♛', desc: 'The act guardian.' }
   };
+
+  R.mapLanes = [
+    {
+      id: 'danger', label: 'Red Route', color: '#c84335',
+      blurb: 'Dangerous. More elites and fewer recovery stops; better elite rewards.'
+    },
+    {
+      id: 'safe', label: 'Yellow Route', color: '#e4b23f',
+      blurb: 'Safest. No elites, with safehouses, shops and anomalies.'
+    }
+  ];
 
   R.rarityInfo = {
     basic: { label: 'Basic', color: '#8a98ad' },
