@@ -23,7 +23,7 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 ## Screens
 
 <p align="center">
-  <img src="docs/screenshots/loadout.webp" alt="Build your operative: all four classes start at 15 HP with one revive per run; the four affinity choices are No Affinity, Fire, Poison and Wind; the doctrine choices are Training Wheel, HP+ and Card Choice" width="49%">
+  <img src="docs/screenshots/loadout.webp" alt="Build your operative: all four classes start at 15 HP with one revive per run; the four affinity choices are No Affinity, Fire (with the supplied flame card icon), Poison and Wind; the doctrine choices are Training Wheel, HP+ and Card Choice" width="49%">
   <img src="docs/screenshots/combat.webp" alt="Turn-based action combat on a pixel forest stage with the top-left Ball, Sword, Other and Strategies category buttons, 15 HP, SP and MOVES HUD, a REVIVE 1 badge, and the hint to open a move menu" width="49%">
 </p>
 <p align="center">
@@ -50,6 +50,9 @@ No download, no account, no server. The game is a static site: HTML, CSS, and va
 <p align="center">
   <img src="docs/screenshots/dodge-guard.webp" alt="Wind Affinity Dodge: the Vanguard crosses their arms to guard, with the hint Dodge — guard up!" width="49%">
   <img src="docs/screenshots/extra-fire.webp" alt="Fire Affinity Extra Fire targeting: TARGET flags on the Vanguard and on enemies, with the hint Select a target for Extra Fire — choose an enemy or yourself" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/strategies-menu.webp" alt="The Strategies moves menu showing Extra Fire with the supplied flame card icon and AFFINITY tag" width="49%">
 </p>
 <p align="center">
   <img src="docs/screenshots/elite-squad.webp" alt="An elite room led by Banished Knight and five regular enemies: Winged Nooblet A, Sharp Nooblet, Hungry Wolf, Cheeky Eagle and Winged Nooblet B" width="100%">
@@ -280,7 +283,7 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 | `js/main.js` | Boot. |
 | `css/style.css` | Base page structure and component layout. |
 | `css/pixel.css` | Pixel-adventure theme: bright forest chrome, action palette, command bars, character HUD, stage, sprites, and responsive rules. |
-| `assets/cards/` | Supplied reference card icons for Power Stab, Sword Toss, Infect, Fireball and Focus. |
+| `assets/cards/` | Supplied reference card icons for Power Stab, Sword Toss, Infect, Fireball, Focus and Extra Fire / Fire Affinity. |
 | `assets/player-noob.png` | Cropped, transparent-background reference noob avatar used for every operative. |
 | `assets/retro-forest.png` | Original 360×225 retro pixel forest backdrop with round trees; the CSS upscales it with crisp pixels and adds subtle scanlines. |
 | `assets/fonts/` | Bundled Press Start 2P and Pixelify Sans fonts plus their OFL licenses. |
@@ -292,10 +295,10 @@ A GitHub Actions workflow runs both checks on every push and pull request.
 
 - **Inspiration:** RECON is inspired by RENPŌ's structure — choosing a class, an affinity, and a doctrine; spending a combat resource; building DEF; and fighting through roguelike acts. Its enemy roster draws on the [Block Tales Enemy Index](https://block-tales.fandom.com/wiki/Enemy_Index). This is a fan-made project and is **not affiliated with, endorsed by, or connected to** Igblu Studio, Roblox, or the creators of Block Tales.
 - **Enemy data:** Enemy names and base HP values are sourced from the Block Tales Enemy Index; the page lists 121 entries, from which this project keeps the 115 at 51 base HP or below. Combat applies the 1.5× HP and 0.7× attack-damage balance multipliers. Entries above 51 HP are omitted. The filtered names/base HP and the index-source labels used for matching are recorded in `js/enemies.js`.
-- **Visual direction:** The bright, blocky pixel-RPG look and the classic noob player avatar draw on classic Roblox adventures such as Block Tales. The top-left category palette is based on a layout reference supplied by the project owner and redrawn with original icons. No official Block Tales images, sprites, logos, textures, fonts, or audio are included; all enemy sprites and move patterns are original RECON interpretations.
-- **Original content:** All action mechanics, gear, events, UI, icons, enemy and boss sprites, move patterns, terrain, sound effects, and code in this repository are original to this project, apart from the enemy names/HP noted above and the player avatar (based on a reference image supplied by the project owner).
+- **Visual direction:** The bright, blocky pixel-RPG look and the classic noob player avatar draw on classic Roblox adventures such as Block Tales. The top-left category palette is based on a layout reference supplied by the project owner and redrawn with original icons. Beyond the card icons supplied by the project owner, no official Block Tales sprites, logos, textures, fonts, or audio are included; all enemy sprites and move patterns are original RECON interpretations.
+- **Original content:** All action mechanics, gear, events, UI, icons, enemy and boss sprites, move patterns, terrain, sound effects, and code in this repository are original to this project, apart from the enemy names/HP noted above, the player avatar, and the card icons supplied as reference images by the project owner.
 - **Fonts:** [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) and [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) are bundled under the [SIL Open Font License 1.1](assets/fonts/OFL-PressStart2P.txt). The license files are [OFL-PressStart2P.txt](assets/fonts/OFL-PressStart2P.txt) and [OFL-PixelifySans.txt](assets/fonts/OFL-PixelifySans.txt).
-- **Engine/art:** The interface uses CSS and inline SVG. Enemy sprites are generated by `js/sprites.js`; the player avatar is a cropped reference image in `assets/player-noob.png`; the forest backdrop is an original low-resolution pixel illustration in `assets/retro-forest.png`; the five supplied move-card icons live in `assets/cards/`. Sound effects are generated procedurally at runtime.
+- **Engine/art:** The interface uses CSS and inline SVG. Enemy sprites are generated by `js/sprites.js`; the player avatar is a cropped reference image in `assets/player-noob.png`; the forest backdrop is an original low-resolution pixel illustration in `assets/retro-forest.png`; the six supplied card icons live in `assets/cards/`. Sound effects are generated procedurally at runtime.
 
 ## License
 

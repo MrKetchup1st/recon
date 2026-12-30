@@ -61,6 +61,7 @@
     },
     fire: {
       id: 'fire', name: 'Fire Affinity', glyph: '♨', color: '#ff8f5a',
+      art: 'assets/cards/extra-fire.png',
       bonus: 'Strategies: Extra Fire (1 SP). Give any unit Extra Fire 1; its next attack inflicts Burn for 3 turns. Extra Fire does not use a move.',
       strategyAction: 'extra_fire'
     },

@@ -365,7 +365,7 @@
     fireball: '<img src="assets/cards/fireball.png" alt="" aria-hidden="true" draggable="false">',
     focus: '<img src="assets/cards/focus.png" alt="" aria-hidden="true" draggable="false">',
     rocket_boots: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#d87d12" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#ffe0a0" stroke-width="2" stroke-dasharray="2 3"/><path d="M25 19h12v18h10l7 8v8H25z" fill="#7a4a32" stroke="#201827" stroke-width="2.5" stroke-linejoin="round"/><path d="M26 52c-5 3-5 10-12 13 7 2 12-2 15-8M39 52c4 4 3 9 9 13 2-6-1-10-4-13" fill="#ffd24a" stroke="#201827" stroke-width="2" stroke-linejoin="round"/><path d="M30 23h4v13h-4z" fill="#ffd56b"/><path d="M47 30h9v3h-9z" fill="#c9d5e0" stroke="#201827" stroke-width="1.5"/></svg>',
-    extra_fire: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#d86824" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#ffe0a0" stroke-width="2" stroke-dasharray="2 3"/><path d="M32 13c8 11 14 17 14 27 0 8-6 14-14 14s-14-6-14-14c0-7 5-13 9-18 0 6 6 8 5 15 4-6 3-14 0-24z" fill="#ffd24a" stroke="#201827" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 36c3 4 5 7 5 11 0 3-2 5-5 5s-5-2-5-5c0-4 2-7 5-11z" fill="#d83b3f"/></svg>',
+    extra_fire: '<img src="assets/cards/extra-fire.png" alt="" aria-hidden="true" draggable="false">',
     venom: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#4b9b48" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#d7f2b5" stroke-width="2" stroke-dasharray="2 3"/><path d="M32 13c7 12 15 20 15 30 0 8-7 14-15 14s-15-6-15-14c0-10 8-18 15-30z" fill="#93e875" stroke="#201827" stroke-width="3"/><path d="M25 43c1 5 4 8 8 9M42 23l5 5" fill="none" stroke="#fff6e3" stroke-width="2.5" stroke-linecap="round"/></svg>',
     dodge: '<svg viewBox="0 0 64 72" aria-hidden="true"><rect x="6" y="4" width="52" height="64" rx="7" fill="#248fa8" stroke="#201827" stroke-width="4"/><rect x="11" y="9" width="42" height="54" rx="4" fill="none" stroke="#bdefff" stroke-width="2" stroke-dasharray="2 3"/><path d="M32 13l17 7v17c0 11-7 18-17 22-10-4-17-11-17-22V20z" fill="#aef8ff" stroke="#201827" stroke-width="3" stroke-linejoin="round"/><path d="M24 32l7 7 12-14" fill="none" stroke="#1d5a68" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
@@ -740,7 +740,9 @@
         '<div class="option-card option-compact' + (selected ? ' selected' : '') + '">' +
           '<button type="button" class="option-main" data-action="pickAffinity" data-id="' + id + '" aria-pressed="' + (selected ? 'true' : 'false') + '">' +
             '<span class="option-top">' +
-              '<span class="emblem" style="--cc:' + a.color + '">' + esc(a.glyph) + '</span>' +
+              '<span class="emblem' + (a.art ? ' affinity-card-icon' : '') + '" style="--cc:' + a.color + '">' +
+                (a.art ? '<img src="' + esc(a.art) + '" alt="">' : esc(a.glyph)) +
+              '</span>' +
               '<span class="option-titles"><span class="option-name">' + esc(a.name) + '</span><span class="option-role">Affinity</span></span>' +
               (selected ? '<span class="option-check">ATTUNED</span>' : '') +
             '</span>' +
