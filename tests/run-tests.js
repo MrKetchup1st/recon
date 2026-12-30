@@ -4160,16 +4160,16 @@ test('Poison ticks at the start of the enemy turn before its action and decays e
 
 test('every enemy has a valid attackStyle assigned from its art', function () {
   assert.deepEqual(Object.keys(R.attackStyles).sort(), ['instant', 'rush', 'slam']);
-  assert.equal(R.attackStyles.instant.blockMs, 500);
+  assert.equal(R.attackStyles.instant.blockMs, 1000);
   assert.equal(R.attackStyles.instant.name, 'Instant Rush');
-  assert.equal(R.attackStyles.rush.blockMs, 600);
+  assert.equal(R.attackStyles.rush.blockMs, 1000);
   assert.equal(R.attackStyles.rush.name, 'Rush');
-  assert.equal(R.attackStyles.slam.blockMs, 800);
+  assert.equal(R.attackStyles.slam.blockMs, 1000);
   assert.equal(R.attackStyles.slam.name, 'Jump Slam');
   for (const [id, style] of Object.entries(R.attackStyles)) {
     assert.equal(style.id, id);
     assert.ok(style.name && style.desc);
-    assert.ok(style.blockMs >= 500 && style.blockMs <= 800);
+    assert.equal(style.blockMs, 1000, id + ' block window is one second');
   }
 
   const expectedByArt = {
@@ -4187,9 +4187,9 @@ test('every enemy has a valid attackStyle assigned from its art', function () {
 
 test('enemyTurnPreview exposes the move, style, block window and pre-action status values', function () {
   const previews = [
-    { enemy: 'helmet_noob', move: 'a', name: 'Slam', style: 'slam', blockMs: 800, styleName: 'Jump Slam' },
-    { enemy: 'nooblet', move: 'a', name: 'Strike', style: 'rush', blockMs: 600, styleName: 'Rush' },
-    { enemy: 'sharp_nooblet', move: 'a', name: 'Slash', style: 'instant', blockMs: 500, styleName: 'Instant Rush' }
+    { enemy: 'helmet_noob', move: 'a', name: 'Slam', style: 'slam', blockMs: 1000, styleName: 'Jump Slam' },
+    { enemy: 'nooblet', move: 'a', name: 'Strike', style: 'rush', blockMs: 1000, styleName: 'Rush' },
+    { enemy: 'sharp_nooblet', move: 'a', name: 'Slash', style: 'instant', blockMs: 1000, styleName: 'Instant Rush' }
   ];
   for (const spec of previews) {
     const run = freshCombat({ classId: 'ghost', enemies: [spec.enemy] });
@@ -4293,7 +4293,7 @@ test('blocked enemy steps skip attack damage and Thorns but still apply debuffs'
   assert.equal(preview.name, 'Crush');
   assert.equal(preview.hasAttack, true);
   assert.equal(preview.attackStyle, 'slam');
-  assert.equal(preview.blockMs, 800);
+  assert.equal(preview.blockMs, 1000);
   const spBefore = s.run.combat.player.sp;
   const movesBefore = s.run.combat.movesThisTurn;
   let res = E.enemyTurnStep(s.run, s.enemy.uid, true);
@@ -4341,7 +4341,7 @@ test('blocked steps still apply heals and non-attack actions have no block windo
   assert.equal(drain.name, 'Drain');
   assert.equal(drain.hasAttack, true);
   assert.equal(drain.attackStyle, 'rush');
-  assert.equal(drain.blockMs, 600);
+  assert.equal(drain.blockMs, 1000);
   let res = E.enemyTurnStep(run, e.uid, true);
   assert.ok(res.ok);
   assert.equal(run.combat.player.hp, 15, 'Drain damage was blocked');
@@ -4359,7 +4359,7 @@ test('blocked steps still apply heals and non-attack actions have no block windo
   assert.equal(feintPreview.name, 'Feint');
   assert.equal(feintPreview.hasAttack, false, 'Feint has no attack and thus no block window');
   assert.equal(feintPreview.attackStyle, 'instant');
-  assert.equal(feintPreview.blockMs, 500);
+  assert.equal(feintPreview.blockMs, 1000);
   res = E.enemyTurnStep(feintRun, feint.uid, true);
   assert.ok(res.ok);
   assert.equal(feintRun.combat.player.statuses.weak, 1, 'Feint still applies Weak');

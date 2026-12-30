@@ -1331,7 +1331,7 @@
     const move = def.moves[moveId];
     if (!move) return null;
     const styleId = def.attackStyle || 'rush';
-    const style = (R.attackStyles && R.attackStyles[styleId]) || { blockMs: 600, name: 'Rush' };
+    const style = (R.attackStyles && R.attackStyles[styleId]) || { blockMs: 1000, name: 'Rush' };
     return {
       uid: enemy.uid,
       moveId: moveId,

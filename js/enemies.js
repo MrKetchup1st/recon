@@ -144,9 +144,9 @@
   /* Enemy attack styles. The block window is the amount of time the player
    * has to press Block while the enemy is attacking. */
   R.attackStyles = {
-    instant: { id: 'instant', name: 'Instant Rush', blockMs: 500, desc: 'The enemy dashes in immediately. Block window: 0.5 seconds.' },
-    rush: { id: 'rush', name: 'Rush', blockMs: 600, desc: 'The enemy closes to a stand-off, then rushes. Block window: 0.6 seconds.' },
-    slam: { id: 'slam', name: 'Jump Slam', blockMs: 800, desc: 'The enemy leaps up and slams down. Block window: 0.8 seconds.' }
+    instant: { id: 'instant', name: 'Instant Rush', blockMs: 1000, desc: 'The enemy dashes in immediately. Block window: 1 second.' },
+    rush: { id: 'rush', name: 'Rush', blockMs: 1000, desc: 'The enemy closes to a stand-off, then rushes. Block window: 1 second.' },
+    slam: { id: 'slam', name: 'Jump Slam', blockMs: 1000, desc: 'The enemy leaps up and slams down. Block window: 1 second.' }
   };
   const ATTACK_STYLE_BY_ART = {
     trooper: 'rush', riot: 'slam', captain: 'rush', shock: 'instant', praetorian: 'slam',
