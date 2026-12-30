@@ -67,6 +67,7 @@
     },
     poison: {
       id: 'poison', name: 'Poison Affinity', glyph: '☣', color: '#7bc96f',
+      art: 'assets/cards/poison-affinity.png',
       bonus: 'Strategies: Venom (1 SP). Inflict 2 turns of Poison on every enemy. Poison ignores Defense and Block.',
       strategyAction: 'venom'
     },

@@ -404,9 +404,10 @@ test('class, affinity and doctrine data matches the no-deck rules', function () 
   assert.equal(R.affinities.poison.strategyAction, 'venom');
   assert.equal(R.affinities.wind.strategyAction, 'dodge');
   assert.equal(R.affinities.fire.art, 'assets/cards/extra-fire.png', 'Fire affinity uses the supplied flame card');
+  assert.equal(R.affinities.poison.art, 'assets/cards/poison-affinity.png', 'Poison affinity uses the supplied bubble card');
   assert.ok(fs.existsSync(path.join(__dirname, '..', R.affinities.fire.art)), 'Fire affinity icon asset exists');
-  assert.equal(R.affinities.poison.art, undefined, 'only Fire overrides its affinity glyph');
-  assert.equal(R.affinities.wind.art, undefined, 'only Fire overrides its affinity glyph');
+  assert.ok(fs.existsSync(path.join(__dirname, '..', R.affinities.poison.art)), 'Poison affinity icon asset exists');
+  assert.equal(R.affinities.wind.art, undefined, 'Wind uses its glyph on the affinity card');
 
   for (const removed of ['breach', 'bastion', 'phantom']) {
     assert.equal(R.doctrines[removed], undefined, removed + ' doctrine should be removed');
