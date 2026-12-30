@@ -247,10 +247,11 @@ function chooseMapNode(run, bot) {
   const map = run.map;
   if (map.stageIndex >= E.STAGES) return E.enterNode(run, 0);
   const options = map.stages[map.stageIndex];
-  const scores = [nodeScore(run, options[0]), nodeScore(run, options[1])];
-  let idx;
-  if (scores[0] === scores[1]) idx = bot() < 0.5 ? 0 : 1;
-  else idx = scores[0] > scores[1] ? 0 : 1;
+  const scores = options.map(function (type) { return nodeScore(run, type); });
+  const best = Math.max.apply(null, scores);
+  const choices = [];
+  scores.forEach(function (score, i) { if (score === best) choices.push(i); });
+  const idx = choices[Math.floor(bot() * choices.length)];
   const res = E.enterNode(run, idx);
   if (!res.ok) throw new Error('enterNode failed: ' + res.error);
 }

@@ -239,12 +239,20 @@
 
   R.mapLanes = [
     {
-      id: 'danger', label: 'Red Route', color: '#c84335',
-      blurb: 'Dangerous. More elites and fewer recovery stops; better elite rewards.'
+      id: 'danger', label: 'Red Route', color: '#c84335', risk: 'Danger',
+      blurb: 'Three elites and no safehouses or shops.'
     },
     {
-      id: 'safe', label: 'Yellow Route', color: '#e4b23f',
-      blurb: 'Safest. No elites, with safehouses, shops and anomalies.'
+      id: 'orange', label: 'Orange Route', color: '#d9862e', risk: 'Contested',
+      blurb: 'Two elites, one safehouse, one shop and one anomaly.'
+    },
+    {
+      id: 'green', label: 'Green Route', color: '#4f9a45', risk: 'Balanced',
+      blurb: 'One elite, two safehouses, one shop and one anomaly.'
+    },
+    {
+      id: 'safe', label: 'Yellow Route', color: '#e4b23f', risk: 'Safest',
+      blurb: 'No elites, with two safehouses, two shops and two anomalies.'
     }
   ];
 

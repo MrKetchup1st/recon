@@ -831,7 +831,7 @@ test('createRun validates affinityId, ignores legacy weapons and keeps the run s
 });
 
 test('map generation respects act structure and guarantees', function () {
-  assert.deepEqual(R.mapLanes.map(function (lane) { return lane.id; }), ['danger', 'safe']);
+  assert.deepEqual(R.mapLanes.map(function (lane) { return lane.id; }), ['danger', 'orange', 'green', 'safe']);
   const allowed = ['combat', 'elite', 'event', 'rest', 'shop'];
   for (let seed = 1; seed <= 100; seed++) {
     for (let act = 0; act < 3; act++) {
@@ -846,14 +846,15 @@ test('map generation respects act structure and guarantees', function () {
       assert.equal(map.stageIndex, 0);
       assert.deepEqual(map.path, []);
       map.stages.forEach(function (stage, si) {
-        assert.equal(stage.length, 2);
+        assert.equal(stage.length, 4, 'four route choices per sector');
         stage.forEach(function (type) {
           assert.ok(allowed.includes(type), 'bad node type ' + type);
           counts[type]++;
         });
-        assert.notEqual(stage[0], stage[1], 'duplicate node type in stage ' + si + ' seed ' + seed + ' act ' + act);
+        assert.equal(new Set(stage).size, 4, 'duplicate node type in stage ' + si + ' seed ' + seed + ' act ' + act);
         if (si === 0) {
-          stage.forEach(function (type) { assert.ok(type === 'combat' || type === 'event', 'stage 0 type ' + type); });
+          assert.ok(!stage.includes('elite'), 'the opening sector should not start with an elite');
+          assert.ok(stage.includes('combat'), 'the opening sector should offer a skirmish');
         }
       });
       assert.ok(counts.elite >= 1, 'elite count ' + counts.elite + ' seed ' + seed + ' act ' + act);
@@ -861,17 +862,36 @@ test('map generation respects act structure and guarantees', function () {
       assert.ok(counts.rest >= 1, 'rest count ' + counts.rest + ' seed ' + seed + ' act ' + act);
       assert.ok(counts.event >= 1, 'event count ' + counts.event + ' seed ' + seed + ' act ' + act);
       assert.ok(counts.combat >= 1, 'combat count ' + counts.combat + ' seed ' + seed + ' act ' + act);
-      /* Lane 0 is the red danger route and lane 1 is the yellow safe route. */
+      /* Lanes, top to bottom: red danger, orange contested, green balanced,
+       * yellow safest. */
       const laneCount = function (lane, type) {
         return map.stages.filter(function (stage) { return stage[lane] === type; }).length;
       };
       assert.equal(laneCount(0, 'elite'), 3, 'red route should have three elites');
       assert.equal(laneCount(0, 'rest'), 0, 'red route has no safehouses');
       assert.equal(laneCount(0, 'shop'), 0, 'red route has no shops');
-      assert.equal(laneCount(1, 'elite'), 0, 'yellow route should have no elites');
-      assert.equal(laneCount(1, 'rest'), 2, 'yellow route should have two safehouses');
-      assert.equal(laneCount(1, 'shop'), 2, 'yellow route should have two shops');
-      assert.ok(laneCount(0, 'elite') > laneCount(1, 'elite'), 'the red route must be more dangerous');
+      assert.equal(laneCount(1, 'elite'), 2, 'orange route should have two elites');
+      assert.equal(laneCount(1, 'rest'), 1, 'orange route should have one safehouse');
+      assert.equal(laneCount(1, 'shop'), 1, 'orange route should have one shop');
+      assert.equal(laneCount(2, 'elite'), 1, 'green route should have one elite');
+      assert.equal(laneCount(2, 'rest'), 2, 'green route should have two safehouses');
+      assert.equal(laneCount(2, 'shop'), 1, 'green route should have one shop');
+      assert.equal(laneCount(3, 'elite'), 0, 'yellow route should have no elites');
+      assert.equal(laneCount(3, 'rest'), 2, 'yellow route should have two safehouses');
+      assert.equal(laneCount(3, 'shop'), 2, 'yellow route should have two shops');
+      assert.ok(laneCount(0, 'elite') > laneCount(1, 'elite'), 'red must be more dangerous than orange');
+      assert.ok(laneCount(1, 'elite') > laneCount(2, 'elite'), 'orange must be more dangerous than green');
+      assert.ok(laneCount(2, 'elite') > laneCount(3, 'elite'), 'green must be more dangerous than yellow');
+
+      /* All four route slots are valid choices, while a fifth is rejected. */
+      for (let idx = 0; idx < 4; idx++) {
+        const pick = E.createRun({ classId: 'vanguard', doctrineId: 'training_wheel', seed: seed, now: 0 });
+        const entered = E.enterNode(pick, idx);
+        assert.ok(entered.ok, 'route index ' + idx + ' should be valid');
+        assert.equal(pick.map.path[0].index, idx, 'route index recorded');
+      }
+      const tooMany = E.createRun({ classId: 'vanguard', doctrineId: 'training_wheel', seed: seed, now: 0 });
+      assert.equal(E.enterNode(tooMany, 4).ok, false, 'a fifth route should be rejected');
     }
   }
 });

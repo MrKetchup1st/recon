@@ -203,21 +203,25 @@
   };
 
   function generateActMap(run) {
-    /* Every act has two permanent lanes. Lane 0 (red, left) is the danger
-     * route: three elites and no recovery stops. Lane 1 (yellow, right) is
-     * the safest route: no elites, with rest, shop and anomaly stops. The
-     * six middle pairs are shuffled, while every pair stays distinct; both
-     * lanes still end at the same boss. */
-    const routePairs = [
-      ['elite', 'rest'],
-      ['elite', 'rest'],
-      ['combat', 'shop'],
-      ['elite', 'combat'],
-      ['combat', 'event'],
-      ['event', 'shop']
+    /* Every act has four permanent lanes, from top to bottom:
+     *   red    — three elites, no recovery stops
+     *   orange — two elites, one rest and one shop
+     *   green  — one elite, more recovery
+     *   yellow — no elites, the safest route
+     * Each stage uses four distinct node types. The opening column is fixed
+     * and the six later columns are shuffled; every lane still ends at the
+     * same boss. */
+    const opening = ['combat', 'event', 'rest', 'shop'];
+    const routeColumns = [
+      ['elite', 'combat', 'rest', 'event'],
+      ['combat', 'elite', 'event', 'shop'],
+      ['elite', 'shop', 'combat', 'event'],
+      ['event', 'elite', 'combat', 'rest'],
+      ['event', 'rest', 'elite', 'combat'],
+      ['elite', 'combat', 'shop', 'rest']
     ];
-    const stages = [['combat', 'event']].concat(U.rng.shuffle(run, routePairs.map(function (pair) {
-      return pair.slice();
+    const stages = [opening.slice()].concat(U.rng.shuffle(run, routeColumns.map(function (column) {
+      return column.slice();
     })));
 
     run.map = {
@@ -273,9 +277,10 @@
     let nodeType = null;
     let idx = index == null ? 0 : index;
     if (map.stageIndex < STAGES) {
-      if (idx !== 0 && idx !== 1) return { ok: false, error: 'Pick a route.' };
-      if (!map.stages[map.stageIndex][idx]) return { ok: false, error: 'That route is sealed.' };
-      nodeType = map.stages[map.stageIndex][idx];
+      const routes = map.stages[map.stageIndex];
+      if (!Number.isInteger(idx) || idx < 0 || idx >= routes.length) return { ok: false, error: 'Pick a route.' };
+      if (!routes[idx]) return { ok: false, error: 'That route is sealed.' };
+      nodeType = routes[idx];
     } else if (map.stageIndex === STAGES) {
       if (idx !== 0) return { ok: false, error: 'Only the boss remains.' };
       nodeType = 'boss';

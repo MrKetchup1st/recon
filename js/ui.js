@@ -903,8 +903,10 @@
   /* ------------------------------------------------------------------ */
   const MAP_STAGE_X = [0.145, 0.258, 0.371, 0.484, 0.597, 0.71, 0.823];
   const MAP_LANE_Y = [
-    [0.35, 0.325, 0.36, 0.315, 0.35, 0.325, 0.35],
-    [0.65, 0.675, 0.64, 0.685, 0.65, 0.675, 0.65]
+    [0.17, 0.155, 0.18, 0.16, 0.17, 0.155, 0.17],
+    [0.38, 0.395, 0.37, 0.4, 0.38, 0.39, 0.375],
+    [0.615, 0.63, 0.61, 0.64, 0.62, 0.63, 0.615],
+    [0.825, 0.84, 0.815, 0.84, 0.83, 0.84, 0.82]
   ];
   const MAP_START = { x: 0.048, y: 0.5 };
   const MAP_BOSS = { x: 0.945, y: 0.5 };
@@ -953,21 +955,29 @@
     map.path.forEach(function (p) { pathMap[p.stage] = p; });
     const stageIndex = map.stageIndex;
     const lanes = R.mapLanes || [
-      { id: 'danger', label: 'Red Route' },
-      { id: 'safe', label: 'Yellow Route' }
+      { id: 'danger', label: 'Red Route', risk: 'Danger' },
+      { id: 'safe', label: 'Yellow Route', risk: 'Safest' }
     ];
     const startPoint = mapBoardPoint(MAP_START);
     const bossPoint = mapBoardPoint(MAP_BOSS);
-    const lanePaths = [0, 1].map(function (lane) {
+    const lanePaths = lanes.map(function (lane, laneIndex) {
       const points = [startPoint];
-      for (let s = 0; s < E.STAGES; s++) points.push(mapNodePoint(s, lane));
+      for (let s = 0; s < E.STAGES; s++) points.push(mapNodePoint(s, laneIndex));
       points.push(bossPoint);
       return mapPathD(points);
     });
     let crossPaths = '';
     for (let s = 0; s < E.STAGES - 1; s++) {
-      crossPaths += '<path d="' + mapCurve(mapNodePoint(s, 0), mapNodePoint(s + 1, 1)) + '"/>';
-      crossPaths += '<path d="' + mapCurve(mapNodePoint(s, 1), mapNodePoint(s + 1, 0)) + '"/>';
+      for (let lane = 0; lane < lanes.length; lane++) {
+        for (let nextLane = 0; nextLane < lanes.length; nextLane++) {
+          if (lane === nextLane) continue;
+          const kind = Math.abs(lane - nextLane) === 1 ? 'cross-adjacent' : 'cross-long';
+          const from = mapNodePoint(s, lane);
+          const to = mapNodePoint(s + 1, nextLane);
+          crossPaths += '<path class="' + kind + '" d="M ' + from.x.toFixed(1) + ' ' + from.y.toFixed(1) + ' ' +
+            mapCurve(from, to) + '"/>';
+        }
+      }
     }
     const trailPoints = [startPoint];
     map.path.forEach(function (p) {
@@ -982,7 +992,7 @@
       const active = s === stageIndex;
       const done = s < stageIndex;
       sectorMarks += '<span class="map-sector-index" style="left:' + (MAP_STAGE_X[s] * 100).toFixed(2) + '%">' + pad2(s + 1) + '</span>';
-      for (let k = 0; k < 2; k++) {
+      for (let k = 0; k < map.stages[s].length; k++) {
         const type = map.stages[s][k];
         const info = R.nodeInfo[type] || { label: type, code: '', desc: '', glyph: '' };
         const lane = lanes[k] || lanes[0];
@@ -1036,10 +1046,7 @@
     const laneLegend = lanes.map(function (lane, laneIndex) {
       const types = map.stages.map(function (stage) { return stage[laneIndex]; });
       const eliteCount = types.filter(function (type) { return type === 'elite'; }).length;
-      const restCount = types.filter(function (type) { return type === 'rest'; }).length;
-      const detail = laneIndex === 0
-        ? 'Danger · ' + eliteCount + (eliteCount === 1 ? ' elite' : ' elites') + (restCount ? ' · ' + restCount + ' rest' + (restCount === 1 ? '' : 's') : ' · no rests')
-        : 'Safest · ' + eliteCount + (eliteCount === 1 ? ' elite' : ' elites') + ' · ' + restCount + ' rest' + (restCount === 1 ? '' : 's');
+      const detail = (lane.risk || (laneIndex === 0 ? 'Danger' : 'Safest')) + ' · ' + eliteCount + (eliteCount === 1 ? ' elite' : ' elites');
       return (
         '<div class="map-route-key lane-' + lane.id + '" title="' + esc(lane.blurb || '') + '">' +
           '<span class="map-route-swatch"></span>' +
@@ -1067,11 +1074,11 @@
             '<div class="map-board">' +
               MAP_DECOR_SVG +
               '<svg class="map-routes" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">' +
+                lanePaths.map(function (d) { return '<path class="map-route-under" d="' + d + '"/>'; }).join('') +
                 '<g class="map-cross-links">' + crossPaths + '</g>' +
-                '<path class="map-route-under" d="' + lanePaths[0] + '"/>' +
-                '<path class="map-route-under" d="' + lanePaths[1] + '"/>' +
-                '<path class="map-route-danger" d="' + lanePaths[0] + '"/>' +
-                '<path class="map-route-safe" d="' + lanePaths[1] + '"/>' +
+                lanePaths.map(function (d, i) {
+                  return '<path class="map-route lane-' + (lanes[i] ? lanes[i].id : 'danger') + '" d="' + d + '"/>';
+                }).join('') +
                 (trailPath ? '<path class="map-route-trail" d="' + trailPath + '"/>' : '') +
               '</svg>' +
               sectorMarks +
@@ -1090,7 +1097,7 @@
           '<p class="map-legend-note">All paths converge on the act boss.</p>' +
         '</aside>' +
       '</div>' +
-      '<p class="map-footnote">The red route is dangerous and carries more elites; the yellow route is the safest. Choose either lane each sector — every path ends at the boss.</p>'
+      '<p class="map-footnote">Four lanes criss-cross the chart. The red route is the most dangerous, the yellow route is the safest, and you can switch lanes at any sector — every path ends at the boss.</p>'
     );
   }
 
@@ -1508,7 +1515,7 @@
       ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Sword, Power Stab and Infect can only target the closest living enemy. Sword Toss can target any enemy, including one behind others. Extra Fire and Dodge can target any unit, including yourself — click the hero to target yourself. Linebounce, Fireball, Venom, Focus and Defense Down need no target.'],
       ['Blocking', 'Enemy attacks show a block window: 0.5s for instant rushes, 0.6s for stand-off rushes, 0.8s for jump slams. Press SPACE or tap the hero during the window to block that enemy action’s attack damage. Debuffs from the move still apply. Training Wheel puts a red ! above you only while the window is open and you are not already invincible from Dodge 1; without Training Wheel, you must time the block from the attack animation. You start with 15 HP.'],
       ['Revive', 'Each run gives you one automatic revive. The first time your HP reaches 0, you return at 50% maximum HP and keep fighting. Emergency Beacon still triggers first if you own it, leaving the run revive available afterward.'],
-      ['Routes', 'Each act has a parchment route map with a red danger lane and a yellow safe lane. The red lane carries three elites and no safehouses or shops. The yellow lane carries no elites and offers safehouses, shops and anomalies. Pick either lane each sector; both lanes converge on the act boss.'],
+      ['Routes', 'Each act has a parchment route map with four lanes and criss-cross intersections. The red lane carries three elites and no safehouses or shops; orange has two elites; green has one elite and more recovery; yellow has no elites and is the safest. Pick any lane each sector; every path converges on the act boss.'],
       ['Doctrines', 'Training Wheel reveals the block window with a red !. HP+ adds 10 max HP. Card Choice starts you with one of four cards: Sword Toss, Fireball, Focus or Infect. The other three starter cards remain in the elite drop pool, and Training Wheel or HP+ can find all four from elites.'],
       ['Affinities', 'Weapons are gone. Choose one affinity instead. No Affinity banks 1% more INTEL on every run. Fire adds Extra Fire, Poison adds Venom, and Wind adds Dodge to Strategies; affinity moves last the whole run.'],
       ['Ball', 'The first hit lands for 1 damage after a 1-second flight. Click during that flight to bounce it back, catch it and throw it again; the second hit also deals 1 damage. Wraith replaces Ball with the Launcher.'],
