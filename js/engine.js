@@ -15,6 +15,7 @@
   const STAGES = 7;
   const ACTS = 3;
   const REVIVES_PER_RUN = 1;
+  const POST_BATTLE_HEAL = 1;
 
   E.START_CREDITS = START_CREDITS;
   E.BURN_DAMAGE = BURN_DAMAGE;
@@ -24,6 +25,7 @@
   E.STAGES = STAGES;
   E.ACTS = ACTS;
   E.REVIVES_PER_RUN = REVIVES_PER_RUN;
+  E.POST_BATTLE_HEAL = POST_BATTLE_HEAL;
 
   const DEBUFFS = ['vulnerable', 'defenseDown', 'weak', 'frail', 'burn', 'poison', 'toxin'];
   const STATUS_KEYS = ['strength', 'dexterity', 'vulnerable', 'defenseDown', 'weak', 'frail', 'burn', 'poison', 'toxin', 'regen', 'thorns', 'extraFire', 'dodge'];
@@ -1391,6 +1393,12 @@
     if (!allDead(c)) return;
 
     c.result = 'victory';
+    const baseHeal = Math.min(run.maxHp - run.hp, POST_BATTLE_HEAL);
+    if (baseHeal > 0) {
+      run.hp += baseHeal;
+      p.hp = run.hp;
+      addLog(run, 'You recover ' + baseHeal + ' HP after the battle.');
+    }
     let heal = 0;
     for (const gearId of run.gear) {
       const gear = R.gearById[gearId];

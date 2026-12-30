@@ -2015,8 +2015,35 @@ test('Ration Pack heals after combat up to max HP', function () {
   const res = E.useAction(run, 'ball', e.uid, { bounced: false });
   assert.ok(res.ok);
   assert.equal(run.phase, 'reward');
-  assert.equal(run.hp, 9);
-  assert.equal(run.combat.player.hp, 9);
+  assert.equal(run.hp, 10, '5 HP + 1 standard recovery + 4 Ration Pack');
+  assert.equal(run.combat.player.hp, 10);
+});
+
+test('winning any battle restores 1 HP up to max HP', function () {
+  const cases = [
+    { kind: 'combat', enemy: 'nooblet' },
+    { kind: 'elite', enemy: 'blue_noob' },
+    { kind: 'boss', enemy: 'robur' }
+  ];
+  for (const spec of cases) {
+    const run = freshCombat({ classId: 'ghost', kind: spec.kind, enemies: [spec.enemy] });
+    const e = setEnemyTough(run, 0, 1);
+    quietCombat(run);
+    run.combat.player.hp = 5;
+    const res = E.useAction(run, 'ball', e.uid, { bounced: false });
+    assert.ok(res.ok, spec.kind + ' victory action');
+    assert.equal(run.phase, 'reward', spec.kind + ' victory phase');
+    assert.equal(run.combat.player.hp, 6, spec.kind + ' heals 1 HP');
+    assert.equal(run.hp, 6, spec.kind + ' run HP');
+    assert.match(run.combat.log.join(' '), /recover 1 HP after the battle/, spec.kind + ' recovery log');
+  }
+
+  const capped = freshCombat({ classId: 'ghost', enemies: ['nooblet'] });
+  const cappedEnemy = setEnemyTough(capped, 0, 1);
+  quietCombat(capped);
+  capped.combat.player.hp = capped.maxHp;
+  assert.ok(E.useAction(capped, 'ball', cappedEnemy.uid, { bounced: false }).ok);
+  assert.equal(capped.combat.player.hp, capped.maxHp, 'post-battle healing is capped at max HP');
 });
 
 test('Munitions Cache increases combat CRED by 25%', function () {

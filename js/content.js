@@ -99,7 +99,7 @@
   R.starterCardIds = ['sword_toss', 'fireball', 'focus', 'infect'];
 
   R.gear = [
-    { id: 'ration', name: 'Ration Pack', rarity: 'common', postCombatHeal: 4, desc: 'Heal 4 HP after each combat.' },
+    { id: 'ration', name: 'Ration Pack', rarity: 'common', postCombatHeal: 4, desc: 'Heal 4 extra HP after each combat; every victory also restores the standard 1 HP.' },
     { id: 'plating', name: 'Reinforced Plating', rarity: 'common', startBlock: 3, desc: 'Start each combat with 3 Block.' },
     { id: 'powercell', name: 'Power Cell', rarity: 'common', startSp: 1, desc: 'Start each combat with 1 additional SP.' },
     { id: 'ledger', name: 'Lucky Ledger', rarity: 'common', shopDiscount: 0.2, desc: 'Shop prices are 20% lower.' },
