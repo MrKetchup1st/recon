@@ -1518,7 +1518,7 @@
       ['Turns', 'You get 2 moves each turn. After your second move, the enemies act automatically. The End Turn button or E lets you pass the rest of the turn early.'],
       ['SP', 'Special points, max 3. SP carries over between turns and battles. Each battle starts with your saved SP, or with your gear starting SP if that is higher. You also gain 1 SP at the start of turns 3, 5, 7… Sword, Ball, Launcher, Sword Toss and Focus cost 0 SP; linebounce, Power Stab, Rocket Boots, Fireball, Infect, Extra Fire, Venom, Dodge and Defense Down cost 1 SP; Dynamite costs 2 SP.'],
       ['Move menus', 'Click Ball/Launcher, Sword, Other or Strategies in the top-left panel to open a menu containing only that category’s moves. Pick a move, then a target if needed. Move cards appear in their category menu. Affinity moves appear in Strategies; Extra Fire does not use a move.'],
-      ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Sword, Power Stab and Infect can only target the closest living enemy. Sword Toss can target any enemy, including one behind others. Extra Fire and Dodge can target any unit, including yourself — click the hero to target yourself. Linebounce, Fireball, Venom, Focus and Defense Down need no target.'],
+      ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Sword, Power Stab and Infect can only target the closest living enemy. Sword Toss and Fireball can target any enemy, including one behind others. Extra Fire and Dodge can target any unit, including yourself — click the hero to target yourself. Linebounce, Venom, Focus and Defense Down need no target.'],
       ['Blocking', 'Every enemy attack has a 1-second block window. Press SPACE or click/tap anywhere during the window to block that enemy action’s attack damage. Debuffs from the move still apply. Training Wheel puts a red ! above you only while the window is open and you are not already invincible from Dodge 1; without Training Wheel, you must time the block from the attack animation. You start with 15 HP.'],
       ['Revive', 'Each run gives you one revive. When your HP reaches 0, combat pauses so you can choose SELF REVIVE, which returns you at 50% maximum HP and keeps the run going, or BLEED OUT, which ends the run. Emergency Beacon still triggers automatically first if you own it, leaving the run revive available afterward.'],
       ['Recovery', 'Winning any battle — skirmish, elite or boss — restores 1 HP automatically, up to your maximum, before rewards. Ration Pack adds 4 more HP to every victory.'],
@@ -1534,7 +1534,7 @@
       ['Rocket Boots', 'Move card. The operative wears both rocket boots, flies to the target, then kicks with them. Uses the same green window as Sword. Tap in the green for 1 damage and 2 turns of Burn; otherwise deal 0. Costs 1 SP.'],
       ['Sword Toss', 'Move card. Pick any enemy, then use the Sword timing. A perfect tap throws it for 2 damage; a miss makes the sword miss for 0. Costs 0 SP.'],
       ['Infect', 'Move card. Closest enemy only; uses the Sword timing. A perfect tap deals 2 damage and 2 turns of Poison; a miss deals 1 and applies no Poison. Costs 1 SP.'],
-      ['Fireball', 'Move card. A ball card that ignites every living enemy with 2 turns of Burn. It deals no direct damage. Costs 1 SP.'],
+      ['Fireball', 'Move card. Hurl a fireball at the targeted enemy, hitting and igniting only that target with 2 turns of Burn. It deals no direct damage. Costs 1 SP.'],
       ['Focus', 'Strategy move card. Trade the rest of your turn for 1 SP. Focus ends your turn immediately. Costs 0 SP.'],
       ['Extra Fire', 'Fire Affinity strategy. Costs 1 SP and targets any unit, including yourself or an enemy. Give it Extra Fire 1: its next attack inflicts Burn for 3 turns. One stack is spent when the attack triggers. Extra Fire does not use one of your two moves.'],
       ['Venom', 'Poison Affinity strategy. Costs 1 SP and uses one move. Inflict Poison for 2 turns on every enemy. Poison deals 1 damage at the start of its turn and ignores Defense and Block.'],
@@ -2873,18 +2873,15 @@
     return applied;
   }
 
-  async function playFireballAction() {
-    const targetArts = runAliveEnemyArts();
-    if (!targetArts.length) throw new Error('Target unavailable.');
+  async function playFireballAction(targetUid) {
+    const targetArt = enemyTargetArt(targetUid);
     const heroArt = heroArtElement();
-    if (!heroArt) throw new Error('Target unavailable.');
+    if (!targetArt || !heroArt) throw new Error('Target unavailable.');
     const layer = actionLayer();
     const from = actionHandPoint(actionDomBox(heroArt));
-    const boxes = targetArts.map(function (art) { return actionDomBox(art); }).filter(Boolean);
-    const to = {
-      x: boxes.reduce(function (total, box) { return total + box.cx; }, 0) / Math.max(1, boxes.length),
-      y: boxes.reduce(function (total, box) { return total + box.top + box.height * 0.42; }, 0) / Math.max(1, boxes.length)
-    };
+    const box = actionDomBox(targetArt);
+    if (!box) throw new Error('Target unavailable.');
+    const to = { x: box.cx, y: box.top + box.height * 0.42 };
     setHeroAction('action-throw', 420);
     updateActionHint('Fireball!');
     sfx('attack');
@@ -2900,10 +2897,8 @@
     boom.style.top = to.y + 'px';
     layer.appendChild(boom);
     sfx('enemy');
-    const hit = await applyPlayerActionOutcome('fireball', null, {});
-    targetArts.forEach(function (art) {
-      if (art && art.isConnected) floatAt(art, 'BURN', 'dmg');
-    });
+    const hit = await applyPlayerActionOutcome('fireball', targetUid, {});
+    if (targetArt.isConnected) floatAt(targetArt, 'BURN', 'dmg');
     await waitMs(180);
     if (boom.parentNode) boom.parentNode.removeChild(boom);
     return hit.ok;
@@ -3347,7 +3342,7 @@
       else if (actionId === 'power_stab') applied = await playSwordAction(targetUid, 'power_stab');
       else if (actionId === 'infect') applied = await playSwordAction(targetUid, 'infect');
       else if (actionId === 'sword_toss') applied = await playSwordTossAction(targetUid);
-      else if (actionId === 'fireball') applied = await playFireballAction();
+      else if (actionId === 'fireball') applied = await playFireballAction(targetUid);
       else if (actionId === 'focus') applied = await playFocusAction();
       else if (actionId === 'rocket_boots') applied = await playRocketBootsAction(targetUid);
       else if (actionId === 'linebounce') applied = await playLinebounceAction();
@@ -3393,7 +3388,7 @@
     if (actionId === 'rocket_boots') return 'Tap when the marker is in the green!';
     if (actionId === 'sword_toss') return 'Pick any enemy, then tap in the green to throw!';
     if (actionId === 'infect') return 'Tap in the green to poison the closest enemy!';
-    if (actionId === 'fireball') return 'Fireball — ignite them all!';
+    if (actionId === 'fireball') return 'Fireball — ignite the target!';
     if (actionId === 'focus') return 'Focus — trade this turn for 1 SP.';
     if (actionId === 'extra_fire') return 'Extra Fire — choose any unit!';
     if (actionId === 'venom') return 'Venom — poison every enemy!';

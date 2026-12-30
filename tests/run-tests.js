@@ -93,7 +93,7 @@ test('action definitions, SP costs and move cards match the current rules', func
   const expectedTargets = {
     ball: 'enemy', sword: 'enemy', other: 'enemy', launcher: 'enemy',
     defense_down: 'all', linebounce: 'all', power_stab: 'enemy', rocket_boots: 'enemy',
-    sword_toss: 'enemy', fireball: 'all', focus: 'self', infect: 'enemy',
+    sword_toss: 'enemy', fireball: 'enemy', focus: 'self', infect: 'enemy',
     extra_fire: 'any', venom: 'all', dodge: 'any'
   };
   const expectedAffinities = { extra_fire: 'fire', venom: 'poison', dodge: 'wind' };
@@ -194,7 +194,7 @@ test('action definitions, SP costs and move cards match the current rules', func
   assert.equal(R.actions.fireball.closestOnly, undefined);
   assert.equal(R.actions.focus.closestOnly, undefined);
   assert.equal(R.actions.defense_down.statusTurns, 2);
-  assert.equal(R.actions.fireball.target, 'all');
+  assert.equal(R.actions.fireball.target, 'enemy');
   assert.equal(R.actions.focus.target, 'self');
   assert.equal(R.actions.extra_fire.target, 'any');
   assert.equal(R.actions.venom.target, 'all');
@@ -4169,7 +4169,7 @@ test('Infect targets only the closest enemy and applies Poison only on a perfect
   assert.equal(killTarget.statuses.poison, 0, 'a dead target is not poisoned');
 });
 
-test('Fireball applies 2 turns of Burn to every living enemy for 1 SP', function () {
+test('Fireball hits and ignites only the targeted enemy for 1 SP', function () {
   const run = freshCombat({ classId: 'vanguard', enemies: ['nooblet', 'sharp_nooblet', 'cultist_noob'] });
   const e0 = setEnemyTough(run, 0, 50);
   const e1 = setEnemyTough(run, 1, 50);
@@ -4177,20 +4177,33 @@ test('Fireball applies 2 turns of Burn to every living enemy for 1 SP', function
   e2.alive = false;
   run.moves = ['fireball'];
   quietCombat(run);
+  assert.deepEqual(
+    E.eligibleTargets(run, 'fireball').map(function (e) { return e.uid; }),
+    [e0.uid, e1.uid],
+    'Fireball can target any living enemy'
+  );
 
-  const res = E.useAction(run, 'fireball', null, {});
+  const missing = E.useAction(run, 'fireball', null, {});
+  assert.equal(missing.ok, false);
+  assert.equal(missing.error, 'Choose a target.');
+  assert.equal(run.stats.actionsUsed, 0, 'a missing target does not use the card');
+  assert.equal(e0.statuses.burn, 0);
+  assert.equal(e1.statuses.burn, 0);
+
+  const res = E.useAction(run, 'fireball', e1.uid, {});
   assert.ok(res.ok);
   assert.equal(res.damage, 0, 'Fireball has no direct damage');
   assert.equal(res.hits, 0);
-  assert.equal(res.burned, 2, 'only living enemies are ignited');
+  assert.equal(res.burned, 1);
+  assert.equal(res.targetUid, e1.uid);
   assert.equal(e0.hp, 50);
   assert.equal(e1.hp, 50);
-  assert.equal(e0.statuses.burn, 2);
+  assert.equal(e0.statuses.burn, 0, 'Fireball does not ignite untargeted enemies');
   assert.equal(e1.statuses.burn, 2);
-  assert.equal(e2.statuses.burn, 0, 'Fireball skips dead enemies');
+  assert.equal(e2.statuses.burn, 0, 'Fireball does not touch dead enemies');
   assert.equal(run.combat.player.sp, 2, 'Fireball costs 1 SP');
   assert.equal(run.combat.movesThisTurn, 1);
-  assert.match(run.combat.log.join(' '), /Fireball ignites 2 enemies for 2 turns/);
+  assert.match(run.combat.log.join(' '), /Fireball hits and ignites Sharp Nooblet for 2 turns/);
 });
 
 test('Focus ends the turn and grants 1 SP, capped at MAX_SP', function () {
@@ -5065,7 +5078,7 @@ test('Extra Fire is not consumed by non-attack player moves', function () {
 
   /* Fireball applies Burn but is not an attack. */
   setup = withExtraFire('fire');
-  assert.ok(E.useAction(setup.run, 'fireball', null, {}).ok);
+  assert.ok(E.useAction(setup.run, 'fireball', setup.enemy.uid, {}).ok);
   assert.equal(setup.run.combat.player.statuses.extraFire, 1);
   assert.equal(setup.enemy.statuses.burn, 2, 'Fireball still applies its own Burn 2');
   assert.notEqual(setup.enemy.statuses.burn, 5, 'Extra Fire did not add Burn 3 to Fireball');
@@ -5475,7 +5488,7 @@ test('every action executes for allowed classes and is rejected for others', fun
     { action: 'rocket_boots', outcome: { perfect: true }, hits: 1, damage: 1, burns: true },
     { action: 'sword_toss', outcome: { perfect: false }, hits: 0, damage: 0 },
     { action: 'sword_toss', outcome: { perfect: true }, hits: 1, damage: 2 },
-    { action: 'fireball', outcome: {}, hits: 0, damage: 0, burnsAll: true },
+    { action: 'fireball', outcome: {}, hits: 0, damage: 0, burns: true, burnsTargetOnly: true },
     { action: 'focus', outcome: {}, hits: 0, damage: 0, moves: E.MAX_MOVES, endedTurn: true },
     { action: 'infect', outcome: { perfect: false }, hits: 1, damage: 1, noPoison: true },
     { action: 'infect', outcome: { perfect: true }, hits: 1, damage: 2, poisons: true },
@@ -5541,10 +5554,7 @@ test('every action executes for allowed classes and is rejected for others', fun
         assert.equal(other.statuses.defenseDown, 2, label + ' other Defense Down');
       }
       if (spec.burns) assert.equal(target.statuses.burn, 2, label + ' Burn');
-      if (spec.burnsAll) {
-        assert.equal(target.statuses.burn, 2, label + ' first target Burn');
-        assert.equal(other.statuses.burn, 2, label + ' second target Burn');
-      }
+      if (spec.burnsTargetOnly) assert.equal(other.statuses.burn, 0, label + ' only the target burns');
       if (spec.poisons) assert.equal(target.statuses.poison, 2, label + ' Poison');
       if (spec.noPoison) assert.equal(target.statuses.poison, 0, label + ' no Poison on a miss');
       if (spec.poisonsAll) {

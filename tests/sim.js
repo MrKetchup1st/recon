@@ -73,7 +73,7 @@ function actionBaseHits(actionId) {
 function cardStatusValue(actionId, aliveCount) {
   if (actionId === 'rocket_boots') return 2; /* Burn 2 on the target */
   if (actionId === 'infect') return 2; /* Poison 2 on the target */
-  if (actionId === 'fireball') return aliveCount * 2; /* Burn 2 on every enemy */
+  if (actionId === 'fireball') return 2; /* Burn 2 on the target */
   if (actionId === 'extra_fire') return 3; /* Burn 3 on the next attack */
   if (actionId === 'venom') return aliveCount * 2; /* Poison 2 on every enemy */
   if (actionId === 'dodge') return 0; /* purely defensive; scored by pickAction */

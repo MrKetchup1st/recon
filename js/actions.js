@@ -162,11 +162,11 @@
       label: 'Fireball',
       name: 'Fireball',
       spCost: 1,
-      target: 'all',
+      target: 'enemy',
       tone: 'purple',
       moveCard: true,
       burnTurns: 2,
-      desc: 'Hurl a fireball that ignites every living enemy, applying 2 turns of Burn to each one.'
+      desc: 'Hurl a fireball at one enemy. Only the targeted enemy is hit and ignited, taking 2 turns of Burn. The fireball deals no direct damage.'
     },
     focus: {
       id: 'focus',

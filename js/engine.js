@@ -1017,11 +1017,10 @@
 
       if (action.id === 'fireball') {
         const turns = action.burnTurns || 2;
-        const targets = aliveEnemies(c);
-        targets.forEach(function (e) { addStatus(e, 'burn', turns); });
-        addLog(run, 'Fireball ignites ' + targets.length + (targets.length === 1 ? ' enemy' : ' enemies') + ' for ' + turns + ' turns.');
+        addStatus(target, 'burn', turns);
+        addLog(run, 'Fireball hits and ignites ' + target.name + ' for ' + turns + ' turns.');
         settleCombat(run);
-        return { ok: true, damage: 0, hits: 0, burned: targets.length };
+        return { ok: true, damage: 0, hits: 0, burned: 1, targetUid: target.uid };
       }
 
       if (action.id === 'extra_fire') {
