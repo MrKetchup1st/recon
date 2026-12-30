@@ -1515,7 +1515,7 @@
       ['SP', 'Special points, max 3. SP carries over between turns and battles. Each battle starts with your saved SP, or with your gear starting SP if that is higher. You also gain 1 SP at the start of turns 3, 5, 7… Sword, Ball, Launcher, Sword Toss and Focus cost 0 SP; linebounce, Power Stab, Rocket Boots, Fireball, Infect, Extra Fire, Venom, Dodge and Defense Down cost 1 SP; Dynamite costs 2 SP.'],
       ['Move menus', 'Click Ball/Launcher, Sword, Other or Strategies in the top-left panel to open a menu containing only that category’s moves. Pick a move, then a target if needed. Move cards appear in their category menu. Affinity moves appear in Strategies; Extra Fire does not use a move.'],
       ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Sword, Power Stab and Infect can only target the closest living enemy. Sword Toss can target any enemy, including one behind others. Extra Fire and Dodge can target any unit, including yourself — click the hero to target yourself. Linebounce, Fireball, Venom, Focus and Defense Down need no target.'],
-      ['Blocking', 'Every enemy attack has a 1-second block window. Press SPACE or tap the hero during the window to block that enemy action’s attack damage. Debuffs from the move still apply. Training Wheel puts a red ! above you only while the window is open and you are not already invincible from Dodge 1; without Training Wheel, you must time the block from the attack animation. You start with 15 HP.'],
+      ['Blocking', 'Every enemy attack has a 1-second block window. Press SPACE or click/tap anywhere during the window to block that enemy action’s attack damage. Debuffs from the move still apply. Training Wheel puts a red ! above you only while the window is open and you are not already invincible from Dodge 1; without Training Wheel, you must time the block from the attack animation. You start with 15 HP.'],
       ['Revive', 'Each run gives you one automatic revive. The first time your HP reaches 0, you return at 50% maximum HP and keep fighting. Emergency Beacon still triggers first if you own it, leaving the run revive available afterward.'],
       ['Recovery', 'Winning any battle — skirmish, elite or boss — restores 1 HP automatically, up to your maximum, before rewards. Ration Pack adds 4 more HP to every victory.'],
       ['Routes', 'Each act has a parchment route map with four lanes and criss-cross intersections. The red lane carries three elites and no safehouses or shops; orange has two elites; green has one elite and more recovery; yellow has no elites and is the safest. Pick any lane each sector; every path converges on the act boss.'],
@@ -2146,7 +2146,7 @@
     const alert = document.createElement('span');
     alert.className = 'fx-block-alert';
     alert.textContent = '!';
-    alert.title = 'Block now! Press SPACE or tap the hero.';
+    alert.title = 'Block now! Press SPACE or click/tap anywhere.';
     alert.setAttribute('aria-hidden', 'true');
     alert.style.left = box.cx + 'px';
     alert.style.top = Math.max(34, box.top - 34) + 'px';
@@ -2176,8 +2176,12 @@
         if (done) return;
         done = true;
         clearTimeout(timer);
+        global.removeEventListener('keydown', onKey, true);
         document.removeEventListener('keydown', onKey, true);
         document.removeEventListener('pointerdown', onPointer, true);
+        document.removeEventListener('mousedown', onMouseDown, true);
+        document.removeEventListener('touchstart', onTouchStart, true);
+        document.removeEventListener('click', onClick, true);
         removeAlert();
         if (state.blockWindow === ref) state.blockWindow = null;
         resolve(blocked);
@@ -2194,20 +2198,35 @@
         showBlockGuard();
         updateActionHint('Blocked!');
         sfx('block');
+        finish();
+      }
+      function isPrimaryPress(ev) {
+        return ev.button == null || ev.button === 0;
       }
       function onKey(ev) {
-        if (ev.repeat) return;
         if (ev.code === 'Space' || ev.key === ' ' || ev.key === 'Spacebar') attempt(ev);
       }
       function onPointer(ev) {
-        const target = ev.target;
-        if (target && target.closest && (target.closest('.fx-block-alert') || target.closest('.hero-unit'))) {
-          attempt(ev);
-        }
+        if (isPrimaryPress(ev)) attempt(ev);
+      }
+      function onMouseDown(ev) {
+        if (isPrimaryPress(ev)) attempt(ev);
+      }
+      function onTouchStart(ev) {
+        attempt(ev);
+      }
+      function onClick(ev) {
+        attempt(ev);
       }
 
+      /* The window is short, so any primary click/tap anywhere counts and a
+       * held Space key is accepted through key repeat. */
+      global.addEventListener('keydown', onKey, true);
       document.addEventListener('keydown', onKey, true);
       document.addEventListener('pointerdown', onPointer, true);
+      document.addEventListener('mousedown', onMouseDown, true);
+      document.addEventListener('touchstart', onTouchStart, { capture: true, passive: false });
+      document.addEventListener('click', onClick, true);
       const timer = setTimeout(finish, Math.max(1, windowMs));
     });
   }
@@ -2251,7 +2270,7 @@
     art.classList.add('lunging');
     updateActionHint(playerIsInvincible()
       ? 'Dodge 1 is active — this attack will be dodged automatically.'
-      : 'Incoming attack — press SPACE or tap the hero to block!');
+      : 'Incoming attack — press SPACE or click/tap anywhere to block!');
     sfx('enemy');
 
     if (styleId !== 'instant') {
