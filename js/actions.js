@@ -50,7 +50,7 @@
       category: 'ball',
       label: 'Launcher',
       name: 'Launcher',
-      spCost: 1,
+      spCost: 0,
       target: 'enemy',
       tone: 'purple',
       classes: ['wraith'],

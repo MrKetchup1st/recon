@@ -85,7 +85,7 @@ test('action definitions, SP costs and move cards match the current rules', func
     linebounce: ['vanguard', 'ghost', 'cipher']
   };
   const expectedCosts = {
-    ball: 0, sword: 0, other: 2, launcher: 1, defense_down: 1,
+    ball: 0, sword: 0, other: 2, launcher: 0, defense_down: 1,
     linebounce: 1, power_stab: 1, rocket_boots: 1,
     sword_toss: 0, fireball: 1, focus: 0, infect: 1,
     extra_fire: 1, venom: 1, dodge: 1
@@ -1757,7 +1757,7 @@ test('Wraith Launcher replaces Ball and splashes nearest living neighbors', func
   let e0 = setEnemyTough(run, 0, 50);
   let e1 = setEnemyTough(run, 1, 50);
   let e2 = setEnemyTough(run, 2, 50);
-  quietCombat(run);
+  quietCombat(run, { sp: 0 });
 
   const ball = E.canUseAction(run, 'ball');
   assert.equal(ball.ok, false);
@@ -1765,17 +1765,17 @@ test('Wraith Launcher replaces Ball and splashes nearest living neighbors', func
   const ballUse = E.useAction(run, 'ball', e1.uid, { bounced: true });
   assert.equal(ballUse.ok, false);
   assert.equal(ballUse.error, 'That action is not available to this class.');
-  assert.equal(run.combat.player.sp, 3, 'the rejected Ball costs no SP');
+  assert.equal(run.combat.player.sp, 0, 'the rejected Ball costs no SP');
   assert.equal(run.combat.movesThisTurn, 0, 'the rejected Ball consumes no move');
 
   let res = E.useAction(run, 'launcher', e1.uid, {});
-  assert.ok(res.ok);
+  assert.ok(res.ok, 'Launcher is usable at 0 SP');
   assert.equal(res.damage, 4, '2 to the target and 1 to each neighbor');
   assert.equal(res.hits, 3);
   assert.equal(e0.hp, 49);
   assert.equal(e1.hp, 48);
   assert.equal(e2.hp, 49);
-  assert.equal(run.combat.player.sp, 2, 'Launcher is a 1 SP class ability, not free');
+  assert.equal(run.combat.player.sp, 0, 'Launcher is free, not a 1 SP ability');
   assert.equal(run.combat.movesThisTurn, 1);
   assert.equal(run.combat.player.block, 0, 'Wraith no longer gains Siphon Block');
 

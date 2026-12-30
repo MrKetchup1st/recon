@@ -45,7 +45,7 @@
     wraith: {
       id: 'wraith', name: 'Wraith', role: 'The long rot', glyph: 'W', color: '#a78bfa', hp: 15, unlockCost: 50,
       blurb: 'Patience is a tool. So is time.',
-      passive: { name: 'Launcher', desc: 'Ball is replaced by the Launcher: 2 damage to the target, 1 damage to the closest enemy on each side.' },
+      passive: { name: 'Launcher', desc: 'Ball is replaced by the free Launcher: 2 damage to the target, 1 damage to the closest enemy on each side.' },
       ballAction: 'launcher'
     }
   };
