@@ -226,13 +226,13 @@
     sp: { label: 'SP', desc: 'Special points spent on moves. Max 3. SP carries over between turns and battles: each battle starts with your saved SP, or your gear starting SP if higher. Sword, Ball, Sword Toss and Focus cost 0; most special moves cost 1; Dynamite costs 2. Gain 1 SP at the start of every second turn after the first.' },
     heal: { label: 'Heal', desc: 'Restores HP, up to your maximum HP.' },
     hp: { label: 'HP', desc: 'Health points. A unit is defeated when its HP reaches 0.' },
-    revive: { label: 'Revive', desc: 'Each run includes one automatic revive. The first time your HP reaches 0, you return at 50% maximum HP. Emergency Beacon still triggers first if owned.' },
+    revive: { label: 'Revive', desc: 'Each run includes one revive. When your HP reaches 0, choose to self revive at 50% maximum HP or bleed out and end the run. Emergency Beacon still triggers first if owned.' },
     debuff: { label: 'Debuff', desc: 'A negative status such as Weak, Vulnerable, Frail, Defense Down, Burn, Poison or Toxin.' }
   };
 
   R.nodeInfo = {
     combat: { label: 'Skirmish', code: 'SKM', glyph: '⚔', desc: 'A hostile patrol blocks the route.' },
-    elite: { label: 'Elite', code: 'ELT', glyph: '☠', desc: 'A dangerous target with a squad of 4-5 regular enemies. Guarantees gear and, when possible, an unowned move card, including the four starter-card options.' },
+    elite: { label: 'Elite', code: 'ELT', glyph: '☠', desc: 'A dangerous elite-rank target. Elite rooms contain either one elite or four regular enemies, never a mixed group. Guarantees gear and, when possible, an unowned move card, including the four starter-card options.' },
     rest: { label: 'Safehouse', code: 'SAF', glyph: '✚', desc: 'Heal or move on.' },
     shop: { label: 'Black Market', code: 'MKT', glyph: '$', desc: 'Spend CRED on gear and healing.' },
     event: { label: 'Anomaly', code: 'ANM', glyph: '?', desc: 'Something unexpected.' },

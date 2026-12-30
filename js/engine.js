@@ -175,6 +175,7 @@
       gear: [],
       moves: starterCardId ? [starterCardId] : [],
       revivesLeft: REVIVES_PER_RUN,
+      reviveMode: 'ask',
       gearState: {},
       nextUid: 1,
       phase: 'map',
@@ -246,7 +247,56 @@
       run.lastEncounterId = bossId;
       return [bossId];
     }
-    const pool = kind === 'elite' ? R.encounters.elite[run.act] : R.encounters.normal[run.act];
+    if (kind === 'elite') {
+      /* Elite rooms are either one lone elite or a squad of four regular
+       * enemies drawn from the current act's normal pool. */
+      const elitePool = [];
+      (R.encounters.elite[run.act] || []).forEach(function (wave) {
+        wave.forEach(function (enemyId) {
+          const def = R.enemies[enemyId];
+          if (def && def.tag === 'elite' && elitePool.indexOf(enemyId) === -1) elitePool.push(enemyId);
+        });
+      });
+      const normalPool = [];
+      (R.encounters.normal[run.act] || []).forEach(function (wave) {
+        wave.forEach(function (enemyId) {
+          const def = R.enemies[enemyId];
+          if (def && def.tag === 'normal' && normalPool.indexOf(enemyId) === -1) normalPool.push(enemyId);
+        });
+      });
+
+      let eliteId = null;
+      if (elitePool.length) {
+        eliteId = U.rng.pick(run, elitePool);
+        if (elitePool.length > 1 && 'elite:' + eliteId === run.lastEncounterId) {
+          eliteId = U.rng.pick(run, elitePool);
+        }
+      }
+      const takeElite = U.rng.int(run, 0, 1) === 0 || !normalPool.length;
+      if (takeElite && eliteId) {
+        run.lastEncounterId = 'elite:' + eliteId;
+        return [eliteId];
+      }
+
+      if (normalPool.length) {
+        let picks = [];
+        let id = '';
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const shuffled = U.rng.shuffle(run, normalPool.slice());
+          picks = [];
+          for (let i = 0; i < 4; i++) picks.push(shuffled[i % shuffled.length]);
+          id = 'elite-wave:' + picks.join(',');
+          if (id !== run.lastEncounterId || normalPool.length <= 4) break;
+        }
+        run.lastEncounterId = id;
+        return picks;
+      }
+      if (eliteId) {
+        run.lastEncounterId = 'elite:' + eliteId;
+        return [eliteId];
+      }
+    }
+    const pool = R.encounters.normal[run.act];
     let pick = U.rng.pick(run, pool);
     let id = pick.join(',');
     if (pool.length > 1 && id === run.lastEncounterId) {
@@ -254,23 +304,7 @@
       id = pick.join(',');
     }
     run.lastEncounterId = id;
-    const group = pick.slice();
-    if (kind === 'elite') {
-      /* Elite rooms field a full squad of 4-5 regular enemies alongside the
-       * elite group. Extra picks are drawn from the current act's normal pool. */
-      const normalPool = (R.encounters.normal[run.act] || []).reduce(function (all, wave) {
-        return all.concat(wave);
-      }, []).filter(function (enemyId) {
-        const def = R.enemies[enemyId];
-        return def && def.tag === 'normal';
-      });
-      const extras = U.rng.int(run, 4, 5);
-      for (let i = 0; i < extras; i++) {
-        const extra = U.rng.pick(run, normalPool);
-        if (extra) group.push(extra);
-      }
-    }
-    return group;
+    return pick.slice();
   }
 
   E.enterNode = function (run, index) {
@@ -536,6 +570,17 @@
     addLog(run, '— ' + cls.name + ' enters the room —');
   }
 
+  function finishPlayerTurnStart(run, spGained) {
+    const c = run.combat;
+    const p = c.player;
+    triggerStartPowers(run);
+    settleCombat(run);
+    if (run.phase !== 'combat' || p.hp <= 0) return;
+
+    addLog(run, '— Turn ' + c.turn + ' —');
+    if (spGained) addLog(run, 'SP +1.');
+  }
+
   function startPlayerTurn(run, first) {
     const c = run.combat;
     const p = c.player;
@@ -554,23 +599,21 @@
     if (statusOf(p, 'toxin') > 0) {
       const amt = p.statuses.toxin;
       p.statuses.toxin -= 1;
-      hurtPlayer(run, amt, { ignoreBlock: true });
+      hurtPlayer(run, amt, { ignoreBlock: true, source: 'turnStart' });
       addLog(run, 'Toxin deals ' + amt + ' to you.');
     }
     if (p.hp > 0 && statusOf(p, 'poison') > 0) {
       p.statuses.poison -= 1;
-      hurtPlayer(run, 1, { ignoreBlock: true });
+      hurtPlayer(run, 1, { ignoreBlock: true, source: 'turnStart' });
       addLog(run, 'Poison deals 1 to you.');
     }
     settleCombat(run);
-    if (run.phase !== 'combat') return;
+    if (run.phase !== 'combat' || p.hp <= 0) {
+      if (c.pendingRevive) c.pendingRevive.spGained = spGained;
+      return;
+    }
 
-    triggerStartPowers(run);
-    settleCombat(run);
-    if (run.phase !== 'combat') return;
-
-    addLog(run, '— Turn ' + c.turn + ' —');
-    if (spGained) addLog(run, 'SP +1.');
+    finishPlayerTurnStart(run, spGained);
   }
 
   /* ------------------------------------------------------------------ */
@@ -603,8 +646,14 @@
     return false;
   }
 
-  /* Every run carries one automatic revive. Emergency Beacon still triggers
-   * first when owned, leaving this revive available as the next safety net. */
+  function revivesAvailable(run) {
+    const left = run.revivesLeft == null ? REVIVES_PER_RUN : run.revivesLeft;
+    return left > 0;
+  }
+
+  /* Consume the run revive and restore the player at half health. Emergency
+   * Beacon still triggers first when owned, leaving this revive for the next
+   * lethal hit. */
   function tryRunRevive(run) {
     const p = run.combat && run.combat.player;
     if (!p || p.hp > 0) return false;
@@ -639,8 +688,13 @@
     if (hpLoss > 0) {
       p.hp = Math.max(0, p.hp - hpLoss);
       run.stats.damageTaken += hpLoss;
-      if (tryBeacon(run)) revived = true;
-      if (tryRunRevive(run)) revived = true;
+      if (tryBeacon(run)) {
+        revived = true;
+      } else if (p.hp <= 0 && (run.reviveMode || 'ask') === 'ask' && revivesAvailable(run)) {
+        if (!c.pendingRevive) c.pendingRevive = { source: opts.source || 'enemy' };
+      } else if (tryRunRevive(run)) {
+        revived = true;
+      }
     }
     if (opts.attack && opts.attackerUid) {
       fxEmit({
@@ -1153,7 +1207,7 @@
         const dmg = enemyAttackDamage(run, enemy, eff.value);
         for (let h = 0; h < hits; h++) {
           if (!enemy.alive || p.hp <= 0) break;
-          const res = hurtPlayer(run, dmg, { attack: true, attackerUid: enemy.uid });
+          const res = hurtPlayer(run, dmg, { attack: true, attackerUid: enemy.uid, source: 'enemy' });
           if (res.dodged) {
             addLog(run, 'You dodge ' + enemy.name + '’s attack.');
           } else {
@@ -1206,10 +1260,14 @@
 
     if (statusOf(p, 'burn') > 0) {
       p.statuses.burn -= 1;
-      hurtPlayer(run, BURN_DAMAGE, { ignoreBlock: true });
+      hurtPlayer(run, BURN_DAMAGE, { ignoreBlock: true, source: 'enemy' });
       addLog(run, 'Burn deals ' + BURN_DAMAGE + ' to you.');
     }
-    if (p.hp > 0 && statusOf(p, 'regen') > 0) {
+    if (p.hp <= 0) {
+      settleCombat(run);
+      return { ok: true };
+    }
+    if (statusOf(p, 'regen') > 0) {
       healPlayer(run, p.statuses.regen);
       p.statuses.regen -= 1;
     }
@@ -1347,11 +1405,16 @@
     };
   };
 
+  /* Atomic enemy-turn helper. It cannot ask the player for a revive decision,
+   * so it auto-takes the run revive; the staged enemy-turn API used by the UI
+   * pauses with combat.pendingRevive instead. */
   E.endTurn = function (run, fxEvents) {
     if (run.phase !== 'combat' || !run.combat) return { ok: false, error: 'Not in combat.' };
     const prevFxCapture = fxCapture;
+    const prevReviveMode = run.reviveMode;
     if (Array.isArray(fxEvents)) fxCapture = { events: fxEvents, seq: 0, group: 0 };
     attachRun(run);
+    run.reviveMode = 'auto';
     try {
       beginEnemyTurnInternal(run);
       if (run.phase === 'combat') {
@@ -1367,9 +1430,52 @@
       }
     } finally {
       detachRun(run);
+      if (prevReviveMode === undefined) delete run.reviveMode;
+      else run.reviveMode = prevReviveMode;
       fxCapture = prevFxCapture;
     }
     return { ok: true };
+  };
+
+  /* Resolve the ask-mode revive prompt. A revived enemy-phase death ends the
+   * enemy phase and starts the player's next turn; a lethal start-of-turn
+   * damage tick resumes the interrupted player turn. */
+  E.resolveReviveChoice = function (run, revive) {
+    if (!run || run.phase !== 'combat' || !run.combat || !run.combat.pendingRevive) {
+      return { ok: false, error: 'No revive decision is pending.' };
+    }
+    const c = run.combat;
+    const p = c.player;
+    const takeRevive = revive === true || revive === 'revive' || revive === 'self';
+    if (!takeRevive) {
+      c.pendingRevive = null;
+      run.hp = 0;
+      c.result = 'defeat';
+      run.phase = 'defeat';
+      run.finished = true;
+      addLog(run, 'You bleed out.');
+      addLog(run, 'You fall.');
+      return { ok: true, revived: false, defeated: true, phase: run.phase };
+    }
+    if (!revivesAvailable(run)) {
+      c.pendingRevive = null;
+      c.result = 'defeat';
+      run.phase = 'defeat';
+      run.finished = true;
+      addLog(run, 'You bleed out.');
+      addLog(run, 'You fall.');
+      return { ok: true, revived: false, defeated: true, phase: run.phase };
+    }
+    const pending = c.pendingRevive;
+    c.pendingRevive = null;
+    tryRunRevive(run);
+    run.hp = p.hp;
+    if (pending.source === 'turnStart') {
+      finishPlayerTurnStart(run, pending.spGained || 0);
+    } else {
+      finishEnemyTurnInternal(run);
+    }
+    return { ok: true, revived: true, hp: p.hp, source: pending.source, phase: run.phase };
   };
 
   /* ------------------------------------------------------------------ */
@@ -1383,6 +1489,8 @@
     run.sp = Math.max(0, Math.min(MAX_SP, p.sp || 0));
 
     if (p.hp <= 0) {
+      /* A pending revive keeps the run in combat until the player chooses. */
+      if (c.pendingRevive) return;
       c.result = 'defeat';
       run.phase = 'defeat';
       run.finished = true;

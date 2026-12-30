@@ -185,11 +185,20 @@ function pickAction(run) {
 /* Resolve the enemy turn with every attack perfectly blocked. Non-attack
  * actions have no block window (hasAttack false), so their block flag is false.
  * E.endTurn remains an atomic unblocked path and is intentionally not used. */
+function chooseRevive(run) {
+  const res = E.resolveReviveChoice(run, true);
+  if (!res.ok) throw new Error('resolveReviveChoice failed: ' + res.error);
+}
+
 function playEnemyTurn(run) {
   const c = run.combat;
   if (run.phase !== 'combat' || !c) return;
   const begin = E.beginEnemyTurn(run);
   if (!begin.ok) throw new Error('beginEnemyTurn failed: ' + begin.error);
+  if (run.phase === 'combat' && c.pendingRevive) {
+    chooseRevive(run);
+    return;
+  }
   for (const enemy of c.enemies.slice()) {
     if (run.phase !== 'combat') break;
     if (!enemy.alive) continue;
@@ -199,10 +208,17 @@ function playEnemyTurn(run) {
     if (!preview) continue;
     const step = E.enemyTurnStep(run, uid, preview.hasAttack);
     if (!step.ok) throw new Error('enemyTurnStep failed: ' + step.error);
+    if (c.pendingRevive) {
+      /* The bot always chooses to self revive; the engine ends the enemy
+       * phase and starts the next player turn. */
+      chooseRevive(run);
+      return;
+    }
   }
   if (run.phase === 'combat' && c.player.hp > 0) {
     const finish = E.finishEnemyTurn(run);
     if (!finish.ok) throw new Error('finishEnemyTurn failed: ' + finish.error);
+    if (run.phase === 'combat' && c.pendingRevive) chooseRevive(run);
   }
 }
 

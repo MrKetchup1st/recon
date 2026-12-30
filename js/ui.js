@@ -40,6 +40,7 @@
   let toastTimer = null;
   let lastViewKey = null;
   let resizeTimer = null;
+  let reviveDecisionResolver = null;
 
   /* ------------------------------------------------------------------ */
   /* Icons                                                               */
@@ -563,7 +564,7 @@
     if (cfg.maxRevives) {
       const left = Math.max(0, Math.min(cfg.maxRevives, Number(cfg.revivesLeft) || 0));
       reviveBadge =
-        '<span class="pc-revive-badge' + (left > 0 ? '' : ' spent') + '" aria-label="' + left + ' of ' + cfg.maxRevives + ' revives left" title="A revive triggers automatically at 0 HP and restores 50% of maximum HP. Each run includes ' + cfg.maxRevives + '.">' +
+        '<span class="pc-revive-badge' + (left > 0 ? '' : ' spent') + '" aria-label="' + left + ' of ' + cfg.maxRevives + ' revives left" title="At 0 HP you can choose to self revive at 50% of maximum HP or bleed out. Each run includes ' + cfg.maxRevives + ' revive.">' +
           'REVIVE <b>' + left + '</b>' +
         '</span>';
     }
@@ -831,7 +832,7 @@
           '<div class="page-heading">' +
             '<p class="eyebrow">INSERTION PREP</p>' +
             '<h2>Build your operative</h2>' +
-            '<p class="lead">Choose a class, an affinity, and a doctrine. Every operative starts at 15 HP, gets free Sword and Ball basic attacks, makes 2 moves a turn, blocks enemy attacks with a timed SPACE/tap, and uses SP for special moves. You get one automatic revive per run. No Affinity adds 1% INTEL; Fire, Poison and Wind each add a Strategies move. Elite fights can also contain a squad of regular enemies and drop new move cards.</p>' +
+            '<p class="lead">Choose a class, an affinity, and a doctrine. Every operative starts at 15 HP, gets free Sword and Ball basic attacks, makes 2 moves a turn, blocks enemy attacks with a timed SPACE/tap, and uses SP for special moves. At 0 HP you can choose to self revive or bleed out. No Affinity adds 1% INTEL; Fire, Poison and Wind each add a Strategies move. Elite fights can also contain a squad of regular enemies and drop new move cards.</p>' +
           '</div>' +
           '<div class="loadout-grid">' +
             '<div class="loadout-main">' +
@@ -1468,11 +1469,14 @@
   /* ------------------------------------------------------------------ */
   /* Modals                                                             */
   /* ------------------------------------------------------------------ */
-  function modalWrap(title, body, size) {
+  function modalWrap(title, body, size, options) {
+    const closable = !options || options.closable !== false;
     return (
       '<div class="modal-backdrop">' +
         '<div class="modal panel ' + (size || '') + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '" tabindex="-1">' +
-          '<div class="modal-head"><h2>' + esc(title) + '</h2><button type="button" class="icon-btn" data-action="closeModal" aria-label="Close">' + ico('close') + '</button></div>' +
+          '<div class="modal-head"><h2>' + esc(title) + '</h2>' +
+            (closable ? '<button type="button" class="icon-btn" data-action="closeModal" aria-label="Close">' + ico('close') + '</button>' : '') +
+          '</div>' +
           '<div class="modal-body">' + body + '</div>' +
         '</div>' +
       '</div>'
@@ -1516,7 +1520,7 @@
       ['Move menus', 'Click Ball/Launcher, Sword, Other or Strategies in the top-left panel to open a menu containing only that category’s moves. Pick a move, then a target if needed. Move cards appear in their category menu. Affinity moves appear in Strategies; Extra Fire does not use a move.'],
       ['Targets', 'When more than one enemy is alive, targeted moves ask you to click a target first. With one enemy alive they start immediately. Sword, Power Stab and Infect can only target the closest living enemy. Sword Toss can target any enemy, including one behind others. Extra Fire and Dodge can target any unit, including yourself — click the hero to target yourself. Linebounce, Fireball, Venom, Focus and Defense Down need no target.'],
       ['Blocking', 'Every enemy attack has a 1-second block window. Press SPACE or click/tap anywhere during the window to block that enemy action’s attack damage. Debuffs from the move still apply. Training Wheel puts a red ! above you only while the window is open and you are not already invincible from Dodge 1; without Training Wheel, you must time the block from the attack animation. You start with 15 HP.'],
-      ['Revive', 'Each run gives you one automatic revive. The first time your HP reaches 0, you return at 50% maximum HP and keep fighting. Emergency Beacon still triggers first if you own it, leaving the run revive available afterward.'],
+      ['Revive', 'Each run gives you one revive. When your HP reaches 0, combat pauses so you can choose SELF REVIVE, which returns you at 50% maximum HP and keeps the run going, or BLEED OUT, which ends the run. Emergency Beacon still triggers automatically first if you own it, leaving the run revive available afterward.'],
       ['Recovery', 'Winning any battle — skirmish, elite or boss — restores 1 HP automatically, up to your maximum, before rewards. Ration Pack adds 4 more HP to every victory.'],
       ['Routes', 'Each act has a parchment route map with four lanes and criss-cross intersections. The red lane carries three elites and no safehouses or shops; orange has two elites; green has one elite and more recovery; yellow has no elites and is the safest. Pick any lane each sector; every path converges on the act boss.'],
       ['Doctrines', 'Training Wheel reveals the block window with a red !. HP+ adds 10 max HP. Card Choice starts you with one of four cards: Sword Toss, Fireball, Focus or Infect. The other three starter cards remain in the elite drop pool, and Training Wheel or HP+ can find all four from elites.'],
@@ -1540,7 +1544,7 @@
       ['Block points', 'Block points absorb incoming attack damage before HP. They are removed at the start of your turn. Dexterity adds to Block gained; Frail reduces it. Active blocking is a separate timed action and does not spend these points.'],
       ['Burn, Poison & Toxin', 'Burn deals 1 damage at the end of the afflicted unit’s turn, ignoring Block, for its remaining number of turns. Poison deals 1 damage at the start of its turn, ignoring Defense and Block, for its remaining number of turns. Their badges show damage per turn and remaining turns (for example, Burn 1/turn · 3t). Toxin deals its stacks at the start of the turn, ignoring Block.'],
       ['Enemy attacks', 'Enemies use three attack styles: instant rushes, stand-off rushes and jump slams, each with a 1-second block window. Some enemy attacks also inflict Weak, Vulnerable, Frail, Burn or Toxin.'],
-      ['Elites & gear', 'Elite rooms can contain 4 to 5 regular enemies alongside the elite group. Elite and boss rooms guarantee a gear choice. Elites also drop one random unowned move card your class can use; claim rewards to learn it. Gear and move cards last the whole run.'],
+      ['Elites & gear', 'Elite rooms contain either one lone elite or four regular enemies, never a mixed group. Elite and boss rooms guarantee a gear choice. Elite rooms also drop one random unowned move card your class can use; claim rewards to learn it. Gear and move cards last the whole run.'],
       ['Hostiles', 'The roster uses Block Tales Enemy Index enemies at 51 base HP or below. Every enemy has 50% more HP in combat and deals 30% less attack damage. Enemies over 20 base HP are bosses; the official bosses below that line fill the elite slots.'],
       ['Enemy Defense', 'Act II and Act III bosses have Defense 1: each incoming hit deals 1 less damage. Enemy Defense is shown as a DEF badge. It reduces normal attacks but not Burn, Poison, Toxin, Thorns or Dynamite, which pierces Defense and Block.'],
       ['Shops & CRED', 'CRED is earned from fights and spent at Black Markets on gear and healing.'],
@@ -1638,6 +1642,22 @@
       'modal-sm');
   }
 
+  function reviveModal() {
+    const run = state.run;
+    if (!run || !run.combat) return '';
+    const left = run.revivesLeft == null ? E.REVIVES_PER_RUN : Math.max(0, run.revivesLeft);
+    const heal = Math.max(1, Math.ceil(run.maxHp * 0.5));
+    return modalWrap('Bleeding Out',
+      '<p class="confirm-text">You are bleeding out at 0 HP.</p>' +
+      '<p><b>' + left + '</b> revive' + (left === 1 ? '' : 's') + ' remaining. Choose whether to get back up.</p>' +
+      '<div class="modal-actions revive-actions">' +
+        '<button type="button" class="btn btn-primary" data-action="reviveSelf">SELF REVIVE · ' + heal + ' HP</button>' +
+        '<button type="button" class="btn btn-ghost" data-action="reviveBleed">BLEED OUT · END RUN</button>' +
+      '</div>' +
+      '<p class="fineprint">Self Revive spends your run revive and restores 50% of maximum HP. Bleed Out ends the run and banks the INTEL earned so far. Emergency Beacon still triggers automatically first if you own it.</p>',
+      'modal-md', { closable: false });
+  }
+
   function renderModal() {
     if (!state.modal) return '';
     switch (state.modal.type) {
@@ -1648,6 +1668,7 @@
       case 'pause': return state.run ? pauseModal() : '';
       case 'log': return state.run ? logModal() : '';
       case 'confirm': return confirmModal();
+      case 'revive': return state.run ? reviveModal() : '';
       default: return '';
     }
   }
@@ -3573,6 +3594,30 @@
     startPlayerAction(actionId, uid);
   }
 
+  function promptReviveDecision() {
+    return new Promise(function (resolve) {
+      reviveDecisionResolver = resolve;
+      state.modal = { type: 'revive' };
+      render();
+    });
+  }
+
+  async function resolvePendingRevive(run) {
+    while (run && run.phase === 'combat' && run.combat && run.combat.pendingRevive) {
+      const takeRevive = await promptReviveDecision();
+      const res = E.resolveReviveChoice(run, takeRevive);
+      if (!res.ok) {
+        showToast(res.error || 'Could not resolve the revive choice.', true);
+        break;
+      }
+      if (res.revived) {
+        const hero = heroArtElement();
+        if (hero) floatAt(hero, 'REVIVE', 'revive');
+        sfx('card');
+      }
+    }
+  }
+
   async function doEndTurn() {
     const run = state.run;
     if (!run || run.phase !== 'combat' || state.busy || state.animating) return;
@@ -3595,7 +3640,12 @@
       }
 
       E.beginEnemyTurn(run, []);
-      if (run.phase === 'combat') {
+      let skippedEnemyLoop = false;
+      if (run.phase === 'combat' && run.combat.pendingRevive) {
+        await resolvePendingRevive(run);
+        skippedEnemyLoop = true;
+      }
+      if (!skippedEnemyLoop && run.phase === 'combat' && !run.combat.pendingRevive) {
         const c = run.combat;
         const enemyUids = c.enemies.filter(function (e) { return e.alive; }).map(function (e) { return e.uid; });
         for (const uid of enemyUids) {
@@ -3638,8 +3688,13 @@
           await waitMs(ATTACK_GROUP_GAP_MS);
           if (run.phase !== 'combat' || c.player.hp <= 0) break;
         }
-        if (run.phase === 'combat' && c.player.hp > 0) {
+        if (run.phase === 'combat' && c.pendingRevive) {
+          await resolvePendingRevive(run);
+        } else if (run.phase === 'combat' && c.player.hp > 0) {
           E.finishEnemyTurn(run);
+          if (run.phase === 'combat' && c.pendingRevive) {
+            await resolvePendingRevive(run);
+          }
         }
       }
     } catch (err) {
@@ -3722,6 +3777,17 @@
         } else if (modal.onConfirm === 'newRun') {
           abandonActiveRun('loadout');
         }
+        return;
+      }
+      case 'reviveSelf':
+      case 'reviveBleed': {
+        if (!state.modal || state.modal.type !== 'revive') return;
+        const takeRevive = action === 'reviveSelf';
+        const resolve = reviveDecisionResolver;
+        reviveDecisionResolver = null;
+        state.modal = null;
+        sfx(takeRevive ? 'card' : 'click');
+        if (resolve) resolve(takeRevive);
         return;
       }
       case 'closeModal':
@@ -4021,8 +4087,10 @@
     if (R.audio && typeof R.audio.unlock === 'function') {
       try { R.audio.unlock(); } catch (err) { /* ignore */ }
     }
+    const reviving = !!state.modal && state.modal.type === 'revive';
     const backdrop = ev.target.closest ? ev.target.closest('.modal-backdrop') : null;
     if (backdrop && ev.target === backdrop) {
+      if (reviving) return;
       closeModal();
       return;
     }
@@ -4030,7 +4098,9 @@
     if (!target) return;
     if (target.disabled) return;
     const action = target.getAttribute('data-action');
-    if (state.busy || state.animating) return;
+    if (state.busy || state.animating) {
+      if (!(reviving && (action === 'reviveSelf' || action === 'reviveBleed'))) return;
+    }
     try {
       handleAction(action, target, ev);
     } catch (err) {
@@ -4044,6 +4114,7 @@
     if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (ev.key === 'Escape') {
       if (state.modal) {
+        if (state.modal.type === 'revive') return;
         ev.preventDefault();
         closeModal();
         return;

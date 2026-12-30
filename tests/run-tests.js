@@ -714,7 +714,9 @@ test('keyword info is trimmed to the non-card rules and describes SP, Burn and P
     assert.ok(R.keywordInfo[status], 'status has no keyword entry: ' + status);
   }
   assert.equal(R.keywordInfo.nrg, undefined, 'NRG keyword is gone');
-  assert.match(R.keywordInfo.revive.desc, /one automatic revive/i);
+  assert.match(R.keywordInfo.revive.desc, /one revive/i);
+  assert.match(R.keywordInfo.revive.desc, /self revive/i);
+  assert.match(R.keywordInfo.revive.desc, /bleed out/i);
   assert.match(R.keywordInfo.revive.desc, /50% maximum HP/i);
   assert.equal(R.keywordInfo.sp.label, 'SP');
   assert.match(R.keywordInfo.sp.desc, /max 3/i);
@@ -2076,7 +2078,7 @@ test('Lucky Ledger discounts gear and heal prices by 20%', function () {
   assert.equal(s2.gear.price, Math.round(s1.gear.price * 0.8));
 });
 
-test('Emergency Beacon saves the player once, then the standard revive follows', function () {
+test('atomic endTurn: Emergency Beacon saves the player once, then the run revive follows', function () {
   const run = freshCombat({ classId: 'ghost', enemies: ['nooblet'], gear: ['beacon'] });
   assert.equal(run.revivesLeft, 1, 'every run starts with one revive');
   const e = run.combat.enemies[0];
@@ -2103,7 +2105,7 @@ test('Emergency Beacon saves the player once, then the standard revive follows',
   assert.equal(run.finished, true);
 });
 
-test('each run has one automatic revive at half health', function () {
+test('atomic endTurn auto-takes the one run revive at half health', function () {
   const run = freshCombat({ classId: 'ghost', enemies: ['nooblet'] });
   const e = run.combat.enemies[0];
   e.pattern = ['a'];
@@ -2116,12 +2118,175 @@ test('each run has one automatic revive at half health', function () {
   assert.equal(run.revivesLeft, 0);
   assert.equal(run.combat.player.hp, 8);
   assert.match(run.combat.log.join(' '), /Second Wind/);
+  assert.equal(run.reviveMode, 'ask', 'the atomic helper restores the run revive mode');
 
   run.combat.player.hp = 1;
   e.moveIndex = 0;
   E.endTurn(run);
   assert.equal(run.phase, 'defeat');
   assert.equal(run.finished, true);
+});
+
+test('a lethal attack pauses for a revive choice, and bleed out ends the run without spending it', function () {
+  const run = freshCombat({ classId: 'ghost', enemies: ['nooblet'] });
+  const e = run.combat.enemies[0];
+  e.pattern = ['a'];
+  e.moveIndex = 0;
+  quietCombat(run);
+  run.combat.player.hp = 1;
+  assert.equal(run.reviveMode, 'ask', 'the UI run asks instead of auto-reviving');
+
+  assert.ok(E.beginEnemyTurn(run).ok);
+  assert.ok(E.enemyTurnStep(run, e.uid, false).ok);
+  assert.equal(run.phase, 'combat', 'the run waits for the revive decision');
+  assert.equal(run.combat.player.hp, 0);
+  assert.equal(run.combat.pendingRevive.source, 'enemy');
+  assert.equal(run.revivesLeft, 1, 'the revive is not spent before choosing');
+  assert.equal(E.resolveReviveChoice(run, true).ok, true, 'a pending choice can be answered with revive');
+  assert.equal(run.phase, 'combat');
+  assert.equal(run.revivesLeft, 0);
+  assert.equal(run.combat.pendingRevive, null);
+  assert.equal(run.combat.player.hp, 8);
+
+  const second = freshCombat({ classId: 'ghost', enemies: ['nooblet'] });
+  const e2 = second.combat.enemies[0];
+  e2.pattern = ['a'];
+  e2.moveIndex = 0;
+  quietCombat(second);
+  second.combat.player.hp = 1;
+  assert.ok(E.beginEnemyTurn(second).ok);
+  assert.ok(E.enemyTurnStep(second, e2.uid, false).ok);
+  assert.ok(second.combat.pendingRevive);
+  const bleed = E.resolveReviveChoice(second, false);
+  assert.equal(bleed.ok, true);
+  assert.equal(bleed.revived, false);
+  assert.equal(bleed.defeated, true);
+  assert.equal(second.phase, 'defeat');
+  assert.equal(second.finished, true);
+  assert.equal(second.revivesLeft, 1, 'bleeding out leaves the revive unspent');
+  assert.equal(second.combat.pendingRevive, null);
+  assert.equal(second.combat.player.hp, 0);
+  assert.match(second.combat.log.join(' '), /You bleed out/);
+  assert.match(second.combat.log.join(' '), /You fall/);
+  assert.equal(E.resolveReviveChoice(second, true).ok, false, 'no choice remains after defeat');
+});
+
+test('choosing self revive consumes the revive and starts the next player turn', function () {
+  const run = freshCombat({ classId: 'ghost', enemies: ['nooblet'] });
+  const e = run.combat.enemies[0];
+  e.pattern = ['a'];
+  e.moveIndex = 0;
+  quietCombat(run);
+  run.combat.player.hp = 1;
+  assert.ok(E.beginEnemyTurn(run).ok);
+  assert.ok(E.enemyTurnStep(run, e.uid, false).ok);
+  assert.ok(run.combat.pendingRevive);
+  const turnBefore = run.combat.turn;
+
+  const res = E.resolveReviveChoice(run, true);
+  assert.equal(res.ok, true);
+  assert.equal(res.revived, true);
+  assert.equal(res.source, 'enemy');
+  assert.equal(run.phase, 'combat');
+  assert.equal(run.revivesLeft, 0);
+  assert.equal(run.combat.player.hp, 8);
+  assert.equal(run.combat.player.hp, Math.max(1, Math.ceil(run.maxHp * 0.5)));
+  assert.equal(run.combat.pendingRevive, null);
+  assert.equal(run.combat.turn, turnBefore + 1, 'the enemy phase ends and the next player turn begins');
+  assert.equal(run.combat.movesThisTurn, 0, 'the revived player has both moves available');
+  assert.match(run.combat.log.join(' '), /Second Wind/);
+  const act = E.useAction(run, 'sword', e.uid, { perfect: false });
+  assert.equal(act.ok, true, 'the player can act after reviving');
+});
+
+test('a lethal start-of-turn damage tick pauses the revive choice and resumes the same player turn', function () {
+  const run = freshCombat({ classId: 'ghost', enemies: ['nooblet'] });
+  const e = run.combat.enemies[0];
+  e.pattern = ['a'];
+  e.moveIndex = 0;
+  quietCombat(run);
+  run.combat.player.hp = 1;
+  run.combat.player.statuses.poison = 2;
+
+  assert.ok(E.beginEnemyTurn(run).ok);
+  const blocked = E.enemyTurnStep(run, e.uid, true);
+  assert.ok(blocked.ok);
+  assert.equal(run.phase, 'combat');
+  assert.equal(run.combat.pendingRevive, undefined, 'the blocked enemy action does not pause');
+  assert.ok(E.finishEnemyTurn(run).ok);
+  assert.equal(run.phase, 'combat');
+  assert.ok(run.combat.pendingRevive, 'lethal poison at the start of the turn pauses for a decision');
+  assert.equal(run.combat.pendingRevive.source, 'turnStart');
+  const turnAtPause = run.combat.turn;
+  assert.equal(turnAtPause, 2);
+  assert.equal(run.combat.player.hp, 0);
+
+  const res = E.resolveReviveChoice(run, true);
+  assert.equal(res.ok, true);
+  assert.equal(res.revived, true);
+  assert.equal(res.source, 'turnStart');
+  assert.equal(run.phase, 'combat');
+  assert.equal(run.revivesLeft, 0);
+  assert.equal(run.combat.player.hp, 8);
+  assert.equal(run.combat.movesThisTurn, 0);
+  assert.equal(run.combat.turn, turnAtPause, 'the interrupted player turn is resumed, not advanced again');
+  assert.match(run.combat.log.join(' '), /— Turn 2 —/);
+  assert.equal(E.useAction(run, 'sword', e.uid, { perfect: false }).ok, true, 'the player can act in the resumed turn');
+});
+
+test('a lethal Burn tick at the start of the enemy phase pauses for the revive choice', function () {
+  const run = freshCombat({ classId: 'ghost', enemies: ['nooblet'] });
+  const e = run.combat.enemies[0];
+  e.pattern = ['a'];
+  e.moveIndex = 0;
+  quietCombat(run);
+  run.combat.player.hp = 1;
+  run.combat.player.statuses.burn = 1;
+  const turnBefore = run.combat.turn;
+
+  assert.ok(E.beginEnemyTurn(run).ok);
+  assert.equal(run.phase, 'combat');
+  assert.equal(run.combat.player.hp, 0);
+  assert.equal(run.combat.pendingRevive.source, 'enemy');
+  assert.equal(run.revivesLeft, 1);
+  assert.match(run.combat.log.join(' '), /Burn deals 1 to you/);
+
+  const res = E.resolveReviveChoice(run, true);
+  assert.equal(res.ok, true);
+  assert.equal(res.revived, true);
+  assert.equal(run.phase, 'combat');
+  assert.equal(run.revivesLeft, 0);
+  assert.equal(run.combat.player.hp, 8);
+  assert.equal(run.combat.turn, turnBefore + 1);
+  assert.equal(e.moveIndex, 0, 'the enemy did not act after the lethal Burn tick');
+  assert.match(run.combat.log.join(' '), /Second Wind/);
+});
+
+test('Emergency Beacon triggers before the revive choice and leaves the revive available', function () {
+  const run = freshCombat({ classId: 'ghost', gear: ['beacon'], enemies: ['nooblet'] });
+  const e = run.combat.enemies[0];
+  e.pattern = ['a'];
+  e.moveIndex = 0;
+  quietCombat(run);
+  run.combat.player.hp = 1;
+
+  assert.ok(E.beginEnemyTurn(run).ok);
+  assert.ok(E.enemyTurnStep(run, e.uid, false).ok);
+  assert.equal(run.phase, 'combat');
+  assert.equal(run.gearState.beacon, true);
+  assert.equal(run.revivesLeft, 1, 'the beacon does not consume the run revive');
+  assert.equal(run.combat.pendingRevive, undefined, 'the automatic beacon prevents a prompt');
+  assert.equal(run.combat.player.hp, Math.max(1, Math.floor(run.maxHp * 0.25)));
+  assert.ok(E.finishEnemyTurn(run).ok);
+
+  run.combat.player.hp = 1;
+  assert.ok(E.beginEnemyTurn(run).ok);
+  assert.ok(E.enemyTurnStep(run, e.uid, false).ok);
+  assert.ok(run.combat.pendingRevive, 'the next lethal hit offers the revive choice');
+  assert.equal(run.revivesLeft, 1);
+  assert.equal(E.resolveReviveChoice(run, true).revived, true);
+  assert.equal(run.revivesLeft, 0);
+  assert.equal(run.combat.player.hp, 8);
 });
 
 /* ------------------------------------------------------------------ */
@@ -4668,9 +4833,9 @@ test('None affinity INTEL accumulates fractionally and rounds in summaries and m
 });
 
 /* ------------------------------------------------------------------ */
-/* Elite room reinforcement                                            */
+/* Elite room composition                                              */
 /* ------------------------------------------------------------------ */
-test('elite rooms keep the elite group and append 4-5 normals from the act pool', function () {
+test('elite rooms contain either one elite or four normal enemies', function () {
   function enterElite(act, seed) {
     const run = E.createRun({
       classId: 'vanguard', affinityId: 'fire', doctrineId: 'training_wheel', seed: seed, now: 0
@@ -4691,47 +4856,55 @@ test('elite rooms keep the elite group and append 4-5 normals from the act pool'
     assert.equal(run.combat.kind, 'elite');
     return run;
   }
+  function flatten(pool) {
+    return pool.reduce(function (all, group) { return all.concat(group); }, []);
+  }
   function normalPool(act) {
-    return R.encounters.normal[act].reduce(function (all, group) { return all.concat(group); }, [])
-      .filter(function (id) { return R.enemies[id] && R.enemies[id].tag === 'normal'; });
+    return flatten(R.encounters.normal[act]).filter(function (id) {
+      return R.enemies[id] && R.enemies[id].tag === 'normal';
+    });
+  }
+  function elitePool(act) {
+    return flatten(R.encounters.elite[act]).filter(function (id) {
+      return R.enemies[id] && R.enemies[id].tag === 'elite';
+    });
   }
 
-  const extraCounts = new Set();
-  const eliteSizes = new Set();
+  let soloRooms = 0;
+  let waveRooms = 0;
   for (let act = 0; act < E.ACTS; act++) {
-    const pool = normalPool(act);
-    for (let seed = 1; seed <= 40; seed++) {
+    const normals = normalPool(act);
+    const elites = elitePool(act);
+    for (let seed = 1; seed <= 50; seed++) {
       const run = enterElite(act, seed);
       const defs = run.combat.enemies.map(function (e) { return e.defId; });
-      let eliteCount = 0;
-      while (eliteCount < defs.length && R.enemies[defs[eliteCount]].tag === 'elite') eliteCount += 1;
-      assert.ok(eliteCount === 1 || eliteCount === 2,
-        'act ' + act + ' seed ' + seed + ' elite group size ' + eliteCount);
-      eliteSizes.add(eliteCount);
-      const prefix = defs.slice(0, eliteCount);
-      assert.ok(R.encounters.elite[act].some(function (group) {
-        return group.length === prefix.length && group.every(function (id, i) { return id === prefix[i]; });
-      }), 'act ' + act + ' seed ' + seed + ' elite group was not a real elite encounter: ' + prefix.join(','));
-
-      const extras = defs.slice(eliteCount);
-      assert.ok(extras.length === 4 || extras.length === 5,
-        'elite rooms append exactly 4 or 5 normal enemies, got ' + extras.length);
-      extraCounts.add(extras.length);
-      for (const id of extras) {
+      if (defs.length === 1) {
+        soloRooms += 1;
+        const id = defs[0];
         const def = R.enemies[id];
-        assert.ok(def, 'unknown appended enemy ' + id);
-        assert.equal(def.tag, 'normal', id + ' should be tagged normal');
+        assert.ok(def, 'unknown solo elite ' + id);
+        assert.equal(def.tag, 'elite', 'act ' + act + ' seed ' + seed + ' solo room elite tag');
         assert.equal(def.act, act, id + ' should come from the current act');
-        assert.ok(pool.includes(id), id + ' is not in the act normal encounter pool');
+        assert.ok(elites.includes(id), id + ' is not in the act elite pool');
+      } else {
+        waveRooms += 1;
+        assert.equal(defs.length, 4, 'act ' + act + ' seed ' + seed + ' normal wave size ' + defs.length);
+        assert.equal(new Set(defs).size, 4, 'elite-room normal waves use four distinct enemies');
+        for (const id of defs) {
+          const def = R.enemies[id];
+          assert.ok(def, 'unknown wave enemy ' + id);
+          assert.equal(def.tag, 'normal', id + ' should be tagged normal');
+          assert.equal(def.act, act, id + ' should come from the current act');
+          assert.ok(normals.includes(id), id + ' is not in the act normal encounter pool');
+        }
       }
-      for (const id of prefix) assert.equal(R.enemies[id].tag, 'elite');
     }
   }
-  assert.deepEqual(Array.from(extraCounts).sort(), [4, 5], 'both possible reinforcement sizes appear');
-  assert.deepEqual(Array.from(eliteSizes).sort(), [1, 2], 'both elite group sizes appear');
+  assert.ok(soloRooms > 0, 'one-elite rooms appear');
+  assert.ok(waveRooms > 0, 'four-normal rooms appear');
 });
 
-test('normal and boss rooms do not append reinforcement enemies', function () {
+test('normal and boss rooms use their own unmodified encounters', function () {
   function enterRoom(act, seed, type) {
     const run = E.createRun({
       classId: 'vanguard', affinityId: 'fire', doctrineId: 'training_wheel', seed: seed, now: 0

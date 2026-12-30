@@ -2677,6 +2677,8 @@ kbd {
 .modal-body h3 { margin: 20px 0 8px; color: #a95b17; font-family: var(--font-body); font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: 0.01em; text-transform: uppercase; }
 .modal-body h3:first-child { margin-top: 0; }
 .modal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+.revive-actions .btn { flex: 1 1 210px; justify-content: center; }
+.modal-body .revive-actions + .fineprint { margin-top: 14px; }
 .modal .card-grid { justify-content: flex-start; }
 .modal .gear-grid { margin-bottom: 10px; }
 .modal-deck-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 12px; color: var(--ink-mute); font-size: 14px; font-weight: 600; }
