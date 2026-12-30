@@ -117,6 +117,7 @@ test('action definitions, SP costs and move cards match the current rules', func
   assert.equal(R.actions.dodge.label, 'Strategies');
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets/cards/dodge.png')), 'Dodge icon asset exists');
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets/cards/launcher.png')), 'Launcher icon asset exists');
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets/cards/venom.png')), 'Venom icon asset exists');
   assert.match(R.actions.extra_fire.desc, /Burn for 3 turns/);
   assert.match(R.actions.extra_fire.desc, /does not use one of your two moves/);
   assert.match(R.actions.venom.desc, /Poison for 2 turns/);
