@@ -1524,7 +1524,7 @@
       ['Ball', 'The first hit lands for 1 damage after a 1-second flight. Click during that flight to bounce it back, catch it and throw it again; the second hit also deals 1 damage. Wraith replaces Ball with the Launcher.'],
       ['Launcher', 'Wraith fires a rocket launcher at the chosen target for 2 damage. The closest enemy on each side of the target takes 1 splash damage. The rocket fires immediately after you pick the target and costs 0 SP.'],
       ['Sword', 'The operative walks in with the sword. Tap or click when the marker is in the green area to deal 3 damage; otherwise it deals 2. Only targets the closest enemy. Basic Sword costs 0 SP.'],
-      ['Dynamite', 'Other is a stick of dynamite. Pick it up, aim, then spam left click for 2 seconds. Each click adds 10% to the bar. Below 25% deals 1 base damage; 25–74% deals 2, 75–99% deals 3, and 100% deals 4. Dynamite pierces Defense and Block, so neither reduces its damage. Dynamite costs 2 SP.'],
+      ['Dynamite', 'Other is a stick of dynamite. Pick it up, aim, then spam left click or Space for 2 seconds. Each click or Space press adds 10% to the bar. Below 25% deals 1 base damage; 25–74% deals 2, 75–99% deals 3, and 100% deals 4. Dynamite pierces Defense and Block, so neither reduces its damage. Dynamite costs 2 SP.'],
       ['Linebounce', 'Move card. Bounce through every living enemy, hitting each one once for 2 damage in turn. A lone enemy takes only 2 damage. Costs 1 SP; no target choice.'],
       ['Power Stab', 'Move card. The green window is half the size of Sword’s. Tap in the green for 3 damage; otherwise deal 2. Only targets the closest enemy. Costs 1 SP.'],
       ['Rocket Boots', 'Move card. The operative wears both rocket boots, flies to the target, then kicks with them. Uses the same green window as Sword. Tap in the green for 1 damage and 2 turns of Burn; otherwise deal 0. Costs 1 SP.'],
@@ -2524,14 +2524,14 @@
       const cmd = document.createElement('div');
       cmd.className = 'action-command dynamite-command';
       cmd.innerHTML =
-        '<div class="command-title"><b>DYNAMITE</b><span>Spam left click!</span><em class="command-timer">2.0s</em></div>' +
+        '<div class="command-title"><b>DYNAMITE</b><span>Spam left click or Space!</span><em class="command-timer">2.0s</em></div>' +
         '<div class="command-bar dynamite-bar">' +
           '<span class="command-fill"></span>' +
           '<span class="command-tick" style="left:25%"><b>25</b></span>' +
           '<span class="command-tick" style="left:75%"><b>75</b></span>' +
           '<span class="command-tick" style="left:100%"><b>100</b></span>' +
         '</div>' +
-        '<div class="command-readout"><span class="command-percent">0%</span><span class="fineprint">Each click adds 10%</span></div>';
+        '<div class="command-readout"><span class="command-percent">0%</span><span class="fineprint">Each click or Space adds 10%</span></div>';
       layer.appendChild(cmd);
       placeCommandPanel(cmd);
 
@@ -2562,11 +2562,22 @@
         cleanup();
         resolve(value);
       }
-      function onDown(ev) {
-        if (done || ev.button !== 0) return;
+      function addPercent() {
         if (percent < 100) {
           percent = Math.min(100, percent + 10);
           update();
+        }
+      }
+      function onDown(ev) {
+        if (done || ev.button !== 0) return;
+        addPercent();
+      }
+      function onKey(ev) {
+        if (done) return;
+        if (ev.code === 'Space' || ev.key === ' ' || ev.key === 'Spacebar') {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          addPercent();
         }
       }
       function frame(now) {
@@ -2581,8 +2592,10 @@
       }
 
       global.addEventListener('pointerdown', onDown, true);
+      global.addEventListener('keydown', onKey, true);
       events.signal.addEventListener('abort', function () {
         global.removeEventListener('pointerdown', onDown, true);
+        global.removeEventListener('keydown', onKey, true);
       });
       update();
       rafId = requestAnimationFrame(frame);
@@ -3049,7 +3062,7 @@
       { opacity: 1, transform: 'translate(0px, 0px) rotate(0deg) scale(1)' }
     ], { duration: 430, easing: 'ease-out', fill: 'both' });
     await waitMs(500);
-    updateActionHint('Spam left click for 2 seconds!');
+    updateActionHint('Spam left click or Space for 2 seconds!');
     const percent = await dynamiteCommand();
     if (stick.parentNode) stick.parentNode.removeChild(stick);
 
@@ -3351,7 +3364,7 @@
   function initialActionHint(actionId) {
     if (actionId === 'ball') return 'Click during the 1-second flight to bounce it back for a second hit!';
     if (actionId === 'sword') return 'Walk in, then tap when the marker hits the green!';
-    if (actionId === 'other') return 'Pick up the dynamite and spam click for 2 seconds!';
+    if (actionId === 'other') return 'Pick up the dynamite and spam click or Space for 2 seconds!';
     if (actionId === 'launcher') return 'Launcher locking on!';
     if (actionId === 'defense_down') return 'Scanning for weaknesses!';
     if (actionId === 'linebounce') return 'Linebounce!';
