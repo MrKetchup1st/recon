@@ -154,7 +154,7 @@
       timing: 'tap',
       windowScale: 1,
       moveCard: true,
-      desc: 'Throw the sword at any enemy, even one behind others. Tap in the green for 2 damage, 1 less than a perfect Sword hit; if the tap misses, the sword misses and deals 0.'
+      desc: 'Throw the sword at any enemy, even one behind others. Tap in the green for 2 damage, 1 less than a perfect Sword hit; if the tap misses, the sword misses and deals 0. A hit travels in a bent line to the target; a miss flies straight past.'
     },
     fireball: {
       id: 'fireball',

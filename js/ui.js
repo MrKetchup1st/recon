@@ -1532,7 +1532,7 @@
       ['Linebounce', 'Move card. Bounce through every living enemy, hitting each one once for 2 damage in turn. A lone enemy takes only 2 damage. Costs 1 SP; no target choice.'],
       ['Power Stab', 'Move card. The green window is half the size of Sword’s. Tap in the green for 3 damage; otherwise deal 2. Only targets the closest enemy. Costs 1 SP.'],
       ['Rocket Boots', 'Move card. The operative wears both rocket boots, flies to the target, then kicks with them. Uses the same green window as Sword. Tap in the green for 1 damage and 2 turns of Burn; otherwise deal 0. Costs 1 SP.'],
-      ['Sword Toss', 'Move card. Pick any enemy, then use the Sword timing. A perfect tap throws it for 2 damage; a miss makes the sword miss for 0. Costs 0 SP.'],
+      ['Sword Toss', 'Move card. Pick any enemy, then use the Sword timing. A perfect tap sends the sword in a bent line to the target for 2 damage; a miss sends it straight past for 0. Costs 0 SP.'],
       ['Infect', 'Move card. Closest enemy only; uses the Sword timing. A perfect tap deals 2 damage and 2 turns of Poison; a miss deals 1 and applies no Poison. Costs 1 SP.'],
       ['Fireball', 'Move card. Hurl a fireball at the targeted enemy, hitting and igniting only that target with 2 turns of Burn. It deals no direct damage. Costs 1 SP.'],
       ['Focus', 'Strategy move card. Trade the rest of your turn for 1 SP. Focus ends your turn immediately. Costs 0 SP.'],
@@ -2855,11 +2855,29 @@
       flying.style.top = from.y + 'px';
       const dx = dest.x - from.x;
       const dy = dest.y - from.y;
-      const flight = flying.animate([
-        { transform: 'translate(0px, 0px) rotate(0deg)' },
-        { transform: 'translate(' + (dx * 0.5) + 'px, ' + (dy * 0.5 - 64) + 'px) rotate(280deg)', offset: 0.5 },
-        { transform: 'translate(' + dx + 'px, ' + dy + 'px) rotate(620deg)' }
-      ], { duration: perfect ? 340 : 380, easing: 'ease-in', fill: 'both' });
+      let flight;
+      if (perfect) {
+        /* A successful throw bends through a raised midpoint before driving
+         * down into the chosen enemy, making the hit read differently from
+         * the straight, spinning miss. */
+        const length = Math.hypot(dx, dy);
+        const lift = Math.max(130, Math.min(210, length * 0.18));
+        let nx = length ? dy / length : 0;
+        let ny = length ? -dx / length : -1;
+        if (ny > 0) { nx = -nx; ny = -ny; } else if (ny === 0) { nx = 0; ny = -1; }
+        const bendDx = dx * 0.5 + nx * lift;
+        const bendDy = dy * 0.5 + ny * lift;
+        flight = flying.animate([
+          { transform: 'translate(0px, 0px) rotate(0deg)', easing: 'ease-out' },
+          { transform: 'translate(' + bendDx.toFixed(2) + 'px, ' + bendDy.toFixed(2) + 'px) rotate(300deg)', offset: 0.5, easing: 'ease-in' },
+          { transform: 'translate(' + dx.toFixed(2) + 'px, ' + dy.toFixed(2) + 'px) rotate(640deg)' }
+        ], { duration: 460, fill: 'both' });
+      } else {
+        flight = flying.animate([
+          { transform: 'translate(0px, 0px) rotate(0deg)', easing: 'ease-in' },
+          { transform: 'translate(' + dx.toFixed(2) + 'px, ' + dy.toFixed(2) + 'px) rotate(360deg)' }
+        ], { duration: 380, fill: 'both' });
+      }
       await flight.finished.catch(function () {});
       flying.remove();
       if (!perfect) floatAt(targetArt, 'MISS', 'dmg');
